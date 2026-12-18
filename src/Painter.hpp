@@ -187,10 +187,10 @@ struct Painter {
         if(key.empty()){
             float v=hover*hover*(3-2*hover);
             bool lens=!opaque&&look.style==Appearance::Liquid;
-            if(lens){
+            if(lens&&v>0){
                 auto button=Ellipse(Point2F(180,180-v),28+v,28+v);
-                rt->FillEllipse(button,color(ink,.14f+.08f*v));
-                rt->DrawEllipse(button,color(ink,.4f),1);
+                rt->FillEllipse(button,color(ink,.22f*v));
+                rt->DrawEllipse(button,color(ink,.4f*v),1);
             }else if(v>0){
                 float r=21+3*v;
                 auto circle=Ellipse(Point2F(180,180-v),r,r);
