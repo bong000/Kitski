@@ -6,7 +6,8 @@
 !/*.hpp
 !/*.ps1
 !/*.py
-!/*.md
+!/README.md
+# Generate local benchmark reports outside docs/.
 !/Oryn.ico
 !/Orbit.rc
 !/vendor/
