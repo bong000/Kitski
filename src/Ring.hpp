@@ -436,7 +436,7 @@ static DropTarget drop;
 static bool explicitPalette=false;
 static void editPalette(bool close=false,bool typed=false){
     if(!palette.active)explicitPalette=!typed;
-    if(close){palette.toggle(false);palette.query.clear();}
+    if(close){palette.allSelected=false;palette.toggle(false);palette.query.clear();}
     else{
         if(!palette.active)palette.toggle(true);
         palette.collect();
@@ -457,7 +457,12 @@ static LRESULT CALLBACK ringProc(HWND h,UINT msg,WPARAM w,LPARAM l){
     if(departing&&msg==WM_NCHITTEST)return HTTRANSPARENT;
     if(visible&&!dragging){
         if(msg==WM_CHAR){
-            if(w>=32&&w!=127&&!(GetKeyState(VK_CONTROL)<0)&&palette.query.size()<96){
+            // TranslateMessage delivers Ctrl+A as SOH, including on non-US layouts.
+            if(w==1&&palette.active&&!palette.query.empty()){
+                palette.allSelected=true;redraw();return 0;
+            }
+            if(w>=32&&w!=127&&!(GetKeyState(VK_CONTROL)<0)&&(palette.allSelected||palette.query.size()<96)){
+                if(palette.allSelected){palette.query.clear();palette.allSelected=false;}
                 if(!palette.active&&(w==' '||(w>='1'&&w<='8')))return 0;
                 palette.query+=wchar_t(w);editPalette(false,true);
             }
@@ -477,6 +482,12 @@ static LRESULT CALLBACK ringProc(HWND h,UINT msg,WPARAM w,LPARAM l){
             switch(msg){
             case WM_KEYDOWN:
                 if(w==VK_ESCAPE){editPalette(true);return 0;}
+                if(palette.allSelected&&(w==VK_DELETE||w==VK_BACK)){
+                    palette.allSelected=false;palette.query.clear();editPalette();return 0;
+                }
+                if(palette.allSelected&&(w==VK_RIGHT||w==VK_END||w==VK_LEFT||w==VK_HOME)){
+                    palette.allSelected=false;redraw();return 0;
+                }
                 if(w==VK_BACK){
                     if(GetKeyState(VK_CONTROL)<0)palette.query.clear();
                     else if(!palette.query.empty()){
@@ -503,6 +514,7 @@ static LRESULT CALLBACK ringProc(HWND h,UINT msg,WPARAM w,LPARAM l){
                 SetCursor(LoadCursor(nullptr,i>=0?IDC_HAND:IDC_ARROW));return 0;
             }
             case WM_MOUSELEAVE:palette.underPointer=-1;return 0;
+            case WM_LBUTTONDOWN:if(palette.allSelected){palette.allSelected=false;redraw();}return 0;
             case WM_LBUTTONUP:invokeResult(palette.hit({GET_X_LPARAM(l),GET_Y_LPARAM(l)}));return 0;
             case WM_RBUTTONUP:editPalette(true);return 0;
             }
@@ -627,6 +639,13 @@ static int smoke(std::ostream& out){
     drain(240);int frames=frameCount-beginFrames;
     bool opened=palette.active&&palette.mix==1&&!palette.rows.empty()&&!queuedFrame;
     SendMessageW(ring,WM_KEYDOWN,VK_DOWN,0);bool moved=palette.selected==1;
+    SendMessageW(ring,WM_CHAR,1,0);
+    if(!palette.allSelected||palette.query!=L"screen")return 32;
+    SendMessageW(ring,WM_CHAR,'t',0);
+    if(palette.allSelected||palette.query!=L"t")return 33;
+    SendMessageW(ring,WM_CHAR,1,0);
+    SendMessageW(ring,WM_KEYDOWN,VK_DELETE,0);
+    if(!palette.active||palette.allSelected||!palette.query.empty())return 34;
     SendMessageW(ring,WM_KEYDOWN,VK_ESCAPE,0);drain(240);
     out<<"Palette transition "<<frames<<" frames, opened "<<opened<<", navigation "<<moved<<", returned "<<(!palette.mix&&visible)<<"\n";
     if(!opened||!moved||palette.mix||!visible||queuedFrame)return 24;

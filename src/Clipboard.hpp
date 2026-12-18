@@ -98,7 +98,7 @@ static vector<BYTE> protect(vector<BYTE> bytes,bool encode,bool signature=false)
 }
 struct Clips:ToolView{
     vector<ClipEntry> stars;
-    Str query;bool saved=false,search=true;
+    Str query;bool saved=false,search=true,allSelected=false;
     vector<int> visible;
     Path starFile;
     int starIndex(const ClipEntry& item){
@@ -215,7 +215,19 @@ struct Clips:ToolView{
         if(search){
             toolChip(*this,g,4,94,{12,4,32,32},false,3);
             Pen edge(Color(34,ink.GetR(),ink.GetG(),ink.GetB()));g.DrawLine(&edge,16,42,W-16,42);
-            text(g,query.empty()?L"Search clipboard":query+L"|",{51,4,W-70,32},15,query.empty()?muted:ink);
+            if(allSelected){
+                Rect highlight{51,8,W-70,24};
+                if(typography){
+                    auto line=typography->layout(query,15,W-70,32,false,false,false,Typography::rightToLeft(query));
+                    DWRITE_TEXT_METRICS metrics{};
+                    if(line&&SUCCEEDED(line->GetMetrics(&metrics))){
+                        highlight.X+=int(metrics.left);
+                        highlight.Width=min(W-70,int(ceil(metrics.widthIncludingTrailingWhitespace))+2);
+                    }
+                }
+                roundBox(g,highlight,2,Color(85,tint.GetR(),tint.GetG(),tint.GetB()));
+            }
+            text(g,query.empty()?L"Search clipboard":allSelected?query:query+L"|",{51,4,W-70,32},15,query.empty()?muted:ink);
         }
         Pen rule(Color(27,ink.GetR(),ink.GetG(),ink.GetB()));
         for(int j=top;j<min(int(visible.size()),top+6);j++){
@@ -257,7 +269,7 @@ struct Clips:ToolView{
             else record=AddClipboardFormatListener(h)!=FALSE;
         }
         if(id==3){if(History::tray){History::store.clear();refresh();}else clips.clear();}
-        if(id==4){search=!search;query.clear();top=0;}
+        if(id==4){search=!search;allSelected=false;query.clear();top=0;}
         if(id==5){saved=!saved;top=0;}
         if(id>=100&&id%100<int(list().size())){
             auto& e=list()[id%100];
@@ -273,12 +285,18 @@ struct Clips:ToolView{
     }
     LRESULT message(UINT m,WPARAM w,LPARAM l)override{
         if(m==WM_KEYDOWN&&w=='F'&&GetKeyState(VK_CONTROL)<0){if(!search)click(4);return 0;}
-        if(m==WM_KEYDOWN&&w==VK_ESCAPE&&!query.empty()){query.clear();adjust();repaint();return 0;}
+        if(m==WM_CHAR&&w==1&&search&&!query.empty()){allSelected=true;repaint();return 0;}
+        if(allSelected&&(m==WM_LBUTTONDOWN||(m==WM_KEYDOWN&&(w==VK_LEFT||w==VK_RIGHT||w==VK_HOME||w==VK_END)))){
+            allSelected=false;repaint();
+        }
+        if(m==WM_KEYDOWN&&((w==VK_ESCAPE&&!query.empty())||(w==VK_DELETE&&allSelected))){
+            allSelected=false;top=0;query.clear();adjust();repaint();return 0;}
         if(m==WM_KEYDOWN&&w==VK_RETURN&&!visible.empty()){click(100+visible[clamp(top,0,int(visible.size())-1)]);return 0;}
         if(m==WM_CHAR&&w>=32&&!search)search=true;
         if(m==WM_CHAR&&search){
+            if(allSelected&&(w==8||(w>=32&&w!=127))){query.clear();allSelected=false;}
             if(w==8){if(!query.empty())query.pop_back();}
-            else if(w>=32&&query.size()<128)query+=wchar_t(w);
+            else if(w>=32&&w!=127&&query.size()<128)query+=wchar_t(w);
             top=0;adjust();repaint();return 0;
         }
         if(m==WM_KEYDOWN&&w=='V' &&GetKeyState(VK_CONTROL)<0){click(1);return 0;}

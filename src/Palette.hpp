@@ -4,6 +4,7 @@ struct Palette {
     struct Result {wstring op,title,icon,detail;int rank;};
     std::vector<Result> rows;
     wstring query;
+    bool allSelected=false;
     int selected=0;
     float offset=0,goal=0;
     double scrollTick=0;
@@ -194,7 +195,7 @@ struct Palette {
         oldHeight=height;targetHeight=68+44*std::clamp(int(rows.size()),1,limit);heightStart=nowMs();
         if(!paint.motion)height=targetHeight;
     }
-    void reset(){active=false;mix=from=0;oldHeight=targetHeight=height=343;query.clear();rows.clear();selected=0;goal=offset=0;underPointer=-1;}
+    void reset(){allSelected=false;active=false;mix=from=0;oldHeight=targetHeight=height=343;query.clear();rows.clear();selected=0;goal=offset=0;underPointer=-1;}
     void toggle(bool on){
         active=on;from=mix;start=nowMs();GetCursorPos(&pointer);
         if(on){hot=-1;searchHover=0;std::fill_n(level,8,0.f);}
@@ -266,9 +267,10 @@ struct Palette {
             DWRITE_TEXT_METRICS metrics{};layout->GetMetrics(&metrics);
             float width=metrics.widthIncludingTrailingWhitespace;
             rt->PushAxisAlignedClip(RectF(59,t+5,321,t+48),D2D1_ANTIALIAS_MODE_ALIASED);
+            if(allSelected)rt->FillRectangle(RectF(59,t+15,61+std::min(width,256.f),t+39),p.color(p.accent,.34f*a));
             rt->DrawTextLayout(Point2F(59-std::max(0.f,width-256),t+8),layout.Get(),p.color(p.ink,a*(query.empty()?.52f:1.f)));
             float caret=59+(query.empty()?0:std::min(256.f,width)+2);
-            rt->DrawLine(Point2F(caret,t+18),Point2F(caret,t+36),p.color(p.accent,a),1.4f);
+            if(!allSelected)rt->DrawLine(Point2F(caret,t+18),Point2F(caret,t+36),p.color(p.accent,a),1.4f);
             rt->PopAxisAlignedClip();
         }
         rt->DrawLine(Point2F(25,t+51),Point2F(335,t+51),p.color(p.ink,.13f*a));
