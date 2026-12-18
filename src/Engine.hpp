@@ -1,0 +1,320 @@
+#pragma once
+static void checkpoint();
+#include "Documents.hpp"
+#include <wincodec.h>
+#include "../vendor/json.hpp"
+using Args=vector<Str>;
+static Str matchesType(const Path& p){
+    auto match=[&](LPCWSTR pattern){return PathMatchSpecW(p.filename().c_str(),pattern);};
+    if(fs::is_directory(p))return L"Folders";
+    if(match(L"*.png;*.jpeg;*.jpg;*.gif;*.tiff;*.tif;*.bmp;*.heic;*.heif;*.webp;*.avif;*.svg;*.ico;*.jpe"))return L"Images";
+    if(match(L"*.pdf"))return L"PDF";
+    if(match(L"*.doc;*.docx;*.rtf;*.xls;*.xlsx;*.ppt;*.pptx"))return L"Office";
+    if(match(L"*.mkv;*.mov;*.avi;*.mp4;*.m4v;*.webm;*.wmv;*.mpg;*.mpeg"))return L"Video";
+    if(match(L"*.m4a;*.mp3;*.aac;*.flac;*.opus;*.ogg;*.wav;*.wma;*.aiff"))return L"Audio";
+    if(match(L"*.txt;*.md;*.cs;*.java;*.cpp;*.py;*.js;*.c;*.css;*.jsx;*.ts;*.tsx;*.yaml;*.yml;*.toml;*.html;*.xml;*.sql;*.rs;*.h;*.csv;*.go;*.log;*.json"))return L"Code";
+    ifstream f(p,ios::binary);string header(24,0);f.read(header.data(),header.size());
+    if(header.substr(0,5)=="%PDF-")return L"PDF";
+    if(header.substr(0,4)=="\x89PNG"||header.substr(0,2)=="\xff\xd8"||header.substr(0,3)=="GIF"||header.substr(8,4)=="WEBP"||header.substr(8,4)=="heic"||header.substr(8,4)=="avif")return L"Images";
+    if(header.substr(4,4)=="ftyp")return L"Video";
+    if(header.substr(0,3)=="ID3"||header.substr(0,4)=="fLaC"||header.substr(8,4)=="WAVE")return L"Audio";
+    return L"Files";
+}
+#include "Process.hpp"
+using Child::quote;
+static atomic<bool> cancelled{false};
+static void checkpoint(){if(cancelled)throw Str();}
+static Path binary(Str name){
+    auto local=home/(name+L".exe");if(fs::exists(local))return local;
+    wchar_t sys[MAX_PATH];GetSystemDirectoryW(sys,MAX_PATH);auto system=Path(sys)/(name+L".exe");if(fs::exists(system))return system;
+    vector<wchar_t> env(32768);GetEnvironmentVariableW(L"PATH",env.data(),DWORD(env.size()));
+    wistringstream list(env.data());Str part;
+    while(getline(list,part,L';')){
+        if(part.empty()||!Path(part).is_absolute())continue;
+        auto candidate=Path(part)/(name+L".exe");if(GetFileAttributesW(candidate.c_str())!=INVALID_FILE_ATTRIBUTES)return candidate;
+    }
+    throw Str(L"Cannot find ")+name+L".exe. Install it on PATH or place it beside Oryn.";
+}
+static int run(const Str& program,const Args& args,Path output={},Path dir={}){
+    checkpoint();auto exe=binary(program);Str cmd=quote(exe);
+    for(auto& arg:args)cmd+=L" "+quote(arg);
+    STARTUPINFOW si{sizeof si};PROCESS_INFORMATION pi{};HANDLE sink=nullptr;
+    if(!output.empty()){
+        SECURITY_ATTRIBUTES sec{sizeof sec,nullptr,TRUE};
+        sink=CreateFileW(output.c_str(),GENERIC_WRITE,FILE_SHARE_READ,&sec,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
+        require(sink!=INVALID_HANDLE_VALUE,L"Cannot write tool output.");
+
+    }
+    auto cwd=dir.empty()?home.c_str():dir.c_str();
+    BOOL ok=sink?Child::start(exe.c_str(),cmd,cwd,pi,nullptr,sink):
+        CreateProcessW(exe.c_str(),cmd.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,cwd,&si,&pi);
+    if(sink)CloseHandle(sink);require(ok,L"Could not start "+program);
+    CloseHandle(pi.hThread);
+    while(WaitForSingleObject(pi.hProcess,60)==WAIT_TIMEOUT)if(cancelled){TerminateProcess(pi.hProcess,1);WaitForSingleObject(pi.hProcess,3000);break;}
+    DWORD exit=1;GetExitCodeProcess(pi.hProcess,&exit);CloseHandle(pi.hProcess);checkpoint();return int(exit);
+}
+static int ff(Path in,Args flags,Path out){
+    Args args={L"-nostdin",L"-v",L"error",L"-y",L"-protocol_whitelist",L"file,pipe",L"-i",in};
+    args.insert(args.end(),flags.begin(),flags.end());args.push_back(out);return run(L"ffmpeg",args);
+}
+static Pic wicLoad(const Path& p){
+    ComPtr<IWICImagingFactory> factory;ComPtr<IWICBitmapDecoder> decoder;ComPtr<IWICBitmapFrameDecode> frame;ComPtr<IWICFormatConverter> conv;
+    if(FAILED(CoCreateInstance(CLSID_WICImagingFactory,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&factory)))||
+       FAILED(factory->CreateDecoderFromFilename(p.c_str(),nullptr,GENERIC_READ,WICDecodeMetadataCacheOnDemand,&decoder))||
+       FAILED(decoder->GetFrame(0,&frame))||FAILED(factory->CreateFormatConverter(&conv))||
+       FAILED(conv->Initialize(frame.Get(),GUID_WICPixelFormat32bppBGRA,WICBitmapDitherTypeNone,nullptr,0,WICBitmapPaletteTypeCustom)))return {};
+    UINT w,h;conv->GetSize(&w,&h);auto b=canvas(w,h);BitmapData d;Rect r(0,0,w,h);
+    if(b->LockBits(&r,ImageLockModeWrite,PixelFormat32bppARGB,&d)!=Ok)return {};
+    auto hr=conv->CopyPixels(nullptr,d.Stride,h*d.Stride,(BYTE*)d.Scan0);b->UnlockBits(&d);
+    if(FAILED(hr))return {};
+    ComPtr<IWICMetadataQueryReader> reader;
+    if(SUCCEEDED(frame->GetMetadataQueryReader(&reader))){
+        PROPVARIANT v={};
+        if(SUCCEEDED(reader->GetMetadataByName(L"/app1/ifd/{ushort=274}",&v))&&v.vt==VT_UI2&&v.uiVal>=1&&v.uiVal<=8){
+            int orient[]={0,0,4,2,6,5,1,7,3};b->RotateFlip((RotateFlipType)orient[v.uiVal]);
+        }
+        PropVariantClear(&v);
+    }
+    return b;
+}
+static Pic load(Path p){
+    auto e=lower(p.extension().wstring());
+    if(e!=L".svg"){auto pic=wicLoad(p);if(pic)return pic;}
+    Temp t;auto png=t.root/L"input.png";
+    bool ok=e==L".svg"?run(L"resvg",{p,png})==0:ff(p,{L"-frames:v",L"1",L"-threads",L"1"},png)==0;
+    auto b=ok?wicLoad(png):Pic{};
+    require(bool(b),L"Cannot decode "+p.filename().wstring()+L". Check the file or its codec.");return b;
+}
+static void jpegTarget(Pic b,const Path& out,uint64_t limit){
+    auto pic=resizePic(b,b->GetWidth(),b->GetHeight(),true);
+    for(;;){
+        int lo=42,hi=96,best=0;
+        while(lo<=hi){
+            checkpoint();int q=(lo+hi)/2;savePic(pic,out,q);
+            if(fs::file_size(out)<=limit){best=q;lo=q+1;}else hi=q-1;
+        }
+        if(best){savePic(pic,out,best);return;}
+        require(max(pic->GetWidth(),pic->GetHeight())>24,L"Target is too small for a JPEG.");
+        double scale=min(.85,.94*sqrt(double(limit)/fs::file_size(out)));
+        pic=resizePic(pic,max(1,int(pic->GetWidth()*scale)),max(1,int(pic->GetHeight()*scale)),true);
+    }
+}
+static double number(Str s,double lo,double hi){
+    size_t i=0;double value=0;
+    try{value=stod(s,&i);}catch(...){throw Str(L"Enter a number.");}
+    require(i==s.size()&&isfinite(value)&&value>=lo&&value<=hi,L"Number outside the supported range.");return value;
+}
+static vector<Str> split(Str input,wchar_t delimiter){
+    vector<Str> v;wistringstream in(input);Str item;while(getline(in,item,delimiter))v.push_back(item);return v;
+}
+static void picture(const Path& src,const Path& dst,Str op,Str arg,const Items& files){
+    if(op==L"PDF"){
+        PDF::Doc doc;for(auto& f:files){checkpoint();doc.insert(load(f));}doc.save(dst);return;
+    }
+    auto pic=load(src);
+    int w=pic->GetWidth(),h=pic->GetHeight();
+    if(op==L"Compress"){jpegTarget(pic,dst,uint64_t(number(arg,.001,100000)*1e6));return;}
+    if(op==L"Rotate")pic->RotateFlip(Rotate90FlipNone);
+    if(op==L"Mirror")pic->RotateFlip(RotateNoneFlipX);
+    if(op==L"Resize"){int nw=int(number(arg,1,16384));pic=resizePic(pic,nw,max(1,int(round(double(h)*nw/w))));}
+    if(op==L"Square"){int n=min(w,h);pic=crop(pic,{(w-n)/2,(h-n)/2,n,n});}
+    if(op==L"Mono"){
+        Rect r(0,0,w,h);BitmapData data;pic->LockBits(&r,ImageLockModeRead|ImageLockModeWrite,PixelFormat32bppARGB,&data);
+        for(int y=0;y<h;y++){BYTE* b=(BYTE*)data.Scan0+y*data.Stride;for(int x=0;x<w;x++,b+=4)b[0]=b[1]=b[2]=BYTE((b[0]*29+b[1]*150+b[2]*77)/256);}
+        pic->UnlockBits(&data);
+    }
+    if(op==L"Collage"){
+        int n=int(files.size()),cols=min(3,n);pic=canvas(cols*720,((n+cols-1)/cols)*720);
+        Graphics g(pic.get());g.Clear(Color::White);g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
+        for(int i=0;i<n;i++){checkpoint();auto b=load(files[i]);int k=min(b->GetWidth(),b->GetHeight());
+            g.DrawImage(b.get(),Rect(i%cols*720+8,i/cols*720+8,704,704),(int(b->GetWidth())-k)/2,(int(b->GetHeight())-k)/2,k,k,UnitPixel);}
+    }
+    if(op==L"JPG"||op==L"BMP")pic=resizePic(pic,w,h,true);
+    if(op==L"WebP"||op==L"AVIF"){
+        Temp tmp;auto png=tmp.root/L"image.png";savePic(pic,png);
+        Args flags=op==L"AVIF"?Args{L"-c:v",L"libaom-av1",L"-still-picture",L"1",L"-cpu-used",L"6",L"-crf",L"25"}:Args{L"-c:v",L"libwebp",L"-quality",L"92"};
+        require(!ff(png,flags,dst),L"Image encoder unavailable.");return;
+    }
+    savePic(pic,dst);
+}
+static Str codecUsed;
+static void media(Path src,Path out,bool video,Str op,Str arg){
+    bool movie=out.extension()==L".mp4"||out.extension()==L".mov";
+    Args base={L"-map_metadata",L"-1"};
+    auto add=[&](Args a){base.insert(base.end(),a.begin(),a.end());};
+    if(op==L"Trim"){auto parts=split(arg,',');require(parts.size()==2,L"Use start,duration in seconds.");number(parts[0],0,1e7);number(parts[1],.01,1e7);add({L"-ss",parts[0],L"-t",parts[1]});}
+    if(op==L"Speed"){number(arg,.5,2);if(video)add({L"-vf",L"setpts=PTS/"+arg});add({L"-af",L"atempo="+arg});}
+    if(op==L"Level")add({L"-af",L"loudnorm=I=-16:TP=-1.5:LRA=11",L"-ar",L"48000"});
+    if(op==L"Silent")add({L"-an"});
+    if(op==L"Mirror")add({L"-vf",L"hflip"});
+    if(op==L"Square")add({L"-vf",L"crop=min(iw\\,ih):min(iw\\,ih)"});
+    if(op==L"Rotate")add({L"-vf",L"transpose=clock"});
+    if(op==L"Reverse")add({L"-vf",L"reverse",L"-af",L"areverse"});
+    if(op==L"Frame")add({L"-frames:v",L"1"});
+    if(op==L"GIF")add({L"-an",L"-vf",L"fps=12,scale=trunc(min(iw\\,720)/2)*2:-2:flags=lanczos"});
+    if(!movie&&op!=L"GIF"&&op!=L"Frame")add({L"-vn"});
+    uint64_t target=0;int budget=0;
+    if(op==L"Compress"){
+        Temp temp;auto details=temp.root/L"duration.txt";
+        require(!run(L"ffprobe",{L"-v",L"error",L"-protocol_whitelist",L"file,pipe",L"-show_entries",L"format=duration",L"-of",L"default=nw=1:nk=1",src},details),L"Media length unavailable.");
+        double duration=stod(readText(details));require(duration>0,L"Invalid duration.");
+        target=uint64_t(number(arg,.001,100000)*1e6);
+        budget=int(min(60000000.,target*7.55/duration));
+    }
+    for(int attempt=0;attempt<5;attempt++){
+        Args flags=base;
+        if(target&&movie){
+            int audio=clamp(budget/7,32000,128000),rate=budget-audio;
+            require(rate>50000,L"Target too small. Choose a larger size.");
+            int maxWidth=rate>2500000?1920:rate>900000?1280:rate>400000?854:480;
+            flags.insert(flags.end(),{L"-vf",L"scale=trunc(min(iw\\,"+to_wstring(maxWidth)+L")/2)*2:-2",L"-b:v",to_wstring(rate),L"-maxrate",to_wstring(rate),L"-bufsize",to_wstring(rate*2),L"-b:a",to_wstring(audio)});
+        }else if(target){
+            int rate=0;for(int k:{16,24,32,40,48,56,64,80,96,112,128,160,192,224,256,320})if(k*1000<=budget)rate=k;
+            require(rate!=0,L"Target too small. Choose a larger size.");
+            flags.insert(flags.end(),{L"-b:a",to_wstring(rate)+L"k"});if(rate<64)flags.insert(flags.end(),{L"-ac",L"1",L"-ar",L"22050"});
+        }
+        bool ok=false;
+        if(movie){
+            for(Str codec:{L"h264_nvenc",L"h264_qsv",L"h264_amf",L"libx264"}){
+                auto cfg=flags;cfg.insert(cfg.end(),{L"-c:v",codec,L"-pix_fmt",L"yuv420p",L"-c:a",L"aac"});
+                if(!target&&codec!=L"libx264")cfg.insert(cfg.end(),{L"-b:v",L"8M"});
+                if(!ff(src,cfg,out)){codecUsed=codec;ok=true;break;}
+            }
+        }else ok=ff(src,flags,out)==0;
+        require(ok,L"FFmpeg could not encode "+src.filename().wstring()+L". Check its audio and video streams.");
+        auto actual=fs::file_size(out);require(actual>0,L"Empty media output.");
+        if(!target||actual<=target)return;
+        budget=int(budget*(double(target)/actual)*.87);
+    }
+    throw Str(L"Could not meet the requested file size.");
+}
+
+#include "Hash.hpp"
+struct Product{Path src,temp,dest;int page=0,pages=0;};
+static vector<Str> formats(Str kind){
+    if(kind==L"Images")return {L"PNG",L"JPG",L"WebP",L"AVIF",L"TIFF",L"BMP",L"PDF"};
+    if(kind==L"Video")return {L"MP4",L"MOV",L"GIF",L"MP3",L"WAV",L"M4A",L"Frame"};
+    if(kind==L"Audio")return {L"MP3",L"WAV",L"M4A",L"FLAC"};
+    if(kind==L"PDF")return {L"PNG",L"JPG",L"Text"};
+    if(kind==L"Office")return {L"PDF"};
+    return {};
+}
+static Str suffix(Str type,Str op){
+    if(op==L"Compress")return type==L"Video"?L".mp4":type==L"Audio"?L".mp3":L".jpg";
+    if(op==L"Text")return L".txt";
+    if(op==L"Images"||op==L"Frame")return L".png";
+    if(op==L"Audio")return L".m4a";
+    for(auto& f:formats(type))if(op==f)return L"."+lower(op);
+    if(type==L"Images")return L".png";
+    if(type==L"Audio")return L".mp3";
+    if(type==L"Video")return L".mp4";
+    if(type==L"Code")return L".json";
+    return L".pdf";
+}
+#include "Cutout.hpp"
+struct Conversion{
+    map<Path,PDF::Stamp> stamps;map<Path,Path> prepared;
+    Temp work;Items files;Str op,arg;Pic signature;
+    atomic<int> current{0};vector<Product> outputs;
+    Str error;
+    Path stage(Path src,Str ending,Str label={}){
+        auto file=work.root/(to_wstring(outputs.size())+ending);
+        auto dest=src.parent_path()/(src.stem().wstring()+L" - "+(label.empty()?op:label)+ending);
+        outputs.push_back({src,file,dest});return file;
+    }
+    void processPDF(Path f){
+        PDF::Doc doc(prepared.count(f)?prepared[f]:f);
+        if(op==L"Shield"){
+            doc.flatCopy(stage(f,L".pdf",L"Flattened"));
+            outputs.back().pages=doc.count();return;
+        }
+        if(op==L"Contact"){
+            // Limit a sheet to twelve pages so even large PDFs use bounded memory.
+            for(int start=0;start<doc.count();start+=12){
+                int n=min(12,doc.count()-start),cols=min(3,n);
+                auto sheet=canvas(cols*520,((n+cols-1)/cols)*700);
+                {
+                    Graphics g(sheet.get());g.Clear(Color(255,232,234,238));
+                    g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
+                    for(int j=0;j<n;j++){
+                        checkpoint();int x=(j%cols)*520,y=(j/cols)*700;
+                        fit(g,doc.render(start+j,760),{x+14,y+14,492,642});
+                        text(g,to_wstring(start+j+1),{x,y+660,520,32},18,bg,false,true);
+                    }
+                }
+                savePic(sheet,stage(f,L".png",L"Page grid "+to_wstring(1+start/12)));
+            }
+        }else if(op==L"Split"||op==L"Images"||op==L"PNG"||op==L"JPG"){
+            for(int i=0;i<doc.count();i++){
+                checkpoint();auto label=L"Page "+to_wstring(i+1);
+                if(op!=L"Split")savePic(doc.render(i,2200),stage(f,op==L"JPG"?L".jpg":L".png",label));
+                else{PDF::Doc one;one.append(doc,to_string(i+1));one.save(stage(f,L".pdf",label));}
+                outputs.back().page=i;
+            }
+        }else if(op==L"Text"){
+            Str content;for(int i=0;i<doc.count();i++){checkpoint();content+=doc.pageText(i)+L"\n";}writeText(stage(f,L".txt"),content);
+        }else if(op==L"Pages"){
+            PDF::Doc out;
+            for(auto& section:split(arg,',')){
+                auto pages=split(section,'-');require(!pages.empty()&&pages.size()<=2,L"Invalid page range");
+                int start=int(number(pages.front(),1,doc.count())),end=int(number(pages.back(),1,doc.count()));
+                for(int i=start;;i+=start<=end?1:-1){checkpoint();out.append(doc,to_string(i));if(i==end)break;}
+            }
+            out.save(stage(f,L".pdf"));
+        }else{
+            if(op==L"Merge")for(size_t i=1;i<files.size();i++){checkpoint();PDF::Doc next(files[i]);doc.append(next);}
+            else if(op==L"Rotate")doc.rotate();
+            else if(op==L"Sign"&&signature)doc.insert(signature,true,0,0,stamps[f]);
+            else throw Str(L"Unsupported PDF action.");
+            doc.save(stage(f,L".pdf"));
+        }
+    }
+    void process(){
+        for(auto& f:files){
+            checkpoint();Str type=matchesType(f);
+            if(op==L"Shield"&&type==L"Images"){
+                // The decoder copies only pixels into a new canvas. Avoid a second resampling pass.
+                savePic(load(f),stage(f,L".png",L"Shield"));
+                current++;continue;
+            }
+            if(op==L"Cutout"){
+                auto cut=removeBackground(load(f));savePic(cut,stage(f,L".png",L"Cutout"));current++;continue;
+            }
+            if(op==L"Sign"&&signature){
+                auto spot=stamps[f];
+                if(type==L"Images"){
+                    auto src=load(f);int w=src->GetWidth(),h=src->GetHeight();
+                    auto result=canvas(w,h);
+                    {Graphics g(result.get());g.DrawImage(src.get(),0,0,w,h);g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
+                    g.DrawImage(signature.get(),int(w*spot.x),int(h*spot.y),max(1,int(w*spot.width)),max(1,int(w*spot.width*signature->GetHeight()/signature->GetWidth())));}
+                    savePic(result,stage(f,L".png",L"Signed"));
+                }else{
+                    processPDF(f);outputs.back().page=max(0,spot.page);
+                }
+                current++;continue;
+            }
+            if(op==L"Compress"&&fs::file_size(f)<=number(arg,.001,100000)*1e6){current++;continue;}
+            if(op==L"ZIP"){
+                Args args={L"-a",L"-cf",stage(f,L".zip")};set<Str> names;
+                for(auto& p:files){require(names.insert(lower(p.filename().wstring())).second,L"ZIP needs distinct file names.");
+                    args.insert(args.end(),{L"-C",p.parent_path(),L"./"+p.filename().wstring()});}
+                require(!run(L"tar",args),L"Windows could not create the archive.");break;
+            }else if(op==L"Format"||op==L"Minify"){
+                require(fs::file_size(f)<=32*1024*1024,L"JSON is too large to format in memory (32 MB maximum).");
+                auto json=nlohmann::ordered_json::parse(utf8(readText(f,32*1024*1024)));
+                writeText(stage(f,L".json"),wide(json.dump(op==L"Format"?2:-1)));
+            }else if(type==L"Office"&&op==L"PDF")Office::convert(f,stage(f,L".pdf"));
+            else if(type==L"PDF")processPDF(f);
+            else if(type==L"Images")picture(f,stage(f,suffix(type,op)),op,arg,files);
+            else if(type==L"Audio"||type==L"Video")media(f,stage(f,suffix(type,op)),type==L"Video",op,arg);
+            else throw Str(L"No conversion available for ")+f.filename().wstring();
+            current++;
+            if(op==L"Collage"||op==L"Merge"||(type==L"Images"&&op==L"PDF"))break;
+        }
+        for(auto& item:outputs)require(fs::file_size(item.temp)>0||op==L"Text",L"Empty output.");
+        current=int(files.size());
+    }
+    void save(){
+        for(auto& out:outputs){checkpoint();out.dest=available(out.dest);fs::copy_file(out.temp,out.dest);}
+    }
+};

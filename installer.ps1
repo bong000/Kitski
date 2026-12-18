@@ -1,10 +1,11 @@
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 $libs='-ldwrite','-ld2d1','-lgdiplus','-lbcrypt','-lcomctl32','-lcomdlg32','-ldwmapi','-lole32','-loleaut32','-luuid','-lshlwapi','-lshell32','-lgdi32','-luser32','-ladvapi32'
-g++ -std=c++17 -Os -c Setup.cpp -o release\Setup.o
+g++ -std=c++17 -Os -c src/Setup.cpp -o release\Setup.o
 if($LASTEXITCODE){exit $LASTEXITCODE}
 g++ -static -s -mwindows release\Setup.o release\Oryn.res.o -o release\Oryn.Packs.exe @libs
 if($LASTEXITCODE){exit $LASTEXITCODE}
+New-Item -ItemType Directory -Path checks -Force | Out-Null
 $stage=New-Item -Type Directory -Path ("checks\payload-"+[Guid]::NewGuid())
 try {
 New-Item -Type Directory -Path "$stage\ocr" |Out-Null

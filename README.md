@@ -18,7 +18,7 @@ Notes is at the top of the default Home wheel and available from search and the 
 
 ### Voice notes
 
-Click the mic in Notes to record, then stop to attach the audio. One clip per note, up to two hours. Click the waveform to seek, use Play to listen or Transcribe to append speech to the text. The small X beside the waveform removes just the audio after confirmation. Switching notes or docking stops recording. Note text and audio references use Windows user encryption; the recordings themselves are local, unencrypted WAV files in %LOCALAPPDATA%\Oryn\Voice. Removing a note removes its recording.
+Click the mic in Notes to record, then stop to attach the audio. One clip per note, up to two hours. Click the waveform to seek, use Play to listen or Transcribe to append speech to the text. The small X beside the waveform removes just the audio after confirmation. Switching notes or docking stops recording. Note text and audio references use Windows user encryption; recordings in %LOCALAPPDATA%\Oryn\Voice are encrypted in chunks using Windows user protection (DPAPI). Legacy Oryn PCM recordings are upgraded on access. Transcription uses a temporary decrypted file, deleted on close. Removing a note removes its recording.
 
 ### Quick Record
 
@@ -38,7 +38,6 @@ Music is off on a fresh install. Shift+right-click the player or its edge tab an
 
 Shift+right-click Music and toggle **Audio-reactive bars**. When enabled and playing, the five bars use WASAPI loopback on the default multimedia output, not the microphone. Other applications sharing the output can contribute. The stereo analyzer uses a 2,048-point Hann-window FFT, with boundaries at 140, 400, 1,400 and 4,500 Hz. It smooths the display with 24 ms attack and 145 ms release. Silence settles the bars. Disabling the option, or losing access to the output, uses the decorative animation. Windows may not expose protected audio. No samples are saved or transmitted. The analyzer stops when Oryn detects a pause or when the player closes.
 
-To check the visualizer without capturing output, run Oryn.exe --test-spectrum from a writable folder. For a seven-second live output benchmark, use --bench-spectrum. Only aggregate timing, status, FFT counts and process memory are logged to checks/spectrum.log.
 
 ### Background removal and signatures
 
@@ -143,7 +142,13 @@ Open Tools > Convert without a selection. Convert sits at the top of image, audi
 
 Convert detects the input type. Batch files should be of one type. Review staged copies before saving. Target sizes depend on the source and codec. FFmpeg and ffprobe on PATH are needed for media and some image codecs; HEIC support depends on available decoders. Hardware encoding depends on the driver and codec. SVG uses resvg, PDF uses PDFium. Office PDF export requires the corresponding desktop Office application. PDF signing places a drawn signature, not a cryptographic signature. The file shelf stores paths, not backups. Clipboard supports text, screenshots and copied images. Opening the panel never imports pre-launch clipboard contents. Use + or Ctrl + V to add the current clipboard, or drop an image file into the window. While Oryn is running, background history is enabled by default. Toggle History in Clipboard or Background clipboard history in the tray. Ordinary history is kept in memory; the toggle setting and explicitly starred items persist. Clearing history removes Oryn entries, not the current Windows clipboard. Quitting Oryn discards history. The tray listens for clipboard changes, ignoring apps that explicitly exclude clipboard monitoring or history. Unmarked sensitive content can be captured. Pause before copying secrets. History stores up to 40 entries or 8 MiB of text and encoded images, evicting oldest entries first. Oversized entries are skipped. Decoding, encoding and copying can temporarily require additional memory.
 
-Explorer selection, thumbnails and Browse run in one-shot Oryn.exe processes. Build the host with -DPROFILE_MEMORY and run --bench in the release folder after the tool checks to run the diagnostic memory workload instead of the normal benchmark.
+## Settings and upgrades
+Global shortcuts are opt-in on new installs. Use the tray to open Oryn or Settings > Shortcuts. Shortcut examples in this guide assume those combinations are enabled. The first upgraded launch copies missing preferences and notes to HKCU\Software\Oryn and missing favourites, signature and shelf files to %LOCALAPPDATA%\Oryn. It leaves the original Orbit data in place.
 
-## Build
-Use 64-bit MinGW-w64 g++ with Windows headers and PowerShell: .\build.ps1. Output is in release. Run .\installer.ps1 afterwards to build Oryn.Packs.exe and Oryn-Setup.exe. Orbit.rc embeds Oryn.ico in the UI executables via windres. Oryn.ico contains sizes from 16 to 256 px based on Oryn/Symbol.svg and Oryn/Icon.svg. Oryn.exe --test checks ring rendering; Oryn.UI.exe --test runs the tool checks including FFmpeg. The optional --motion-check measures a simulated 1080p selection and checks hover labels. The optional --overlay-test shows a brief test overlay. Third-party notices are in licenses.
+## Build and test
+Use 64-bit MinGW-w64 (g++, gcc and windres) with Windows headers and PowerShell from the repository root.
+
+- .\build.ps1 builds the portable app in release. Use -Warnings for additional compiler diagnostics.
+- .\installer.ps1 builds the component manager and Oryn-Setup.exe from that release.
+- .\test.ps1 -IncludeDesktop -Benchmark builds separate checks in checks/ and runs the regression suite. The desktop check reads the shell folder without changing selection. Benchmarks measure offscreen rendering, not end-to-end input latency. Use -BuildOnly to compile without running, or -SkipCompile to reuse matching test binaries.
+- Native code lives in src/, resources in assets/, tests in tests/, and older measurement reports in docs/. Diagnostic builds use ORYN_ENABLE_TESTS. Third-party notices are in vendor/licenses.

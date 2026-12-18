@@ -1,0 +1,346 @@
+#include "Studio.hpp"
+#include <shobjidl.h>
+static atomic<bool> cancelled{false};
+static void checkpoint(){if(cancelled)throw Str(L"Cancelled");}
+#include "Hash.hpp"
+struct Asset{Str path,url,hash;uint64_t bytes;};
+struct Pack{Str title;vector<Asset> files;};
+#include "Catalog.hpp"
+static Path dest,self;
+static bool setup=false,removing=false;
+static const wchar_t *runKey=L"Software\\Microsoft\\Windows\\CurrentVersion\\Run",
+ *unKey=L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\OrynDesktop";
+static Path folder(int id){
+    wchar_t p[MAX_PATH];require(SUCCEEDED(SHGetFolderPathW(nullptr,id,nullptr,0,p)),L"User folder unavailable.");return p;
+}
+#include "Process.hpp"
+static Str quoted(Path p){return Child::quote(p.wstring());}
+static void command(Str exe,Str args,function<void()> tick={}){
+    wchar_t sys[MAX_PATH];GetSystemDirectoryW(sys,MAX_PATH);auto path=Path(sys)/exe;
+    Str cmd=quoted(path)+L" "+args;STARTUPINFOW si{sizeof si};PROCESS_INFORMATION pi{};
+    require(CreateProcessW(path.c_str(),cmd.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,sys,&si,&pi),L"Windows tool unavailable: "+exe);
+    CloseHandle(pi.hThread);
+    while(WaitForSingleObject(pi.hProcess,100)==WAIT_TIMEOUT){
+        if(tick)tick();
+        if(cancelled){TerminateProcess(pi.hProcess,2);WaitForSingleObject(pi.hProcess,2000);break;}
+    }
+    DWORD code=1;GetExitCodeProcess(pi.hProcess,&code);CloseHandle(pi.hProcess);checkpoint();
+    require(!code,exe==L"curl.exe"?L"Download failed. Check your connection and retry.":L"Could not extract the package.");
+}
+static void registry(const wchar_t* key,const wchar_t* name,Str value){
+    require(RegSetKeyValueW(HKEY_CURRENT_USER,key,name,REG_SZ,value.c_str(),DWORD((value.size()+1)*2))==ERROR_SUCCESS,L"Could not save Windows settings.");
+}
+static void shortcut(Path root){
+    ComPtr<IShellLinkW> link;ComPtr<IPersistFile> file;
+    require(SUCCEEDED(CoCreateInstance(CLSID_ShellLink,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&link)))&&SUCCEEDED(link.As(&file)),L"Cannot create shortcut.");
+    link->SetPath((root/L"Oryn.exe").c_str());link->SetWorkingDirectory(root.c_str());
+    require(SUCCEEDED(file->Save((folder(CSIDL_PROGRAMS)/L"Oryn.lnk").c_str(),TRUE)),L"Cannot save shortcut.");
+}
+static bool startup(){
+    wchar_t val[2048]={};DWORD size=sizeof val;
+    return RegGetValueW(HKEY_CURRENT_USER,runKey,L"Oryn",RRF_RT_REG_SZ,nullptr,val,&size)==ERROR_SUCCESS&&Str(val)==quoted(dest/L"Oryn.exe")+L" --quiet";
+}
+static const vector<Path> speechFiles={
+    L"whisper-cli.exe",L"whisper.dll",L"ggml.dll",L"ggml-base.dll",
+    L"ggml-cpu-alderlake.dll",L"ggml-cpu-cannonlake.dll",L"ggml-cpu-cascadelake.dll",
+    L"ggml-cpu-haswell.dll",L"ggml-cpu-icelake.dll",L"ggml-cpu-sandybridge.dll",
+    L"ggml-cpu-skylakex.dll",L"ggml-cpu-sse42.dll",L"ggml-cpu-x64.dll"
+};
+static vector<Path> filesOf(const Pack& p){
+    if(p.files.front().path==L"whisper.zip"){
+        vector<Path> files={L"speech/base.bin"};
+        for(auto& file:speechFiles)files.push_back(Path(L"speech")/file);
+        return files;
+    }
+    if(p.files.front().path==L"ffmpeg.zip")return {L"ffmpeg.exe",L"ffprobe.exe",L"licenses/ffmpeg.txt"};
+    vector<Path> result;for(auto& f:p.files)result.emplace_back(f.path);return result;
+}
+static bool installed(const Pack& p){
+    for(auto f:filesOf(p))if(!fs::is_regular_file(dest/f))return false;
+    return true;
+}
+static void unpack(Path stage,Path zip){
+    auto r=FindResourceW(nullptr,MAKEINTRESOURCEW(301),RT_RCDATA);
+    auto bytes=SizeofResource(nullptr,r);auto ptr=LockResource(LoadResource(nullptr,r));
+    require(bytes&&ptr,L"Installer payload missing.");
+    ofstream f(zip,ios::binary);f.write((char*)ptr,bytes);f.close();require(bool(f),L"Cannot write setup files.");
+    command(L"tar.exe",L"-xf "+quoted(zip)+L" -C "+quoted(stage));
+    require(fs::is_regular_file(stage/L"Oryn.exe")&&fs::is_regular_file(stage/L"Oryn.Packs.exe"),L"Setup is incomplete.");
+}
+static void getAsset(const Asset& f,Path stage,Path cache={},function<void(uint64_t)> reportBytes={}){
+    Path output=stage/f.path;fs::create_directories(output.parent_path());
+    auto local=cache/f.path;
+    if(!cache.empty()&&fs::exists(local))fs::copy_file(local,output);
+    else command(L"curl.exe",L"-q -fsSL --proto =https --proto-redir =https --connect-timeout 20 --max-time 900 --retry 2 -o "+quoted(output)+L" \""+f.url+L"\"",[&]{
+        error_code ec;auto bytes=fs::file_size(output,ec);
+        if(!ec&&reportBytes)reportBytes(min<uint64_t>(bytes,f.bytes));
+    });
+    require(fs::file_size(output)==f.bytes&&hashFile(output)==f.hash,L"Pack verification failed. Nothing installed.");
+    if(f.path==L"whisper.zip"){
+        auto dir=stage/L"speech";fs::create_directories(dir);
+        Str args=L"-xf "+quoted(output)+L" -C "+quoted(dir)+L" --strip-components 1";
+        for(auto& file:speechFiles)args+=L" Release/"+file.wstring();
+        command(L"tar.exe",args);fs::remove(output);
+    }
+    if(f.path==L"ffmpeg.zip"){
+        auto dir=stage/L"ffmpeg-9.0.2-essentials_build";
+        command(L"tar.exe",L"-xf "+quoted(output)+L" -C "+quoted(stage)+L" ffmpeg-9.0.2-essentials_build/bin/ffmpeg.exe ffmpeg-9.0.2-essentials_build/bin/ffprobe.exe ffmpeg-9.0.2-essentials_build/LICENSE");
+        fs::create_directories(stage/L"licenses");
+        fs::rename(dir/L"bin/ffmpeg.exe",stage/L"ffmpeg.exe");fs::rename(dir/L"bin/ffprobe.exe",stage/L"ffprobe.exe");
+        fs::rename(dir/L"LICENSE",stage/L"licenses/ffmpeg.txt");fs::remove(output);
+        fs::remove(dir/L"bin");fs::remove(dir);
+    }
+}
+static vector<Path> listing(Path root){
+    vector<Path> paths;for(auto& f:fs::recursive_directory_iterator(root))if(f.is_regular_file())paths.push_back(f.path().lexically_relative(root));return paths;
+}
+static void commit(Path stage,Path backup,vector<Path> remove){
+    auto put=listing(stage);vector<Path> old,added;
+    try{
+        for(auto& f:put)remove.push_back(f);
+        for(auto& f:remove){
+            if(!fs::exists(dest/f))continue;
+            require(fs::is_regular_file(dest/f),L"Unexpected folder: "+f.wstring());
+            fs::create_directories((backup/f).parent_path());fs::rename(dest/f,backup/f);old.push_back(f);
+        }
+        for(auto& f:put){
+            fs::create_directories((dest/f).parent_path());
+            fs::rename(stage/f,dest/f);added.push_back(f);
+        }
+    }catch(...){
+        error_code ec;for(auto& f:added)fs::remove(dest/f,ec);
+        for(auto& f:old)fs::rename(backup/f,dest/f,ec);
+        throw;
+    }
+}
+static Path manifest(){return dest/(fs::exists(dest/L"oryn.files")?L"oryn.files":L"orbit.files");}
+static void uninstall(){
+    require(fs::exists(manifest())&&dest==folder(CSIDL_LOCAL_APPDATA)/L"Programs"/L"Oryn",L"Not an installed copy.");
+    if(auto handle=FindWindowW(L"Oryn.Native.Tray",nullptr)){
+        DWORD pid=0;GetWindowThreadProcessId(handle,&pid);
+        auto p=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid);
+        if(p){wchar_t path[32768];DWORD n=32768;bool active=QueryFullProcessImageNameW(p,0,path,&n)&&Path(path)==dest/L"Oryn.exe";CloseHandle(p);
+            if(active)throw Str(L"Quit Oryn from its tray menu first.");}
+    }
+    wistringstream input(readText(manifest()));vector<Path> files;
+    for(Str s;getline(input,s);){
+        Path f=s;if(!s.empty()&&!f.has_root_path()&&s.find(L"..")==Str::npos&&s.find(L":")==Str::npos)files.push_back(f);
+    }
+    for(auto& p:catalog)if(installed(p))for(auto f:filesOf(p))files.push_back(f);
+    auto temp=folder(CSIDL_LOCAL_APPDATA)/L"Temp";
+    fs::create_directories(temp);
+    GUID id;CoCreateGuid(&id);wchar_t name[48];StringFromGUID2(id,name,48);
+    auto moved=temp/(Str(L"Oryn-remove-")+name+L".exe");
+    fs::rename(self,moved);
+    MoveFileExW(moved.c_str(),nullptr,MOVEFILE_DELAY_UNTIL_REBOOT);
+    error_code ec;
+    for(auto f:files)if(fs::is_regular_file(dest/f))fs::remove(dest/f);
+    fs::remove(manifest());
+    for(auto& f:files)for(Path dir=f.parent_path();!dir.empty();dir=dir.parent_path())fs::remove(dest/dir,ec);
+    fs::remove(dest,ec);fs::remove(folder(CSIDL_PROGRAMS)/L"Oryn.lnk",ec);
+    if(startup())RegDeleteKeyValueW(HKEY_CURRENT_USER,runKey,L"Oryn");
+    RegDeleteKeyW(HKEY_CURRENT_USER,unKey);
+    // The running uninstaller lives in the user's temporary directory until Windows cleans it up.
+
+}
+static void toggle(Graphics& g,int x,int y,bool on){
+    roundBox(g,{x,y,32,18},9,on?tint:Color(255,75,78,86));SolidBrush dot(on?bg:ink);g.FillEllipse(&dot,x+(on?17:3),y+3,12,12);
+}
+struct Setup:View{
+    Pic logo;
+    vector<bool> selected=vector<bool>(catalog.size()),prior=selected;bool start=false,working=false,done=false;
+    atomic<int> progress{0},current{-1};thread job;Str failure;int page=0;
+    void init(){
+        start=startup();
+        for(int i=0;i<int(catalog.size());i++)prior[i]=selected[i]=installed(catalog[i]);
+    }
+    void apply(){
+        if(removing){uninstall();return;}
+        fs::create_directories(dest);Temp temp(dest);auto stage=temp.root/L"new";fs::create_directory(stage);
+        if(setup){
+            unpack(stage,temp.root/L"core.zip");
+            Str paths;for(auto f:listing(stage))paths+=f.generic_wstring()+L"\n";writeText(stage/L"oryn.files",paths);
+        }
+        vector<Path> remove;
+        uint64_t total=0,completed=0;
+        for(int i=0;i<int(catalog.size());i++)if(selected[i]&&!prior[i])for(auto& f:catalog[i].files)total+=f.bytes;
+        for(int i=0;i<int(catalog.size());i++){
+            if(prior[i]==selected[i])continue;
+            if(!selected[i]){for(auto& f:filesOf(catalog[i]))remove.push_back(f);continue;}
+            current=i;
+            for(auto& f:catalog[i].files){
+                checkpoint();getAsset(f,stage,{},[&](uint64_t n){progress=int(95*(completed+n)/total);});completed+=f.bytes;progress=int(95*completed/total);
+            }
+        }
+        checkpoint();current=-1;progress=97;
+        commit(stage,temp.root/L"backup",remove);
+        if(setup){
+            shortcut(dest);
+            registry(unKey,L"DisplayName",L"Oryn");registry(unKey,L"DisplayIcon",(dest/L"Oryn.exe").wstring());
+            registry(unKey,L"InstallLocation",dest.wstring());
+            registry(unKey,L"UninstallString",quoted(dest/L"Oryn.Packs.exe")+L" --uninstall");
+            registry(unKey,L"ModifyPath",quoted(dest/L"Oryn.Packs.exe")+L" --manage");
+        }
+        if(start)registry(runKey,L"Oryn",quoted(dest/L"Oryn.exe")+L" --quiet");
+        else if(startup())RegDeleteKeyValueW(HKEY_CURRENT_USER,runKey,L"Oryn");
+        progress=100;
+    }
+    ~Setup(){cancelled=true;if(job.joinable())job.join();}
+    void close()override{if(working){cancelled=true;return;}View::close();}
+    void draw(Graphics& g)override{
+        if(!logo){
+            HICON icon=(HICON)LoadImageW(instance,MAKEINTRESOURCEW(101),IMAGE_ICON,48,48,LR_SHARED);
+            if(icon)logo.reset(Bitmap::FromHICON(icon));
+        }
+        if(logo)g.DrawImage(logo.get(),22,20,36,36);
+        text(g,removing?L"Remove Oryn":setup?L"Install Oryn":L"Languages and components",{69,16,W-85,44},21,ink,true);
+        Pen edge(Color(255,52,55,62));g.DrawLine(&edge,22,75,W-22,75);
+        if(done||working||!failure.empty()||removing){
+            int i=current.load();
+            Str title=working?(cancelled?L"Cancelling…":i>=0?L"Downloading "+catalog[i].title:removing?L"Removing…":L"Installing…"):
+                !working&&!failure.empty()?failure:done?(removing?L"Oryn removed":setup?L"Oryn is ready":L"Changes saved"):L"Uninstall Oryn and its language packs? Your personal data will stay on this PC.";
+            text(g,title,{23,102,W-46,97},16,ink,true,false,true);
+            if(working){
+                text(g,to_wstring(progress.load())+L"%",{23,165,100,30},14,muted);
+                roundBox(g,{24,201,W-48,5},2,panel);roundBox(g,{24,201,int((W-48)*progress/100.),5},2,tint);
+            }
+            if(working||(!done&&failure.empty()))btn(g,25,L"Cancel",{W-224,H-54,90,34});
+            if(!working)btn(g,24,!failure.empty()?L"Back":!done?L"Uninstall":setup?L"Open Oryn":L"Done",{W-124,H-54,101,34},true);
+            return;
+        }
+        Str tabs[]={L"Recognition",L"Translation",L"General"};
+        for(int i=0;i<3;i++){
+            Rect r(20+i*141,85,139,38);hits.emplace_back(r,10+i);
+            text(g,tabs[i],r,14,page==i?tint:hover==10+i?ink:muted,true,true);
+            if(page==i)roundBox(g,{r.X+15,124,109,2},1,tint);
+        }
+        int y=141;
+        auto row=[&](int i,Str title,Str detail,bool on){
+            int step=page==1?38:44;Rect r(14,y,W-28,step-1);if(i>=0)hits.emplace_back(r,100+i);
+            if(i>=0&&hover==100+i)roundBox(g,r,5,panel);
+            text(g,title,{25,y,248,step},15,ink);
+            text(g,detail,{W-161,y,91,step},13,muted,false,true);
+            if(i>=0)toggle(g,W-60,y+(step-18)/2,on);
+            else {Pen p(tint,2);g.DrawLine(&p,W-51,y+21,W-46,y+26);g.DrawLine(&p,W-46,y+26,W-37,y+16);}
+            y+=step;
+        };
+        if(!page)row(-1,L"English",L"Included",true);
+        uint64_t total=0;int add=0,del=0;
+        for(int i=0;i<int(catalog.size());i++){
+            auto& p=catalog[i];uint64_t bytes=0;for(auto& f:p.files)bytes+=f.bytes;
+            if(selected[i]&&!prior[i]){total+=bytes;add++;}if(!selected[i]&&prior[i])del++;
+            if(page==(i<6?0:i+2<int(catalog.size())?1:2))row(i,p.title,prior[i]?(selected[i]?L"Installed":L"Remove"):sizeText(bytes),selected[i]);
+        }
+        if(page==2){row(90,L"Launch at sign-in",L"",start);text(g,dest.wstring(),{22,y+18,W-44,70},13,muted,false,false,true);}
+        g.DrawLine(&edge,22,H-72,W-22,H-72);
+        Str label=add?sizeText(total)+L" download":setup?L"Core included":L"No downloads";
+        if(del)label+=L"    Remove "+to_wstring(del);
+        text(g,label,{22,H-61,W-164,44},13,muted);
+        btn(g,24,setup?L"Install":L"Apply",{W-124,H-55,101,36},true);
+    }
+    void click(int id)override{
+        if(id==25){close();return;}
+        if(working)return;
+        if(id==24){
+            if(!failure.empty()){failure.clear();init();repaint();return;}
+            if(done){if(setup)ShellExecuteW(nullptr,L"open",(dest/L"Oryn.exe").c_str(),nullptr,nullptr,SW_SHOWNORMAL);close();return;}
+            cancelled=false;progress=0;current=-1;working=true;SetTimer(h,1,120,nullptr);
+            job=thread([this]{
+                CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
+                try{apply();}catch(const Str& e){failure=e;}catch(...){failure=L"Could not change files. Close Oryn and check disk space.";}
+                CoUninitialize();PostMessageW(h,WM_APP+21,0,0);
+            });
+        }else if(id>=10&&id<=12)page=id-10;
+        else if(id==190)start=!start;
+        else if(id>=100&&id<100+int(catalog.size()))selected[id-100]=!selected[id-100];
+        repaint();
+    }
+    LRESULT message(UINT m,WPARAM w,LPARAM l)override{
+        if(m==WM_TIMER&&w==1){repaint();return 0;}
+        if(m==WM_APP+21){
+            KillTimer(h,1);job.join();working=false;done=failure.empty();
+            if(cancelled)View::close();else repaint();return 0;
+        }
+        return View::message(m,w,l);
+    }
+};
+
+int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR cmd,int){
+    instance=inst;SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    OleInitialize(nullptr);GdiplusStartupInput gd;ULONG_PTR token;GdiplusStartup(&token,&gd,nullptr);
+    auto typeEngine=make_unique<ToolTypography>();
+    int result=0;
+#ifdef ORYN_ENABLE_TESTS
+    bool network=string(cmd)=="--download-test";bool test=network||string(cmd)=="--self-test";
+#else
+    constexpr bool test=false;
+#endif
+    try{
+        wchar_t path[32768];GetModuleFileNameW(nullptr,path,32768);self=path;home=self.parent_path();
+        setup=FindResourceW(nullptr,MAKEINTRESOURCEW(301),RT_RCDATA)!=nullptr;
+        removing=!setup&&string(cmd)=="--uninstall";
+        dest=setup?folder(CSIDL_LOCAL_APPDATA)/L"Programs"/L"Oryn":home;
+        Setup ui;
+#ifdef ORYN_ENABLE_TESTS
+        if(test){
+            Temp t;dest=t.root/L"app";fs::create_directory(dest);
+            auto checks=home/L"checks";fs::create_directories(checks);ofstream log(checks/L"setup.log");
+            ui.init();ui.W=464;ui.H=528;
+            for(int i=0;i<3;i++){
+                ui.hits.clear();ui.page=i;ui.selected[0]=ui.selected[6]=true;
+                auto pic=canvas(ui.W,ui.H);
+                {Graphics g(pic.get());g.Clear(bg);g.SetSmoothingMode(SmoothingModeAntiAlias);g.SetTextRenderingHint(TextRenderingHintClearTypeGridFit);ui.draw(g);}
+                savePic(pic,checks/(L"Setup"+to_wstring(i)+L".png"));
+                if(i==1)for(int k=6;k<int(catalog.size())-2;++k)
+                    require(ui.hit(418,160+38*(k-6))==100+k,L"Translation switch mapping");
+            }
+            if(network){
+                getAsset(catalog[0].files[0],dest);
+                require(installed(catalog[0]),L"Download incomplete");
+                log<<"Download and SHA-256 verification passed"<<endl;
+            }else if(setup){
+                auto stage=t.root/L"stage";fs::create_directory(stage);
+                unpack(stage,t.root/L"payload.zip");commit(stage,t.root/L"backup",{});
+                require(fs::exists(dest/L"ocr/onnxruntime.dll")&&fs::exists(dest/L"Oryn.Translate.exe")&&!installed(catalog[6]),L"Core layout");
+                for(auto& f:catalog[0].files)getAsset(f,stage,home/L"release");
+                for(auto& f:catalog[6].files)getAsset(f,stage,home/L"release");
+                commit(stage,t.root/L"backup2",{});
+                require(installed(catalog[0])&&installed(catalog[6]),L"Add packs");
+                commit(stage,t.root/L"backup3",filesOf(catalog[6]));
+                require(!installed(catalog[6])&&installed(catalog[0]),L"Remove pack");
+                auto cache=checks/L"translation-test";
+                for(int k=8;k<int(catalog.size())-2;k++){
+                    auto& pack=catalog[k];
+                    if(!fs::exists(cache/pack.files.front().path))continue;
+                    for(auto& f:pack.files)getAsset(f,stage,cache);
+                    commit(stage,t.root/L"add",{});require(installed(pack),L"Translation install");
+                    commit(stage,t.root/L"drop",filesOf(pack));require(!installed(pack),L"Translation removal");
+                    log<<utf8(pack.title)<<" verified, added and removed\n";
+                }
+                if(fs::exists(checks/L"whisper.zip")&&fs::exists(checks/L"voice.bin")){
+                    auto& speech=catalog[catalog.size()-2];fs::create_directories(t.root/L"speech");
+                    fs::copy_file(checks/L"voice.bin",t.root/L"speech/base.bin");
+                    fs::copy_file(checks/L"whisper.zip",t.root/L"whisper.zip");
+                    for(auto& f:speech.files)getAsset(f,stage,t.root);
+                    commit(stage,t.root/L"speech-add",{});require(installed(speech),L"Speech install");
+                    commit(stage,t.root/L"speech-drop",filesOf(speech));require(!installed(speech),L"Speech removal");
+                    log<<"Speech pack integrity, install and removal passed\n";
+                }
+                if(fs::exists(checks/L"ff.zip")){
+                    fs::copy_file(checks/L"ff.zip",t.root/L"ffmpeg.zip");
+                    getAsset(catalog.back().files[0],stage,t.root);
+                    require(fs::exists(stage/L"ffmpeg.exe")&&fs::exists(stage/L"ffprobe.exe"),L"FFmpeg test");
+                    log<<"FFmpeg integrity and extraction passed\n";
+                }
+                log<<"Unpack, install core, verify checksums, add and remove packs passed\n";
+            }
+            log<<"UI passed\n";
+        }else
+#endif
+        {
+            ui.init();if(string(cmd)=="--translation")ui.page=1;ui.create(removing?L"Oryn Uninstall":setup?L"Oryn Setup":L"Oryn Languages",464,removing?300:528);ui.loop();
+        }
+    }catch(const Str& e){if(!test)report(e);else ofstream(home/L"checks/setup-error.log")<<utf8(e);result=1;}
+    catch(const exception& e){if(!test)report(L"Setup could not open.");else ofstream(home/L"checks/setup-error.log")<<e.what();result=1;}
+    Notice::drain();typeEngine.reset();GdiplusShutdown(token);OleUninitialize();return result;
+}
