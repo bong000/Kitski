@@ -2,6 +2,10 @@
 
 <h1 align="center">Oryn for Windows</h1>
 
+<!-- github-gallery -->
+<p align="center"><a href="https://github.com/bong000/Oryn/releases/latest/download/Oryn-Setup.exe"><strong>Download Oryn for Windows (x64)</strong></a> · <a href="https://github.com/bong000/Oryn/releases/latest">Release notes and checksum</a></p>
+<!-- /github-gallery -->
+
 Oryn puts desktop tools in a circular menu called the **ring**. Open the ring over
 a file to see actions for that file, or start typing to search all tools. For
 example, select a PDF and type `split` to create a separate PDF for each page.
@@ -15,9 +19,9 @@ You don't need Electron, Python, or .NET to run the app.
 
 ## Get started
 
-1. **Install or build Oryn.** If you have `Oryn-Setup.exe`, run it and select
-   **Install**. If you cloned this repository, [build Oryn](docs/development.md)
-   first. The repository doesn't include a compiled installer.
+1. **Install Oryn.** Run `Oryn-Setup.exe` and select **Install**. This preview
+   is unsigned, so Windows might show an unknown publisher warning.
+   You can also [build Oryn from source](docs/development.md).
 2. **Open the ring.** Right-click the Oryn icon in the Windows notification
    area and select **Open Oryn**. If the icon is hidden, expand the tray.
 3. **Try a tool.** Type `timer`, press **Enter**, set the time, and press
