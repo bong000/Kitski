@@ -2,6 +2,12 @@
 
 [Download the latest installer](https://github.com/bong000/Oryn/releases/latest/download/Oryn-Setup.exe)
 
+## [0.2.10](https://github.com/bong000/Oryn/releases/tag/v0.2.10)
+
+- Adjust GIF width and frame rate in Convert and Quick Record. Preview the file size before saving.
+- Download a video from a copied link with **Download video** in Search or Smart Paste. Enable **Video downloads (yt-dlp)** in **Languages and components > General**.
+- Oryn finds FFmpeg and ffprobe after Windows updates their installation paths.
+
 ## [0.2.9](https://github.com/bong000/Oryn/releases/tag/v0.2.9)
 
 - Setup shows a ripple around the pointer when Windows animations are enabled.
