@@ -112,8 +112,14 @@ Select **Settings > Appearance** or search for `appearance`.
 | Reduce transparency | Removes transparency and blur without changing the selected material. |
 | Highlight background | Show a rounded background behind the hovered ring item. By default, only the icon and label change color. Windows High Contrast uses an outline. |
 
-Windows contrast and transparency settings take priority. Notes uses a solid
-background. Media, document pages, and captured pixels keep their own colors.
+The ring, Search, Timer, and Audio mixer use the selected material. Search keeps
+the live blur as the ring changes shape. Larger panels, menus, and notices use
+a stronger tint so you can read text over busy backgrounds. Capture applies
+the theme to the toolbar, not to the screenshot.
+
+Notes keeps a solid writing surface. Music uses colors from the album cover.
+Document pages, signature canvases, and media previews keep their own colors.
+Windows contrast and transparency settings take priority.
 
 Drag a tool's top strip to move it. Drag the edges of Quick Look or Compare
 to resize the window. Both also support maximizing.

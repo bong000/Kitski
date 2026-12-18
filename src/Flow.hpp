@@ -67,14 +67,17 @@ struct Flow {
         RegGetValueW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",L"AppsUseLightTheme",RRF_RT_REG_DWORD,nullptr,&apps,&n);
         return apps!=0;
     }
+    static bool canBlur(){
+        HIGHCONTRASTW hc{sizeof hc};SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof hc,&hc,0);
+        DWORD trans=1,n=4;
+        RegGetValueW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",L"EnableTransparency",RRF_RT_REG_DWORD,nullptr,&trans,&n);
+        return trans&&!(hc.dwFlags&HCF_HIGHCONTRASTON);
+    }
     static bool material(HWND h,const Appearance& look){
         int dark=!light(look),corners=2;DWORD border=0xfffffffe;
         DwmSetWindowAttribute(h,20,&dark,4);DwmSetWindowAttribute(h,33,&corners,4);
         DwmSetWindowAttribute(h,34,&border,4);
-        HIGHCONTRASTW hc{sizeof hc};SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof hc,&hc,0);
-        DWORD trans=1,n=4;
-        RegGetValueW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",L"EnableTransparency",RRF_RT_REG_DWORD,nullptr,&trans,&n);
-        int type=look.reduced||!look.transparency||look.style==Appearance::Solid||!trans||(hc.dwFlags&HCF_HIGHCONTRASTON)?1:3;
+        int type=look.reduced||!look.transparency||look.style==Appearance::Solid||!canBlur()?1:3;
         // The transient DWM backdrop becomes opaque on inactive windows. Use an
         // independent compositor blur for floating tools, then tint the PARGB surface.
         struct Policy {int state,flags;DWORD tint;int animation;};

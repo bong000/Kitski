@@ -89,7 +89,14 @@ struct Panel {
     void drawOnce(){
         auto rt=p.rt.Get();
         rt->BeginDraw();rt->SetTransform(p.transform());
-        rt->Clear(ColorF(p.light?0xf4f7fc:0x13151b,p.opaque?1.f:.86f));
+        auto surface=p.base;
+        surface.a=p.look.surfaceAlpha(p.light,!p.opaque,!keys);
+        rt->Clear(surface);
+        if(!keys&&!p.opaque){
+            auto bounds=RectF(0,0,width(),height);
+            if(p.look.style==Appearance::Liquid)p.panelEdge(bounds,9);
+            else if(p.finish)rt->DrawBitmap(p.finish.Get(),bounds,1,D2D1_BITMAP_INTERPOLATION_MODE_LINEAR,RectF(62,62,298,298));
+        }
         if(!keys){drawMixer();p.end();return;}
         auto ink=p.ink,sub=ColorF(p.light?0x545967:0xa5abba),accent=p.accent;
         auto dot=[&](float x,float y,float r,ColorF c,float a=1){rt->FillEllipse(Ellipse(Point2F(x,y),r,r),p.color(c,a));};
@@ -213,7 +220,17 @@ struct Panel {
         }else for(auto& row:sound.rows)change|=row.read();
         if(change)invalidate();
     }
+    void material(){
+        if(!Flow::material(h,p.look))p.opaque=true;
+        if(keys||p.opaque)return;
+        if(!shown&&p.look.style==Appearance::Liquid){
+            RECT b{};GetWindowRect(h,&b);p.refract({b.left,b.top},.54f,true);
+        }else if(p.look.style!=Appearance::Liquid)p.prepare();
+    }
     LRESULT message(UINT m,WPARAM w,LPARAM l){
+        if(shown&&!closing&&(m==Protocol::RefreshTheme||m==WM_SETTINGCHANGE||m==WM_THEMECHANGED)){
+            p.theme();material();invalidate();return 0;
+        }
         if(m==WM_TIMER&&w==84){
             float t=std::min(1.f,float(DockMotion::now()-since)/(closing?116.f:145.f));
             if(t>=1){
@@ -304,7 +321,7 @@ static void open(bool keys){
     if(!h){delete a;return;}
     a->owned=true;
     active=h;a->p.scale=scale;a->layout();if(!IsWindow(h))return;
-    if(!Flow::material(h,a->p.look))a->p.opaque=true;
+    a->material();
     if(a->p.motion&&DockMotion::begin(h,84)){
         a->since=DockMotion::now();SendMessageW(h,WM_TIMER,84,0);
     }

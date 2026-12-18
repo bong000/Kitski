@@ -90,14 +90,14 @@ struct Popup{
     bool draw(){
         using namespace D2D1;
         unsigned ink=light?0x151b24:0xf6f7fa,muted=light?0x505967:0xb3bac7;
-        unsigned bg=light?0xf5f8fc:look.style==Appearance::Acrylic?0x20232c:look.style==Appearance::Liquid?0x141924:0x131418;
+        unsigned bg=look.surfaceRGB(light);
         unsigned accent=look.accent(light);
         auto color=[&](unsigned rgb,float alpha=1.f){brush->SetColor(ColorF(rgb,alpha));return brush.Get();};
         auto label=[&](const std::wstring& s,IDWriteTextFormat* f,float x,float y,float right,unsigned c,float alpha){
             rt->DrawText(s.data(),UINT(s.size()),f,D2D1::RectF(x,y,right,y+row),color(c,alpha),D2D1_DRAW_TEXT_OPTIONS_CLIP);
         };
         rt->BeginDraw();
-        rt->Clear(ColorF(bg,glass?std::max(.78f,1.f-look.transparency*.0045f):1.f));
+        rt->Clear(ColorF(bg,look.surfaceAlpha(light,glass)));
         rt->PushAxisAlignedClip(D2D1::RectF(0,pad,width,height-pad),D2D1_ANTIALIAS_MODE_ALIASED);
         small->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
         for(int i=0;i<int(items.size());++i){

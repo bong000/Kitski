@@ -256,15 +256,8 @@ struct View {
         look=Appearance::read();light=Flow::light(look);glass=Flow::material(h,look);repaint();
     }
     Color surface(){
-        int a=glass?max(78,255-int(look.transparency*(look.style==Appearance::Liquid?2.5:2.1))):255;
-        if(look.adaptive)a=max(a,116);
-        if(light)return Color(max(167,a),look.style==Appearance::Liquid?226:245,look.style==Appearance::Liquid?237:249,255);
-        switch(look.style){
-            case Appearance::Liquid:return Color(a,20,25,36);
-            case Appearance::Acrylic:return Color(a,32,35,44);
-            case Appearance::Frost:return Color(a,66,79,97);
-            default:return Color(a,19,20,24);
-        }
+        auto alpha=BYTE(look.surfaceAlpha(light,glass)*255+.5f);
+        return Color((DWORD(alpha)<<24)|look.surfaceRGB(light));
     }
     void caption(Graphics& g){
         if(!header)return;
@@ -312,7 +305,8 @@ struct View {
     void btn(Graphics& g,int id,Str title,Rect r,bool primary=false,bool active=false){
         hits.emplace_back(r,id);
         roundBox(g,r,5,primary?(hover==id?Color(255,(tint.GetR()*3+ink.GetR())/4,(tint.GetG()*3+ink.GetG())/4,(tint.GetB()*3+ink.GetB())/4):tint):active?Color(64,tint.GetR(),tint.GetG(),tint.GetB()):Color(hover==id?38:16,ink.GetR(),ink.GetG(),ink.GetB()));
-        text(g,title,r,13,primary?bg:active?tint:ink,primary,true);
+        bool bright=54*tint.GetR()+183*tint.GetG()+19*tint.GetB()>128*256;
+        text(g,title,r,13,primary?Color(bright?0xff111214u:0xffffffffu):active?tint:ink,primary,true);
     }
     virtual void draw(Graphics& g)=0;
     virtual void click(int id){}
@@ -401,6 +395,9 @@ struct View {
         if(self->animating&&!self->closing&&(m==WM_LBUTTONDOWN||m==WM_NCLBUTTONDOWN||m==WM_ENTERSIZEMOVE)){
             self->started-=std::chrono::seconds(1);self->frame();
         }
+        if(!self->sheet&&(m==WM_THEMECHANGED||m==WM_SETTINGCHANGE||m==Protocol::RefreshTheme)){
+            self->look=Appearance::read();self->light=Flow::light(self->look);self->glass=Flow::canBlur();self->repaint();
+        }
         if(self->sheet){
             if(m==WM_NCCALCSIZE){
                 if(self->sizable&&IsZoomed(hwnd)){
@@ -462,14 +459,14 @@ struct View {
     }
     void create(Str title,int width,int height,bool popup=false,int x=0,int y=0,bool resizable=false){
         W=width;H=height;header=popup?0:30;sizable=resizable;
-        sheet=!popup||title==L"Oryn Live Ink";
+        sheet=!popup||title==L"Oryn Live Ink"||title==L"Oryn Recording";
         if(sheet)flow.read();
         WNDCLASSW c={};c.hInstance=instance;c.lpszClassName=L"Oryn.Studio";c.lpfnWndProc=proc;c.hCursor=LoadCursor(nullptr,IDC_ARROW);c.style=CS_DBLCLKS;
         c.hIcon=LoadIconW(instance,MAKEINTRESOURCEW(101));
         RegisterClassW(&c);
         DWORD style=popup?WS_POPUP:Flow::frameStyle|WS_CLIPCHILDREN;
         if(resizable)style|=WS_MAXIMIZEBOX;
-        scaled=sheet||title==L"Oryn Recording";
+        scaled=sheet;
         POINT point{x,y};if(!popup)GetCursorPos(&point);
         auto display=MonitorFromPoint(point,MONITOR_DEFAULTTONEAREST);
         if(scaled){
@@ -494,7 +491,8 @@ struct View {
 
         }
         if(sheet){theme();return;}
-        int dark=1;DwmSetWindowAttribute(h,20,&dark,4);int mode=popup?1:2;DwmSetWindowAttribute(h,33,&mode,4);
+        look=Appearance::read();light=Flow::light(look);glass=Flow::canBlur();
+        int dark=!light;DwmSetWindowAttribute(h,20,&dark,4);int mode=popup?1:2;DwmSetWindowAttribute(h,33,&mode,4);
     }
     virtual bool pre(MSG& msg){return false;}
     void show(){

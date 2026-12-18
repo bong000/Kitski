@@ -196,7 +196,9 @@ struct ToolView:View{
         PAINTSTRUCT ps;auto dc=BeginPaint(hwnd,&ps);RECT r;GetClientRect(hwnd,&r);
         wchar_t label[128]{};GetWindowTextW(hwnd,label,128);
         {Graphics g(dc);g.SetTextRenderingHint(TextRenderingHintClearTypeGridFit);
-            g.Clear(Color(255,49,51,58));text(g,label,{0,0,int(r.right),int(r.bottom)},13,ink,false,true);}
+            auto look=Appearance::read();bool light=Flow::light(look);
+            g.Clear(Color(0xff000000u|look.surfaceRGB(light)));
+            text(g,label,{0,0,int(r.right),int(r.bottom)},13,Color(light?0xff16171bu:0xfff7f8fau),false,true);}
         EndPaint(hwnd,&ps);return 0;
     }
     void hideTip(){
@@ -449,11 +451,16 @@ struct Capture:DesktopView{
         float k=stripScale(width);width=int(round(width*k));
         return {monitor.X+(monitor.Width-width)/2,monitor.Y+int(30*k),width,int(round(50*k))};
     }
+    // Only tint the toolbar on the frozen desktop, never the capture or its export.
+    Color barSurface()const{
+        return Color((DWORD(look.surfaceAlpha(light,glass)*90+165)<<24)|look.surfaceRGB(light));
+    }
     void modeToolbar(Graphics& g){
+        PaintPalette toolbarColors(light,look);
         Rect bar=modeBar();
         int width=offerRecord()?246:200;
         BarTransform transform(*this,g,bar.X,bar.Y,stripScale(width));
-        roundBox(g,{0,0,width,50},14,bg);
+        roundBox(g,{0,0,width,50},14,barSurface());
         Strip row{*this,g,10,8};
         row.icon(51,!windowMode);row.icon(52,windowMode);row.icon(53);row.icon(54);
         row.divider();
@@ -489,6 +496,7 @@ struct Capture:DesktopView{
         g.TranslateTransform(float(-region.X),float(-region.Y));paintMarks(g);return pic;
     }
     void toolbar(Graphics& g){
+        PaintPalette toolbarColors(light,look);
         int widthDip=video?252:extended?234:786;
         float k=stripScale(widthDip);
         int barW=int(round(widthDip*k)),barH=int(round(50*k));
@@ -498,7 +506,7 @@ struct Capture:DesktopView{
         rectBar={left,y,barW,barH};
         BarTransform transform(*this,g,left,y,k);
         left=y=0;
-        roundBox(g,{-1,-1,widthDip+2,52},15,Color(120,188,195,210));roundBox(g,{0,0,widthDip,50},14,bg);
+        roundBox(g,{-1,-1,widthDip+2,52},15,Color(120,188,195,210));roundBox(g,{0,0,widthDip,50},14,barSurface());
         Strip row{*this,g,left+9,y+8};
         if(video){
             row.icon(60);row.divider();row.icon(111,voice);row.icon(112,sound);

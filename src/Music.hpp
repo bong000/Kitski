@@ -344,6 +344,9 @@ struct Player{
         if(!right&&(mode==Card||mode==Pill))x+=width*.93f*(1-slide);
         int id=hit(x,y);
         switch(m){
+        case WM_SETTINGCHANGE:case WM_THEMECHANGED:case Protocol::RefreshTheme:
+            // Preserve the album palette, but track accessibility changes live.
+            p.theme();visualizer.update(track.playing&&p.motion);repaint();schedule();return 0;
         case fresh:receive();return 0;
         case Protocol::MediaPulse:pulse();return 0;
         case WM_TIMER:

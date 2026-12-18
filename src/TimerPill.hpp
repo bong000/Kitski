@@ -43,10 +43,10 @@ struct Pill {
         float width=visibleWidth/scale;
         auto r=p.rt.Get();r->BeginDraw();r->SetTransform(Matrix3x2F::Scale(scale,scale));r->Clear(ColorF(0,0));
         auto body=RoundedRect(RectF(right?0:-20,0,right?width+20:width,height),15+expand,15+expand);
-        r->FillRoundedRectangle(body,p.color(ColorF(0x0b0c11),notes?1.f:.97f));
+        r->FillRoundedRectangle(body,p.color(p.base,notes||p.opaque?1.f:.95f));
         if(notes){
             float x=right?18:width-18;
-            ColorF gold(p.look.hue?p.look.accent(false):0xffd585);
+            ColorF gold(p.accent);
             if(expand)r->FillRoundedRectangle(body,p.color(gold,.055f*expand));
             p.scale=scale;
             p.symbol(outline(L"Notes"),x,18,.94f,gold);
@@ -54,12 +54,12 @@ struct Pill {
                 float t=(expand-.20f)/.80f;
                 float offset=right?36:width-sizeDip-compact+10;
                 r->DrawText(preview.data(),UINT32(preview.size()),font.Get(),RectF(offset,0,offset+compact-11,height),
-                    p.color(ColorF(0xfff8eb),t*t*(3-2*t)),D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                    p.color(p.ink,t*t*(3-2*t)),D2D1_DRAW_TEXT_OPTIONS_CLIP);
             }
             return SUCCEEDED(p.end());
         }
         bool paused=clock.state==Clock::Paused,done=clock.state==Clock::Finished;
-        ColorF accent(done?0x8fe6be:paused?0xffcf87:p.look.accent(false));
+        ColorF accent=done?ColorF(p.light?0x006543:0x8fe6be):paused?ColorF(p.light?0x895200:0xffcf87):p.accent;
         if(expand>0)r->FillRoundedRectangle(body,p.color(accent,.064f*expand));
         float fraction=clock.duration?float(left)/clock.duration:0;
         float inset=height/2;
@@ -82,7 +82,7 @@ struct Pill {
         if(paused){line(-2,17.5,-2,22.5);line(2,17.5,2,22.5);}
         if(done){line(-4,20,-1,23);line(-1,23,4,17);}
         if(!paused&&!done){
-            auto hands=p.color(ColorF(0xf5f7fc));
+            auto hands=p.color(p.ink);
             auto hand=[&](unsigned period,float length){
                 auto tip=handOffset(clock.duration,left,period,length);
                 r->DrawLine(Point2F(x,20),Point2F(x+tip.x,20+tip.y),hands,1.55f,p.stroke.Get());
@@ -94,7 +94,7 @@ struct Pill {
             float fade=(expand-.45f)/.55f;
             float cx=right?sizeDip+compact/2:width-sizeDip-compact/2;
             r->SetTransform(Matrix3x2F::Scale(scale,scale));
-            r->DrawText(time,UINT32(wcslen(time)),font.Get(),RectF(cx-compact/2,0,cx+compact/2,height-1),p.color(done||paused?accent:ColorF(0xf7f8ff),fade*fade*(3-2*fade)));
+            r->DrawText(time,UINT32(wcslen(time)),font.Get(),RectF(cx-compact/2,0,cx+compact/2,height-1),p.color(done||paused?accent:p.ink,fade*fade*(3-2*fade)));
         }
         return SUCCEEDED(p.end());
     }
@@ -175,7 +175,8 @@ struct Pill {
             if(id==2)PostMessageW(host,CONTROL,a->notes?NOTES:COUNTDOWN,0);
             if(id==3){if(a->onHide)a->onHide();DestroyWindow(h);}
             return 0;}
-        case WM_DPICHANGED:case WM_DISPLAYCHANGE:case WM_SETTINGCHANGE:{
+        case WM_DPICHANGED:case WM_DISPLAYCHANGE:case WM_SETTINGCHANGE:case WM_THEMECHANGED:{
+            a->p.theme();
             a->locate(MonitorFromWindow(h,MONITOR_DEFAULTTONEAREST));a->refresh();return 0;}
         case WM_NCDESTROY:DockMotion::end(h,1);DockMotion::end(h,2);release(a);break;
         }

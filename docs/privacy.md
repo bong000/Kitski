@@ -42,8 +42,10 @@ separate from history. Turn it off as well if a URL must remain unchanged.
   and privacy settings.
 
 OCR, background removal, speech transcription, command search, and link
-cleaning run locally. Bubble samples the area under the ring when it
-opens. Oryn doesn't save that sample to disk.
+cleaning run locally. With Bubble selected, Oryn samples the area behind
+the ring, Timer, or Audio mixer once when it opens. Search reuses the ring's
+filtered colors. Oryn discards the samples when you close the surface and
+doesn't save them to disk.
 
 ## Upgrade from Orbit
 

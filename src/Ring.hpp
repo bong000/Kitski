@@ -142,7 +142,7 @@ static void render(){
 }
 static bool present(){
     float alpha=.56f+.44f*reveal;
-    if(frosted)glass.reveal(paint.zoom*(1-.65f*palette.mix),alpha*std::max(0.f,1-2.5f*palette.mix));
+    if(frosted)glass.reveal(paint.zoom,alpha,palette.mix,palette.height);
     return paint.present(ring,pos,BYTE(255*alpha+.5f));
 }
 static void redraw(){render();if(visible)present();}
@@ -216,7 +216,7 @@ static void depart(){
     float t=std::min(1.f,float(nowMs()-departing)/128.f);
     if(t>=1){finishDeparture();return;}
     float a=1-t*t*(3-2*t);
-    if(frosted)glass.reveal(paint.zoom,a);
+    if(frosted)glass.fade(a);
     paint.present(ring,pos,BYTE(a*255));
 }
 static void dismiss(){
@@ -224,7 +224,7 @@ static void dismiss(){
     KillTimer(ring,8);
     palette.reset();visible=dragging=waiting=false;generation++;
     cancelFrame();KillTimer(ring,2);
-    if(paint.look.style==Appearance::Liquid){paint.finish.Reset();pristine=false;}
+    if(paint.look.style==Appearance::Liquid){paint.finish.Reset();paint.clearLens();pristine=false;}
     paint.thumb.Reset();Files().swap(files);
     if(!departing||!SetTimer(ring,4,10,nullptr))finishDeparture();
 }
@@ -612,6 +612,13 @@ static int smoke(std::ostream& out){
     SendMessageW(ring,WM_KEYDOWN,VK_ESCAPE,0);drain(225);
     SendMessageW(ring,WM_LBUTTONUP,0,MAKELPARAM(n/2,n/2));drain(225);
     if(!palette.active||!palette.query.empty()||palette.rows.empty()||palette.mix!=1)return 25;
+    if(frosted){
+        // The corners inside Search used to lose the backdrop during the morph.
+        fill(blue);drain(160);auto first=pixel(38,68);
+        fill(orange);drain(160);auto second=pixel(38,68);
+        out<<"Search backdrop delta "<<int(GetRValue(second))-int(GetRValue(first))<<std::endl;
+        if(pixel(10,15)!=orange||GetRValue(second)-GetRValue(first)<12)return 32;
+    }
     out<<"Center search commands "<<palette.rows.size()<<"\n";
     SendMessageW(ring,WM_KEYDOWN,VK_ESCAPE,0);drain(225);
     if(!visible||palette.active||palette.mix)return 26;

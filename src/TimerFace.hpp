@@ -25,11 +25,15 @@
         int inset=MulDiv(p.side,9,360);
         timerGlass.show(h,b.left+inset,b.top+inset);
     }
-    void material(){
+    void material(HWND opening=nullptr){
         if(!p.opaque)timerGlass.init();
         frosted=!p.opaque&&timerGlass.resize(p.side-2*MulDiv(p.side,9,360));
         if(frosted)timerGlass.reveal(1,1);else timerGlass.hide();
-        p.prepare();
+        if(frosted&&opening&&p.look.style==Appearance::Liquid){
+            RECT b{};GetWindowRect(opening,&b);
+            p.refract({b.left,b.top},.54f);
+            p.clearLens(); // The timer never morphs into Search.
+        }else p.prepare();
     }
     void draw(){
         drawOnce();if(p.recovered){p.prepare();drawOnce();}

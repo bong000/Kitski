@@ -86,7 +86,7 @@ struct Panel {
         if(!a)return DefWindowProcW(h,m,w,l);
         auto at=[&](int x,int y){return a->hit(int(x/a->p.scale),int(y/a->p.scale));};
         switch(m){
-        case Protocol::RefreshTheme:a->p.theme();a->material();a->place(h);a->display(h);return 0;
+        case WM_SETTINGCHANGE:case WM_THEMECHANGED:case Protocol::RefreshTheme:a->p.theme();a->material();a->place(h);a->display(h);return 0;
         case WM_TIMER:if(w==7){
             float t=std::min(1.f,(GetTickCount64()-a->opening)/165.f);
             float ease=1-(1-t)*(1-t)*(1-t);
@@ -177,7 +177,7 @@ static void open(){
     BOOL dark=TRUE;DwmSetWindowAttribute(hwnd,20,&dark,sizeof dark);
     if(pill)DestroyWindow(pill->h);
     Flow flow;flow.read();flow.place(hwnd);
-    a->material();
+    a->material(hwnd);
     if(a->p.motion&&flow.linked&&SetTimer(hwnd,7,10,nullptr)){
         a->opening=GetTickCount64();
         if(a->frosted)timerGlass.reveal(.88f,0);

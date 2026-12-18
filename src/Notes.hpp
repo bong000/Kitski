@@ -253,7 +253,7 @@ struct Editor {
     }
     void paint(HDC dc){
         auto r=p.rt.Get();r->BeginDraw();r->SetTransform(p.transform());
-        auto gold=p.look.hue?p.accent:ColorF(p.light?0x8e5800:0xffd585);
+        auto gold=p.accent;
         auto base=p.light?0xfafbfc:0x202126;
         r->Clear(ColorF(p.light?0xedeef1:0x191a1e));
         r->FillRectangle(RectF(0,book.pages.size()>1?72:40,width,236),p.color(ColorF(base)));

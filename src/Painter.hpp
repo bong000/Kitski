@@ -42,7 +42,7 @@ struct Painter {
     ~Painter(){if(dc){SelectObject(dc,prev);DeleteObject(bmp);DeleteDC(dc);}}
     static ColorF rgb(COLORREF c){return ColorF(GetRValue(c)/255.f,GetGValue(c)/255.f,GetBValue(c)/255.f);}
     void theme(Appearance setting=Appearance::read()){
-        look=setting;finish.Reset();glint.Reset();
+        look=setting;finish.Reset();glint.Reset();clearLens();
         auto pref=[](LPCWSTR name,DWORD value){
             DWORD size=sizeof(value),v;
             return RegGetValueW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",name,RRF_RT_REG_DWORD,NULL,&v,&size)==0?v:value;
@@ -65,12 +65,7 @@ struct Painter {
         }
         BOOL animations=TRUE;SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION,0,&animations,0);motion=animations;
         accent=ColorF(look.accent(light));
-        base=ColorF(light?0xf7f7f8:0x222225);ink=ColorF(light?0x191919:0xfafafa);
-        if(look.style==Appearance::Smoke)base=ColorF(light?0xe9edf3:0x090a0d);
-        if(look.style==Appearance::Frost)base=ColorF(light?0xf5f9ff:0x434959);
-        if(look.style==Appearance::Acrylic)base=ColorF(light?0xeff3fa:0x343943);
-        if(look.style==Appearance::Liquid)base=ColorF(light?0xe2edff:0x10162a);
-        if(look.adaptive&&!look.hue)accent=ColorF(light?0x004d91:0x9cdfff);
+        base=ColorF(look.surfaceRGB(light));ink=ColorF(light?0x191919:0xfafafa);
         if(contrast){base=rgb(GetSysColor(COLOR_WINDOW));ink=rgb(GetSysColor(COLOR_WINDOWTEXT));accent=rgb(GetSysColor(COLOR_HOTLIGHT));}
     }
     bool recovered=false;
@@ -82,7 +77,7 @@ struct Painter {
         if(FAILED(factory->CreateDCRenderTarget(&props,&fresh))||FAILED(fresh->BindDC(dc,&rect))||
            FAILED(fresh->CreateSolidColorBrush(ink,&pen)))return false;
         fresh->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
-        rt=fresh;brush=pen;finish.Reset();glint.Reset();thumb.Reset();return true;
+        rt=fresh;brush=pen;finish.Reset();glint.Reset();clearLens();thumb.Reset();return true;
     }
     HRESULT end(){
         HRESULT result=rt->EndDraw();
@@ -166,9 +161,21 @@ struct Painter {
             float radius=(1-morph)*height*.5f+16*morph;
             float top=8.5f+5.5f*morph;
             auto shape=RoundedRect(RectF(8.5f,top,351.5f,top+height),radius,radius);
-            float panelAlpha=glass?std::max(.65f,alpha):std::max(.86f,alpha);
-            rt->FillRoundedRectangle(shape,color(base,panelAlpha+((opaque?1.f:.973f)-panelAlpha)*morph));
-            rt->DrawRoundedRectangle(shape,color(ink,contrast?1:.18f),1);
+            float start=glass?alpha:1.f;
+            float end=std::max(start,look.surfaceAlpha(light,glass,true));
+            rt->FillRoundedRectangle(shape,color(base,start+(end-start)*morph));
+            if(glass&&finish){
+                if(look.style==Appearance::Liquid){
+                    // Crossfade only the rim. The compositor blur stays live throughout.
+                    if(morph<.35f)rt->DrawBitmap(finish.Get(),RectF(0,0,360,360),1-morph/.35f);
+                    if(morph>.92f)panelEdge(shape.rect,16,(morph-.92f)/.08f,332);
+                }else if(morph>.98f){
+                    rt->DrawBitmap(finish.Get(),RectF(16,top+7,344,top+height-7),std::min(1.f,(morph-.98f)*50),
+                        D2D1_BITMAP_INTERPOLATION_MODE_LINEAR,RectF(62,62,298,298));
+                }
+            }
+            bool bubble=glass&&look.style==Appearance::Liquid;
+            rt->DrawRoundedRectangle(shape,color(bubble?ColorF(0xffffff):ink,contrast?1:bubble?.34f:.18f),1);
             return;
         }
         auto circle=Ellipse(Point2F(180,180),171.5f,171.5f);

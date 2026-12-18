@@ -1,17 +1,65 @@
+// Only retain the low-pass grid while a Bubble surface is open. Search
+// can reshape its edge without ever sampling the visible ring or its text.
+std::vector<DWORD> filtered;
+ComPtr<ID2D1Bitmap> bevelMap;
+int edgeWidth=0,edgeHeight=0;
+void clearLens(){
+    std::vector<DWORD>().swap(filtered);bevelMap.Reset();
+}
+void panelEdge(D2D1_RECT_F rect,int radius,float opacity=1,int fixedHeight=0){
+    int w=int(rect.right-rect.left+.5f),h=int(rect.bottom-rect.top+.5f);
+    if(fixedHeight)h=fixedHeight;
+    if(opaque||look.style!=Appearance::Liquid||filtered.empty()||w<2*radius||h<2*radius)return;
+    // Build once per layout, never for intermediate animation heights.
+    if(!bevelMap||edgeWidth!=w||edgeHeight!=h){
+        std::vector<DWORD> pixels(w*h);
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            if(x>=radius&&x<w-radius&&y>=radius&&y<h-radius)continue;
+            float dx=x-std::clamp(x,radius,w-1-radius),dy=y-std::clamp(y,radius,h-1-radius);
+            float len=sqrtf(dx*dx+dy*dy),depth=radius-len;
+            if(depth<0||depth>7)continue;
+            float nx=dx/len,ny=dy/len,t=1-depth/7;
+            float shift=t*t*std::min(56.f,h*.45f);
+            float u=std::clamp((x-nx*shift)*90.f/w,0.f,88.99f);
+            float v=std::clamp((y-ny*shift)*90.f/h,0.f,88.99f);
+            auto row=filtered.data()+int(v)*90+int(u);
+            float fx=u-int(u),fy=v-int(v);
+            float spec=std::clamp(1-fabsf(depth-1),0.f,1.f)*(.16f+.38f*fabsf(.55f*nx+.83f*ny));
+            float a=t*t*.68f*(1-liquidTint)*std::clamp(depth+.35f,0.f,1.f);
+            auto channel=[&](int bits){
+                auto c=[&](int n){return float((row[n]>>bits)&255);};
+                float value=(c(0)*(1-fx)+c(1)*fx)*(1-fy)+(c(90)*(1-fx)+c(91)*fx)*fy;
+                return DWORD((value+(255-value)*spec)*a+.5f);
+            };
+            pixels[y*w+x]=(DWORD(255*a+.5f)<<24)|(channel(16)<<16)|(channel(8)<<8)|channel(0);
+        }
+        bevelMap.Reset();edgeWidth=w;edgeHeight=h;
+        auto props=BitmapProperties(PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,D2D1_ALPHA_MODE_PREMULTIPLIED));
+        rt->CreateBitmap(SizeU(w,h),pixels.data(),w*4,props,&bevelMap);
+    }
+    if(!bevelMap)return;
+    opacity=std::clamp(opacity,0.f,1.f);
+    if(!fixedHeight){rt->DrawBitmap(bevelMap.Get(),rect,opacity);return;}
+    // Preserve corner curvature when filtering a search shortens the results.
+    float y[]={rect.top,rect.top+radius,rect.bottom-radius,rect.bottom};
+    float src[]={0.f,float(radius),float(h-radius),float(h)};
+    for(int i=0;i<3;i++)
+        rt->DrawBitmap(bevelMap.Get(),RectF(rect.left,y[i],rect.right,y[i+1]),opacity,
+            D2D1_BITMAP_INTERPOLATION_MODE_LINEAR,RectF(0,src[i],w,src[i+1]));
+}
 // Optimize the one-shot pixel loop for speed, not binary size.
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC push_options
 #pragma GCC optimize("O3")
 #endif
 // Computed once on open. The Windows compositor supplies the live blur.
-void prepare(const DWORD* source=nullptr,float tilt=.54f){
+void prepare(const DWORD* source=nullptr,float tilt=.54f,bool gridOnly=false){
     if(opaque||finish)return;
     bool lens=look.style==Appearance::Liquid;
     bool grain=look.style==Appearance::Acrylic||look.style==Appearance::Frost;
     if(!lens&&!grain)return;
     // Prefilter to a 4-DIP grid. The rim should bend broad colours, not
     // reproduce small desktop text or alias high-frequency content.
-    std::vector<DWORD> filtered;
     if(lens){
         alpha=liquidTint;
         if(source){
@@ -40,6 +88,7 @@ void prepare(const DWORD* source=nullptr,float tilt=.54f){
                 alpha+=guard*(1-alpha);
             }
         }else if(look.adaptive)alpha=std::max(alpha,.6f);
+        if(gridOnly)return;
         if(motion&&!glint){
             D2D1_GRADIENT_STOP stops[]={{0,ColorF(0xffffff,.95f)},{.35f,ColorF(0xffffff,.5f)},{1,ColorF(0xffffff,0.f)}};
             ComPtr<ID2D1GradientStopCollection> ramp;
@@ -112,16 +161,16 @@ void prepare(const DWORD* source=nullptr,float tilt=.54f){
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC pop_options
 #endif
-// Liquid only: sample once before showing, retain just the refracted edge until dismissal.
-void refract(POINT at,float tilt){
+// Liquid only: sample once before showing, retain only the low-pass grid and rim until dismissal.
+void refract(POINT at,float tilt,bool gridOnly=false){
     BITMAPINFO info={};auto& h=info.bmiHeader;
     h.biSize=sizeof h;h.biWidth=360;h.biHeight=-360;h.biPlanes=1;h.biBitCount=32;
     HDC screen=GetDC(nullptr),temp=CreateCompatibleDC(screen);void* src=nullptr;
     HBITMAP sample=CreateDIBSection(temp,&info,DIB_RGB_COLORS,&src,nullptr,0);
     if(sample&&temp&&screen){
         auto old=SelectObject(temp,sample);
-        bool ok=StretchBlt(temp,0,0,360,360,screen,at.x,at.y,side,side,SRCCOPY);
-        GdiFlush();prepare(ok?(DWORD*)src:nullptr,tilt);
+        bool ok=StretchBlt(temp,0,0,360,360,screen,at.x,at.y,side,rows,SRCCOPY);
+        GdiFlush();prepare(ok?(DWORD*)src:nullptr,tilt,gridOnly);
         SelectObject(temp,old);
     }else prepare();
     if(sample)DeleteObject(sample);

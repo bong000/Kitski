@@ -11,7 +11,7 @@ class Backdrop {
     using Object=ComPtr<IUnknown>;
     inline static HMODULE dll=nullptr;
     inline static Object queue; // One dispatcher queue per UI thread, separate targets.
-    Object compositor,target,visual,ellipse;
+    Object compositor,target,visual,shape;
     HWND win=nullptr;
     int pixels=0;
     static void check(HRESULT hr){ if(FAILED(hr))throw hr; }
@@ -29,7 +29,7 @@ public:
     HRESULT status=E_FAIL;
     bool attempted=false;
     void release(){
-        ellipse.Reset();visual.Reset();target.Reset();compositor.Reset();
+        shape.Reset();visual.Reset();target.Reset();compositor.Reset();
         if(win)DestroyWindow(win);
         win=nullptr;
     }
@@ -61,8 +61,11 @@ public:
             target=query(desktop,L"{a1bea8ba-d726-4663-8129-6b5e7927ffa6}");
             invoke(query(compositor,L"{b403ca50-7f8c-4e83-985f-cc45060036d8}"),22,sprite.GetAddressOf());
             visual=query(sprite,L"{117e202d-a859-4c89-873b-c2aa566788e3}");
-            invoke(query(compositor,L"{48ea31ad-7fcd-4076-a79c-90cc4b852c9b}"),14,ellipse.GetAddressOf());
-            auto geometry=query(ellipse,L"{e985217c-6a17-4207-abd8-5fd3dd612a9d}");
+            invoke(query(compositor,L"{48ea31ad-7fcd-4076-a79c-90cc4b852c9b}"),20,shape.GetAddressOf());
+            // ICompositor5::CreateRoundedRectangleGeometry. A circle is the
+            // maximum-radius case, so Search never needs a second blur window.
+            shape=query(shape,L"{8770c822-1d50-4b8b-b013-7c9a0e46935f}");
+            auto geometry=query(shape,L"{e985217c-6a17-4207-abd8-5fd3dd612a9d}");
             invoke(query(compositor,L"{7a38b2bd-cec8-4eeb-830f-d8d07aedebc3}"),7,geometry.Get(),clip.GetAddressOf());
             invoke(visual,15,query(clip,L"{1ccd2a52-cfc7-4ace-9983-146bb8eb6a3c}").Get());
             invoke(query(compositor,L"{c9dd8ef0-6eb1-4e3c-a658-675d9c64d4ab}"),6,brush.GetAddressOf());
@@ -71,12 +74,18 @@ public:
             status=S_OK;
         }catch(HRESULT hr){status=hr;}
     }
-    // Animate the ellipse, not the rectangular backing HWND.
-    void reveal(float scale,float alpha){
+    void fade(float alpha){
+        if(FAILED(status))return;
+        try{invoke(visual,23,alpha);}catch(HRESULT hr){status=hr;hide();}
+    }
+    void reveal(float scale,float alpha,float mix=0,float height=343){
         if(FAILED(status))return;
         try {
-            float radius=pixels*.5f*scale;
-            invoke(ellipse,9,D2D1::Point2F(radius,radius));
+            float unit=pixels*scale/343.f, inset=pixels*(1-scale)*.5f;
+            float radius=((1-mix)*height*.5f+16*mix)*unit;
+            invoke(shape,7,D2D1::Point2F(radius,radius));
+            invoke(shape,9,D2D1::Point2F(inset,inset+5.5f*mix*unit));
+            invoke(shape,11,D2D1::Point2F(343*unit,height*unit));
             invoke(visual,23,alpha);
         }catch(HRESULT hr){status=hr;hide();}
     }
@@ -85,14 +94,10 @@ public:
         if(FAILED(status))return false;
         if(size==pixels)return true;
         try {
-            auto shape=query(ellipse,L"{4801f884-f6ad-4b93-afa9-897b64e57b1f}");
-            auto half=D2D1::Point2F(size/2.f,size/2.f);
-            invoke(shape,7,half);invoke(shape,9,half);
             invoke(visual,36,D2D1::Point2F(float(size),float(size)));
-            HRGN clip=CreateEllipticRgn(0,0,size+1,size+1);
-            if(!SetWindowRgn(win,clip,FALSE)){DeleteObject(clip);return false;}
             pixels=size;
-            return true;
+            reveal(1,1);
+            return SUCCEEDED(status);
         }catch(HRESULT hr){status=hr;return false;}
     }
     void show(HWND above,int x,int y){SetWindowPos(win,above,x,y,pixels,pixels,SWP_SHOWWINDOW|SWP_NOACTIVATE);}

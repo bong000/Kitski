@@ -130,7 +130,7 @@ struct AppearancePanel {
         if(preview.light){fg=ColorF(0x101923);muted=ColorF(0x445063);accent=ColorF(0x00539f);dim=ColorF(0x586577);}
         accent=preview.accent;
         canvas.scale=dpi;
-        rt->BeginDraw();rt->SetTransform(Matrix3x2F::Scale(dpi,dpi));rt->Clear(ColorF(preview.light?0xf5f9ff:0x15171e,acrylic?std::max(preview.light?.68f:.46f,1-prefs.transparency*.01f):1.f));
+        rt->BeginDraw();rt->SetTransform(Matrix3x2F::Scale(dpi,dpi));rt->Clear(ColorF(prefs.surfaceRGB(preview.light),prefs.surfaceAlpha(preview.light,acrylic)));
         auto text=[&](wstring s,float x,float y,ColorF c,bool big=false){
             rt->DrawText(s.data(),UINT32(s.size()),big?heading.Get():body.Get(),RectF(x,y-17,410,y+17),canvas.color(c));
         };
@@ -218,7 +218,7 @@ struct AppearancePanel {
             acrylic=Flow::material(window,prefs);
             EnumWindows([](HWND h,LPARAM)->BOOL{
                 wchar_t cls[64]{};GetClassNameW(h,cls,64);
-                if(!wcscmp(cls,L"Oryn.Studio")||!wcscmp(cls,L"Oryn.Notes"))PostMessageW(h,Protocol::RefreshTheme,0,0);
+                if(!wcscmp(cls,L"Oryn.Studio")||!wcscmp(cls,L"Oryn.Notes")||!wcscmp(cls,L"Oryn.Flyout")||!wcscmp(cls,L"Oryn.Notice")||!wcscmp(cls,L"Oryn.Music"))PostMessageW(h,Protocol::RefreshTheme,0,0);
                 return TRUE;
             },0);
         }
@@ -465,6 +465,12 @@ static int testAppearance(){
             if(solid&&(bits[180*360+180]>>24)!=255)return 10;
         }
     }
+    for(int style=0;style<=Appearance::Solid;style++)for(bool light:{false,true}){
+        Appearance a{style,85};
+        if(a.surfaceAlpha(light,false)!=1||a.surfaceAlpha(light,true,true)>a.surfaceAlpha(light,true))return 25;
+        a.reduced=true;
+        if(a.surfaceAlpha(light,true,true)!=1)return 26;
+    }
     // The backdrop should colour the bevel, not stamp a picture in the centre.
     auto& lens=p.preview;
     if(!lens.systemOpaque){
@@ -479,7 +485,13 @@ static int testAppearance(){
         DWORD middle=pixels[180*360+180],rim=pixels[180*360+344];
         pixels=sample(0xffffff,false);
         if(middle!=pixels[180*360+180]||(pixels[180*360+344]&255)<(rim&255)+80)return 23;
+        lens.begin(true,1,332);lens.end();GdiFlush();
+        if(!lens.bevelMap||pixels[10*360+10]||(pixels[90*360+180]>>24)>=245)return 27;
+        auto edge=lens.bevelMap.Get();
+        lens.begin(true,1,112);lens.end();GdiFlush();
+        if(lens.bevelMap.Get()!=edge||pixels[200*360+180])return 28;
         sample(0,true);
+        if(lens.bevelMap)return 29;
         float dark=lens.alpha;
         sample(0xffffff,true);
         if(lens.alpha<dark+.3f)return 24;
