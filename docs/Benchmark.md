@@ -1,6 +1,14 @@
-﻿# Orbit offline translation benchmark
+# Offline translation performance
 
-Windows x64, Intel Core i5-11400F. CPU only, 3 intra-op threads. Quantized MarianMT with ONNX Runtime 1.23.2, extended graph optimizations. These are measurements on short synthetic text, not accuracy scores or guarantees for documents. Fresh-process timings include launch, model loading, translation and exit, but not screenshot OCR; filesystem cache was not flushed.
+[Oryn manual](../README.md) · [Translate text](text.md)
+
+This historical test compared two translation settings on the same PC.
+The test used Windows x64 and an Intel Core i5-11400F with three CPU threads.
+ONNX Runtime 1.23.2 ran quantized MarianMT with extended graph optimizations.
+
+Each new process loaded the model, translated a short sentence, and exited.
+The times exclude screenshot recognition. The test didn't clear the file
+system cache between runs. These results don't measure translation accuracy.
 
 | Direction | One sentence, fresh process (3 trials) | Median | Six lines, one worker | Peak worker working set |
 | --- | --- | --- | --- | --- |
@@ -28,4 +36,4 @@ Numbers and time were retained in these examples. The Arabic phrase about changi
 | أريد تغيير موعدي. | I want to change my date. | 172 ms |
 | لا تغلق هذه النافذة. | Don't close that window. | 172 ms |
 
-Run the included benchmark script from the source root after building and adding both translation packs in release. The Python harness is only for measuring process launches; Orbit runs natively without it.
+For related worker measurements, see [Oryn performance](Oryn-Performance.md).

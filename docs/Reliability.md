@@ -1,18 +1,16 @@
-# Reliability pass
+# Reliability checks
 
-Baseline: 740a822. Build using build.ps1 and installer.ps1. Run test.ps1 -IncludeDesktop -Benchmark to compile and run the non-interactive checks. Interactive demos and microphone capture are deliberately not part of this runner.
+[Oryn manual](../README.md) · [Build and test Oryn](development.md)
 
-## What changed
+## Compare rendering times
 
-- Live Ink and popup teardown, media worker shutdown, clipboard ownership, nested message loops and Direct2D target recovery. Shutdown waits briefly for the music provider, then releases the UI even if a provider is stuck. The worker retains shared state, not a pointer to the destroyed player.
-- Child handle allowlists, Windows argument escaping, bounded input reads, translation stream setup and shell worker timeout handling. DOCX, XLSX and PPTX relationship checks reject external resources other than hyperlinks before Office automation. This is not an Office sandbox or a guarantee against all Office prompts. Legacy binary documents do not have this check.
-- Separate DPAPI contexts for new notes, favourites, signatures and voice blocks. The voice reader uses a small queue instead of loading entire recordings. Transcription temporarily decodes audio to an exclusive delete-on-close stream. DPAPI is per Windows user, not isolation from other programs running as that user.
-- Per-monitor tool layout and hit testing, palette backspace, folder handling, desktop selection and deferred thumbnails. Fresh profiles still require opting into global shortcuts.
-- Shared profile paths and protocol constants, non-destructive migration, release/test separation and automatic installer staging cleanup. The portable binaries and local media are deliberately outside version control.
+The baseline was commit `740a822`. Both versions used the same RenderBench
+test. Each process warmed up, then measured 400 draws or searches, or 200
+player draws. The test alternated the order of the two versions.
 
-## Measurement on the development PC
-
-Same RenderBench harness for both revisions. Values are means of run medians, milliseconds. Each process warms up, then times 400 draws or searches (200 for the player). Order alternates. These are offscreen CPU-side tests with GDI flush, not time from keypress to display. Only the benchmark processes had CPU affinity changed in the second series.
+The table shows the mean of each run's median time in milliseconds. Read
+each pair as **baseline / updated build**. The second series pinned only the
+benchmark processes to the same logical processor.
 
 | Work | Normal scheduling, 6 pairs, old / new | Same logical CPU, 8 pairs, old / new |
 | --- | --- | --- |
@@ -21,16 +19,34 @@ Same RenderBench harness for both revisions. Values are means of run medians, mi
 | Player | 1.11 / 1.34 | 1.95 / 1.83 |
 | Vinyl and bars | 0.44 / 0.45 | 0.46 / 0.48 |
 
-The ring and player differences reverse with scheduling. No consistent speedup demonstrated. After restart, Music enabled, the tray sampled at 13.98 MiB private commit and 41.90 MiB working set. This is a snapshot, not a ceiling or a leak test. Clipboard contents, active tools and media affect these numbers.
+The ring and player results reversed when scheduling changed. The tests
+didn't show a consistent speedup. They measure offscreen work, including a
+graphics flush, not elapsed time from a keypress to the display.
 
-Hidden regression checks passed: popup input and dismissal, tray mapping, shortcut persistence, read-only mixer enumeration, synthetic voice encryption and offline transcription, mocked clipboard and helper isolation, profile migration and notes round trip, desktop folder lookup, OOXML fixtures, Live Ink cleanup and simulated 96/120/144/192 DPI painting and hit tests. Not verified here: physical monitor transitions, driver resets, real Office automation, microphone recording or a full installation/uninstallation.
+After restart with Music enabled, the tray used 13.98 MiB of private commit
+and 41.90 MiB of resident memory. This snapshot isn't a memory limit.
+Clipboard contents, media, and active tools affect the result.
 
-## Follow-up release checks
+## Check behavior and limits
 
-- PDFium reads the requested ranges from an open stream. A synthetic 128 MiB file with a simple first page and an unused data stream resulted in 1,814 requested bytes for opening and rendering. This measures callback requests, not total memory use. Image-heavy pages still need decoding and rendering memory.
-- Office export now starts a short-lived Oryn.UI worker. Cancellation and a 90-second timeout terminate that worker only. A simulated hang and a rejected external relationship were tested, not a real Office export.
-- Voice preparation runs on a low-priority worker with cancellation between encrypted chunks. Tests cancel and immediately restart transcription with a generated sample.
-- Copies use temporary directories at the destination. Transfer errors discard unpublished files; publication failures attempt to move earlier outputs back into staging. Not a crash-proof filesystem transaction. Tests cover a locked second input, recursive destination and cancellation.
-- Hidden sheets moved between two physical monitors at 96 DPI; simulated 120, 144 and 192 DPI coverage remains separate.
-- The default Soak test ends after 200 offscreen cycles. No scheduled or persistent tests are installed. The extended run was stopped early, so no overnight stability conclusion is available.
-- installer.ps1 -TestInstall exercises the real setup transactions and embedded package under temporary folders and a redirected registry. The workflow runs this on a clean Windows runner. It does not invoke the interactive installer or change the current user's profile.
+| Area | What the checks cover | What remains outside the test |
+| --- | --- | --- |
+| Rendering | Popup input, tray commands, Live Ink cleanup, hit targets, and simulated 96, 120, 144, and 192 DPI layouts. A hidden sheet also moved between real 100% and 125% displays and back. | Graphics driver resets and every combination of monitor and scale. |
+| PDF | Opening and rendering the first page of a synthetic 128 MiB PDF requested 1,814 bytes through the file reader. | Total memory use. The file had a simple page and a large unused stream. Images still require decoding. |
+| Office | A worker rejected a linked external resource and stopped on a simulated timeout. The production timeout is 90 seconds. | Full Office automation and prompts. Stopping the worker doesn't close the user's Office process. Legacy binary formats don't get the OOXML check. |
+| Files | A locked second input, cancellation, and copying into a source subfolder. | Recovery from a power failure. Staging and rollback aren't crash-proof transactions. |
+| Voice | Encrypted blocks, cancellation, and a new transcription of a generated sample with the speech pack installed. | Live microphone quality and long recordings. |
+| Clipboard and settings | Isolated clipboard events, helper access, shortcut persistence, profile migration, and a note round trip. | Other apps running as the same Windows account. |
+| Installation | The embedded package, shortcut opt-in, upgrade, uninstall, and preserved preferences in a temporary profile. | Interactive setup and publisher trust. |
+| Resource use | The standard test runs 200 short offscreen cycles. It installs no scheduled task. | Long-term stability. The extended test ended early. |
+
+## Understand shutdown behavior
+
+Oryn waits briefly for the music provider during shutdown. If the provider
+doesn't respond, the worker retains shared state instead of a pointer to a
+destroyed window. Child processes inherit only the streams and handles they
+need. Transcription prepares decrypted audio on a lower-priority worker and
+checks for cancellation between encrypted blocks.
+
+See [data storage](privacy.md) for clipboard retention, Windows user
+protection, and temporary files.

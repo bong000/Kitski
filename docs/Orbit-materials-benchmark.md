@@ -1,6 +1,19 @@
-# Orbit ring benchmark
+# Compare ring materials
 
-Measured on this PC at 96 DPI with 33% transparency, adaptive contrast on, system theme following off, and animations enabled. Each material ran in three fresh processes with varied order. Each process opened the home ring once, then ten more times. The warm columns summarize 30 opens per material; the first-open column summarizes three. These are measurements of the native ring with an empty history mapping, not a projection of a loaded clipboard or a full tools session. The home editor was not open.
+[Oryn manual](../README.md) · [Change the appearance](setup.md#change-the-appearance)
+
+In this historical test, Solid had the shortest median time to synchronize
+with Windows. Liquid glass took the longest because it sampled the desktop
+to create the edge effect.
+
+## Opening time
+
+The test ran each material in three separate processes at 96 DPI. Each process
+opened the ring once, then reopened it 10 times. The first-open column covers
+three samples. The remaining columns cover 30 repeat openings per material.
+
+The test used 33% transparency, adaptive contrast, and animations. System theme
+following was off. Clipboard history was empty and the editor was closed.
 
 | Material | First flush (ms) | Warm submit (ms) | Warm flush (ms) | Warm flush p95 (ms) | Animation settled (ms) |
 |---|---:|---:|---:|---:|---:|
@@ -10,7 +23,16 @@ Measured on this PC at 96 DPI with 33% transparency, adaptive contrast on, syste
 | Acrylic | 9.02 | 3.21 | 9.05 | 12.48 | 134.58 |
 | Solid | 9.41 | 1.02 | 6.75 | 8.81 | 133.38 |
 
-All timings except p95 are medians. Submit starts at the home open function and ends when it returns. Flush includes the subsequent DwmFlush call. It is a compositor synchronization point, not a measurement of pixels lighting up. Settled includes the opening animation and any hover animation. The test does not include hardware input, shortcut dispatch, focus transfer, Explorer queries or launching Orbit from disk. Liquid samples the background for refraction on every open.
+All times except p95 are medians. Submit measures the work to open the ring.
+Flush includes the wait for Windows to synchronize the frame. The 95th
+percentile (p95) shows the time that 95% of samples met or beat. Settled
+includes the opening and hover animations.
+
+The test excludes physical input, shortcut handling, focus changes, File
+Explorer queries, and process startup. It doesn't measure when pixels appear
+on the display.
+
+## Memory use
 
 | Material | Hidden working set (MiB) | Open working set (MiB) | Hidden private commit (MiB) | Open private commit (MiB) | Peak working set (MiB) |
 |---|---:|---:|---:|---:|---:|
@@ -20,6 +42,12 @@ All timings except p95 are medians. Submit starts at the home open function and 
 | Acrylic | 30.19 | 30.13 | 15.24 | 15.49 | 31.39 |
 | Solid | 27.51 | 27.47 | 15.03 | 15.18 | 28.00 |
 
-Working set includes resident shared pages. Private commit is not additional physical RAM. Values are medians of per-process samples immediately after settling and 65 ms after hiding and preparing the next opening. Peak is the maximum observed process peak. No GPU or DWM allocations outside Orbit are included. Small differences may be run-to-run noise.
+Working set includes shared Windows pages in RAM. Private commit measures
+private allocations. Don't add the two values. The table shows medians after
+the animation settled and 65 ms after the ring closed. Peak is the highest
+observed process value. It excludes memory that Windows or the GPU allocates
+outside the process.
 
-Raw CSV uses bytes for memory fields. Style codes 0 to 4 follow table order. Trial 0 is the first open. For a repeat run, invoke Orbit.exe --bench-style N in a writable test folder for each material. Copy checks/material-N.csv to release/checks/round-R-N.csv for rounds 1, 2 and 3, then run material-report.py.
+In the [raw measurements](Orbit-materials-benchmark.csv), memory values are
+in bytes. Style numbers 0 through 4 follow the table order. Trial 0 is the
+first opening in each process.

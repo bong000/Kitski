@@ -1,0 +1,83 @@
+# Build, test, and package Oryn
+
+[Oryn manual](../README.md) · Test coverage: tests/README.md · [Reliability checks](Reliability.md)
+
+## Build the portable app
+
+Use 64-bit Windows, Windows PowerShell, and a 64-bit MinGW-w64 toolchain
+with C++17 support. Put `gcc`, `g++`, and `windres` on `PATH`. The Windows
+workflow uses the MSYS2 UCRT64 toolchain.
+
+From the repository root, run:
+
+```powershell
+.\build.ps1
+```
+
+Open `release\Oryn.exe`. Keep the files in `release` together. If another copy
+is running, quit it from the tray first. Use `-Warnings` for additional
+compiler diagnostics. Use `-ToolsOnly` to stop before rebuilding the tray.
+
+## Run the checks
+
+```powershell
+.\test.ps1 -IncludeDesktop -Benchmark
+```
+
+| Option | What it does |
+| --- | --- |
+| No options | Compile separate test binaries and run the regression suite. |
+| `-BuildOnly` | Compile tests without running them. |
+| `-SkipCompile` | Run previously compiled checks. Only use this if the source and test options still match. |
+| `-IncludeDesktop` | Check the desktop shell folder without changing the selection. |
+| `-Benchmark` | Measure offscreen rendering and command search. These times exclude keyboard input and presentation on the display. |
+
+The runner writes logs and fixtures to `checks`. Test builds define
+`ORYN_ENABLE_TESTS`. The normal build doesn't expose the test entry points.
+
+## Package the app
+
+After a successful build, run:
+
+```powershell
+.\installer.ps1 -TestInstall
+```
+
+The script creates `release\Oryn.Packs.exe` and `Oryn-Setup.exe` in the
+repository root. The test uses temporary directories and a redirected registry
+to install, upgrade, and remove the package without touching your own profile.
+
+The installer embeds the core files. Windows `curl.exe` downloads optional
+components over HTTPS. Setup checks the expected SHA-256 digests before
+applying them and uses Windows `tar.exe` to extract archives.
+
+Local builds are unsigned by default. For a signed build, pass
+`-SigningThumbprint` with the full thumbprint of an existing trusted
+code-signing certificate with a private key in a Windows personal store.
+The script signs the five Oryn executables before packaging and the installer
+afterward. It verifies the signatures and timestamps. Don't commit private keys.
+
+## Find the source
+
+| Path | Contents |
+| --- | --- |
+| `src/` | Native tray, tools, rendering, workers, settings, and setup code. |
+| `assets/` | Oryn logo, standalone symbol, Windows icon, and resource definition. |
+| `docs/` | App guides, development instructions, historical measurements, and test results. |
+| `tests/` | Native regression tests, fixtures generated in code, and benchmark harnesses. |
+| `scripts/` | Icon generation and performance reporting utilities. |
+| `vendor/` | Third-party source, runtime files, recognition models, and license notices. |
+| `.github/workflows/windows.yml` | Build, installer lifecycle, and regression checks on a Windows runner. |
+| `build.ps1`, `installer.ps1`, `test.ps1` | Build, packaging, and test entry points. |
+
+Git excludes local builds, installer output, optional downloaded packs, user
+profiles, generated fixtures, and promotional media. Bundled third-party
+dependencies are an exception: a clean checkout needs them to build.
+
+## Interpret measurements
+
+Start with [performance results](Oryn-Performance.md). Use the
+[material comparison](Orbit-materials-benchmark.md) and
+[translation measurements](Benchmark.md) for specific workloads.
+These reports describe individual runs, not performance guarantees.
+Older reports use the project's previous name, Orbit.
