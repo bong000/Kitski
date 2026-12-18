@@ -13,6 +13,8 @@ static void exercise(){
     for(auto chord:first.keys)require(chord&Keys::disabled,L"Unexpected opt-in.");
     first.keys[0]^=Keys::disabled;first.start=true;first.apply();
     require(startup()&&fs::exists(link)&&fs::exists(manifest()),L"First install failed.");
+    for(auto path:{L"README.md",L"assets/Oryn.svg",L"docs/setup.md",L"docs/convert.md"})
+        require(fs::is_regular_file(dest/path),L"Offline documentation missing.");
     auto exe=dest/L"Oryn.exe";auto size=fs::file_size(exe);
     require(size>100000,L"Missing binary.");
     writeText(exe,L"old build");
