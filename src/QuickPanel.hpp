@@ -193,7 +193,7 @@ struct Panel {
             if(id>=200){listen=id-200;auto& e=Keys::list[listen];assign(e.active?e.value|Keys::disabled:e.value&~Keys::disabled,true);listen=-1;}
             else if(id>=100)listen=id-100;
         }else if(id==2||id==3){
-            outputs=!outputs;if(outputs)sound.enumerate();else sound.scan();layout();
+            outputs=!outputs;if(outputs)sound.enumerate();else sound.scan();layout();return;
         }else if(id==4){
             HWND music=FindWindowW(L"Oryn.Music",nullptr);
             if(!music){musicPlayer();music=FindWindowW(L"Oryn.Music",nullptr);}
@@ -203,7 +203,7 @@ struct Panel {
         else if(id>=300){
             auto idText=sound.outputs[id-300].first;
             if(idText!=sound.current&&!Mixer::selectOutput(idText))note(L"Windows couldn't switch this output");
-            outputs=false;sound.scan();layout();
+            outputs=false;sound.scan();layout();return;
         }
         invalidate();
     }
@@ -215,6 +215,7 @@ struct Panel {
             if(old.size()!=sound.rows.size()){icons.clear();layout();return;}
             for(size_t i=0;i<old.size();i++){
                 auto& a=old[i];auto& b=sound.rows[i];
+                if(a.path!=b.path){icons.clear();change=true;break;}
                 if(a.label!=b.label||a.volume!=b.volume||a.muted!=b.muted)change=true;
             }
         }else for(auto& row:sound.rows)change|=row.read();

@@ -1,4 +1,5 @@
 #pragma once
+#include "Sensitive.hpp"
 #include <wincrypt.h>
 #include "Voice.hpp"
 
@@ -43,6 +44,7 @@ struct Book {
         if(!CryptUnprotectData(&input,nullptr,&salt,nullptr,nullptr,CRYPTPROTECT_UI_FORBIDDEN,&plain)&&
            !CryptUnprotectData(&input,nullptr,nullptr,nullptr,nullptr,CRYPTPROTECT_UI_FORBIDDEN,&plain))return false;
         wstring data((wchar_t*)plain.pbData,plain.cbData/2);SecureZeroMemory(plain.pbData,plain.cbData);LocalFree(plain.pbData);
+        ScopedWipe wipe{data};
         if(data.size()<3||(data[0]!=1&&data[0]!=2)||data.back())return false;
         std::vector<wstring> next;std::map<size_t,wstring> clips;
         for(size_t i=2;i<data.size();){
@@ -57,7 +59,10 @@ struct Book {
         index=data[1];pages.swap(next);audio.swap(clips);return true;
     }
     bool save()const{
-        wstring data{wchar_t(2),wchar_t(index)};
+        size_t count=2+pages.size()*2+audio.size()*38;
+        for(auto& page:pages)count+=page.size();
+        if(count>limit/sizeof(wchar_t))return false;
+        wstring data;data.reserve(count);data+=wchar_t(2);data+=wchar_t(index);
         for(size_t i=0;i<pages.size();++i){
             auto clip=audio.find(i);
             if(clip==audio.end())data+=wchar_t(0);

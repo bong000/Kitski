@@ -1,4 +1,5 @@
 #pragma once
+#include "Sensitive.hpp"
 #include "History.hpp"
 namespace History {inline HWND receiver=nullptr;}
 // The window materializes previews only while visible.
@@ -15,6 +16,13 @@ struct ClipEntry{
         thumb=canvas(72,44);
         Graphics g(thumb.get());g.Clear(panel);g.SetInterpolationMode(InterpolationModeHighQualityBilinear);
         fit(g,image,{0,0,72,44});
+    }
+    void previewPng(){
+        // Keep the stream alive only until the thumbnail is rendered. No
+        // second full-size ARGB canvas is needed for the history list.
+        ComPtr<IStream> stream;stream.Attach(SHCreateMemStream(png.data(),UINT(png.size())));
+        require(stream.Get()!=nullptr,L"Image stream unavailable.");
+        preview(make_shared<Bitmap>(stream.Get()));
     }
     Pic decode()const{
         ComPtr<IStream> stream;stream.Attach(SHCreateMemStream(png.data(),UINT(png.size())));
@@ -45,7 +53,7 @@ struct ClipEntry{
             if(History::excluded())return false;
             auto bytes=[](UINT format){
                 auto handle=GetClipboardData(format);SIZE_T n=handle?GlobalSize(handle):0;
-                vector<BYTE> raw;if(!n||n>budget)return raw;
+                vector<BYTE> raw;if(!n||n>budget||(format==CF_UNICODETEXT&&(n>128004||n<2)))return raw;
                 raw.resize(n);
                 if(auto p=GlobalLock(handle)){memcpy(raw.data(),p,n);GlobalUnlock(handle);}
                 else raw.clear();
@@ -64,7 +72,7 @@ struct ClipEntry{
                 auto p=(wchar_t*)raw.data();value.assign(p,wcsnlen(p,raw.size()/2));return !value.empty();
             }
         }
-        if(bitmap)encode(bitmap);else preview(decode());
+        if(bitmap)encode(bitmap);else previewPng();
         return true;
     }
     void copy(HWND owner)const{
@@ -116,12 +124,13 @@ struct Clips:ToolView{
         auto n=fs::file_size(starFile);require(n<History::limit+4096,L"Invalid favourites.");
         vector<BYTE> raw(n);ifstream f(starFile,ios::binary);f.read((char*)raw.data(),n);
         auto data=protect(std::move(raw),false);
+        ScopedWipe wipe{data};
         for(size_t at=0;at+4<=data.size();){
             DWORD len;memcpy(&len,data.data()+at,4);at+=4;
             bool img=len>>31;len&=0x7fffffff;
-            require(at+len<=data.size()&&stars.size()<40,L"Invalid favourites.");
+            require(len&&(img||len%2==0)&&len<=data.size()-at&&stars.size()<40,L"Invalid favourites.");
             ClipEntry e;
-            if(img){e.png.assign(data.begin()+at,data.begin()+at+len);e.preview(e.decode());}
+            if(img){e.png.assign(data.begin()+at,data.begin()+at+len);e.previewPng();}
             else{e.value.resize(len/2);memcpy(e.value.data(),data.data()+at,len/2*2);}
             at+=len;stars.push_back(std::move(e));
         }
@@ -173,7 +182,7 @@ struct Clips:ToolView{
         }
         reverse(next.begin(),next.end());clips.swap(next);top=0;
         for(auto& e:clips)if(!e.png.empty()&&!e.thumb){
-            try{e.preview(e.decode());}catch(const Str&){e.value.clear();}
+            try{e.previewPng();}catch(const Str&){e.value.clear();}
         }
         clips.erase(remove_if(clips.begin(),clips.end(),[](auto& e){return e.value.empty();}),clips.end());
         adjust();repaint();

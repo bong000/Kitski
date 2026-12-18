@@ -98,11 +98,42 @@ static void getAsset(const Asset& f,Path stage,Path cache={},function<void(uint6
         fs::remove(dir/L"bin");fs::remove(dir);
     }
 }
+// The manifest lives in a user-writable directory. Check every component,
+// including existing junctions, before changing or removing installed files.
+static bool localEntry(const Path& root,const Path& relative){
+    if(relative.empty()||relative.has_root_path()||!relative.has_filename())return false;
+    Path current=root;
+    auto plain=[](const Path& path){
+        DWORD attr=GetFileAttributesW(path.c_str());
+        if(attr!=INVALID_FILE_ATTRIBUTES)return !(attr&FILE_ATTRIBUTE_REPARSE_POINT);
+        auto error=GetLastError();
+        return error==ERROR_FILE_NOT_FOUND||error==ERROR_PATH_NOT_FOUND;
+    };
+    if(!plain(root))return false;
+    for(auto& part:relative){
+        auto& s=part.native();
+        if(s.empty()||s.back()==L'.'||s.back()==L' '||s.find_first_of(L":*?\"<>|")!=Str::npos||
+           any_of(s.begin(),s.end(),[](wchar_t c){return c<32;}))return false;
+        current/=part;if(!plain(current))return false;
+    }
+    return true;
+}
+static void checkEntry(const Path& root,const Path& f){
+    require(localEntry(root,f),L"Setup stopped because the installation contains an invalid path or linked folder.");
+}
 static vector<Path> listing(Path root){
-    vector<Path> paths;for(auto& f:fs::recursive_directory_iterator(root))if(f.is_regular_file())paths.push_back(f.path().lexically_relative(root));return paths;
+    vector<Path> paths;
+    for(auto& f:fs::recursive_directory_iterator(root)){
+        auto rel=f.path().lexically_relative(root);checkEntry(root,rel);
+        if(f.is_regular_file())paths.push_back(rel);
+    }
+    return paths;
 }
 static void commit(Path stage,Path backup,vector<Path> remove){
     auto put=listing(stage);vector<Path> old,added;
+    for(auto& f:remove)checkEntry(dest,f);
+    for(auto& f:put){checkEntry(stage,f);checkEntry(dest,f);}
+    old.reserve(remove.size()+put.size());added.reserve(put.size());
     try{
         for(auto& f:put)remove.push_back(f);
         for(auto& f:remove){
@@ -129,11 +160,15 @@ static void uninstall(){
         if(p){wchar_t path[32768];DWORD n=32768;bool active=QueryFullProcessImageNameW(p,0,path,&n)&&Path(path)==dest/L"Oryn.exe";CloseHandle(p);
             if(active)throw Str(L"Quit Oryn from its tray menu first.");}
     }
+    checkEntry(dest,manifest().filename());
+    require(fs::file_size(manifest())<=1024*1024,L"Invalid installation manifest.");
     wistringstream input(readText(manifest()));vector<Path> files;
     for(Str s;getline(input,s);){
-        Path f=s;if(!s.empty()&&!f.has_root_path()&&s.find(L"..")==Str::npos&&s.find(L":")==Str::npos)files.push_back(f);
+        if(!s.empty()&&s.back()==L'\r')s.pop_back();
+        if(!s.empty()){checkEntry(dest,s);files.emplace_back(s);}
     }
     for(auto& p:catalog)if(installed(p))for(auto f:filesOf(p))files.push_back(f);
+    for(auto& f:files)checkEntry(dest,f);
     auto temp=folder(CSIDL_LOCAL_APPDATA)/L"Temp";
     fs::create_directories(temp);
     GUID id;CoCreateGuid(&id);wchar_t name[48];StringFromGUID2(id,name,48);
@@ -141,9 +176,10 @@ static void uninstall(){
     fs::rename(self,moved);
     if(!DeleteFileW(moved.c_str()))MoveFileExW(moved.c_str(),nullptr,MOVEFILE_DELAY_UNTIL_REBOOT);
     error_code ec;
-    for(auto f:files)if(fs::is_regular_file(dest/f))fs::remove(dest/f);
+    for(auto& f:files)if(localEntry(dest,f)&&fs::is_regular_file(dest/f))fs::remove(dest/f);
     fs::remove(manifest());
-    for(auto& f:files)for(Path dir=f.parent_path();!dir.empty();dir=dir.parent_path())fs::remove(dest/dir,ec);
+    for(auto& f:files)for(Path dir=f.parent_path();!dir.empty();dir=dir.parent_path())
+        if(localEntry(dest,dir)&&fs::is_directory(dest/dir,ec))fs::remove(dest/dir,ec);
     fs::remove(dest,ec);fs::remove(folder(CSIDL_PROGRAMS)/L"Oryn.lnk",ec);
     if(startup())RegDeleteKeyValueW(HKEY_CURRENT_USER,runKey,L"Oryn");
     RegDeleteKeyW(HKEY_CURRENT_USER,unKey);
@@ -185,7 +221,7 @@ struct Setup:View{
     }
     void apply(){
         if(removing){uninstall();return;}
-        fs::create_directories(dest);Temp temp(dest);auto stage=temp.root/L"new";fs::create_directory(stage);
+        checkEntry(dest,L"oryn.files");fs::create_directories(dest);Temp temp(dest);auto stage=temp.root/L"new";fs::create_directory(stage);
         if(setup){
             unpack(stage,temp.root/L"core.zip");
             Str paths;for(auto f:listing(stage))paths+=f.generic_wstring()+L"\n";writeText(stage/L"oryn.files",paths);
@@ -471,6 +507,9 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR cmd,int){
 #ifdef ORYN_ENABLE_TESTS
         if(test){
             Temp t;dest=t.root/L"app";fs::create_directory(dest);
+            require(localEntry(dest,L"docs/manual.md")&&!localEntry(dest,L"../other")&&
+                !localEntry(dest,L"dir/../file")&&!localEntry(dest,L"file:stream")&&
+                !localEntry(dest,L"C:/other")&&!localEntry(dest,L"bad. /file"),L"Installation path checks");
             auto checks=home/L"checks";fs::create_directories(checks);ofstream log(checks/L"setup.log");
             ui.init();ui.W=464;ui.H=528;
             ui.customizing=setup;

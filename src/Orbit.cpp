@@ -49,6 +49,7 @@ static UINT monitorDpi(HMONITOR);
 #include "Flow.hpp"
 #include "OrynMenu.hpp"
 #include "DockMotion.hpp"
+#include "DockPosition.hpp"
 #include "ShortcutConfig.hpp"
 #include "Peek.hpp"
 #include "QuickPanel.hpp"
@@ -67,6 +68,10 @@ static bool delivered;
 
 static void deliver(){
     if(!ui||pending.empty())return;
+    DWORD pid=0;GetWindowThreadProcessId(ui,&pid);
+    if(!child.hProcess||pid!=child.dwProcessId||WaitForSingleObject(child.hProcess,0)!=WAIT_TIMEOUT){
+        ui=nullptr;wstring().swap(pending);return;
+    }
     COPYDATASTRUCT packet={0x4F524254,(DWORD)(pending.size()*sizeof(wchar_t)),pending.data()};
     DWORD_PTR result=0;
     if(!SendMessageTimeoutW(ui,WM_COPYDATA,(WPARAM)host,(LPARAM)&packet,SMTO_ABORTIFHUNG,500,&result)||!result)
@@ -164,7 +169,7 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
     case Protocol::ShellResult:pump();return 0;
     case READY:{
         DWORD pid=0;GetWindowThreadProcessId((HWND)w,&pid);
-        if(child.hProcess&&pid==child.dwProcessId){ui=(HWND)w;PostMessageW(h,Protocol::Deliver,0,0);}return 0;}
+        if(child.hProcess&&pid==child.dwProcessId&&WaitForSingleObject(child.hProcess,0)==WAIT_TIMEOUT){ui=(HWND)w;PostMessageW(h,Protocol::Deliver,0,0);}return 0;}
     case Protocol::NotesClosed:if(!Notes::window)Notes::current.reset();return 0;
     case STATE:return awake+2*(Countdown::clock.state==Countdown::Clock::Running);
     case CONTROL:if(w==COUNTDOWN||w==AWAKE||w==NOTES)action((int)w);return 0;
@@ -215,7 +220,9 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
         if(Countdown::pill)DestroyWindow(Countdown::pill->h);
         History::stop();dismiss();releaseWindows();
         if(DockMotion::timer){CloseHandle(DockMotion::timer);DockMotion::timer=nullptr;}
-        if(ui)PostMessageW(ui,REQUEST,QUIT,0);
+        if(ui&&child.hProcess&&WaitForSingleObject(child.hProcess,0)==WAIT_TIMEOUT)PostMessageW(ui,REQUEST,QUIT,0);
+        if(child.hProcess){CloseHandle(child.hProcess);child.hProcess=nullptr;}
+        if(hintProcess){CloseHandle(hintProcess);hintProcess=nullptr;}
         Shell_NotifyIconW(NIM_DELETE,&icon);
         SetThreadExecutionState(ES_CONTINUOUS);PostQuitMessage(0);return 0;
     }

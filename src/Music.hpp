@@ -18,7 +18,8 @@ struct Player{
     std::shared_ptr<Feed> feed;
     Track track;
     Visualizer visualizer;
-    ComPtr<ID2D1Bitmap> art,sky;
+    ComPtr<ID2D1Bitmap> sky;
+    bool albumDirty=true;
     std::map<int,ComPtr<IDWriteTextFormat>> fonts;
     ColorF accent=ColorF(0xffbd85),white=ColorF(0xffffff),shade=ColorF(0x10141e);
     Mode mode=Tab;
@@ -31,6 +32,7 @@ struct Player{
     float hoverEase()const{return lift*lift*(3-2*lift);}
     float liftTarget()const{return hot==5||hot==9?1.f:0.f;}
     float tabSpan()const{return DockMotion::span(lift);}
+    DockMotion::Position saved;
     float scale=1,ratio=std::min(1000UL,pref(L"PlayerY",500))/1000.f;
     float width=360,height=142,slide=1,from=1,goal=1;
     double start=0,fraction=0;
@@ -61,7 +63,8 @@ struct Player{
         }
         if(FAILED(sky->CopyFromMemory(nullptr,shownSky.data(),64*4)))setBitmap(sky,shownSky,64);
     }
-    void album(){
+    void album(bool animate=true){
+        albumDirty=false;
         std::vector<DWORD> a(192*192),bg(64*64);
         unsigned seed=9;
         auto blend=[](ColorF x,ColorF y,float t){t=std::clamp(t,0.f,1.f);return ColorF(x.r+(y.r-x.r)*t,x.g+(y.g-x.g)*t,x.b+(y.b-x.b)*t);};
@@ -88,14 +91,13 @@ struct Player{
         if(!track.cover)vinyl.fallback=a;else std::vector<DWORD>().swap(vinyl.fallback);
         AlbumPalette colors(a);
 
-        setBitmap(art,a,192);
         vinyl.prepare(a);
         for(int y=0;y<64;y++)for(int x=0;x<64;x++){
             float u=x/64.f,v=y/64.f;
             float d=(u-.28f)*(u-.28f)+(v-.25f)*(v-.25f);
             bg[y*64+x]=pack(blend(colors.dark,colors.body,.94f*expf(-3.6f*d)));
         }
-        blending=p.motion&&sky&&!shownSky.empty();
+        blending=animate&&p.motion&&sky&&!shownSky.empty();
         if(blending){
             oldAccent=accent;oldShade=shade;newAccent=colors.highlight;newShade=colors.body;
             fromSky=shownSky;toSky=std::move(bg);blendStart=nowMs();schedule();
@@ -184,7 +186,15 @@ struct Player{
     #include "Vinyl.hpp"
     #include "Waveform.hpp"
     void draw(){
-        drawOnce();if(p.recovered){sky.Reset();art.Reset();album();drawOnce();}
+        // The collapsed waveform uses the theme, not album pixels. Defer
+        // artwork and gradients until a record is actually visible.
+        if(mode!=Tab&&albumDirty)album(false);
+        drawOnce();
+        if(p.recovered){
+            sky.Reset();blending=false;albumDirty=true;
+            if(mode!=Tab)album(false);
+            drawOnce();
+        }
     }
     void drawOnce(){
         auto rt=p.rt.Get();rt->BeginDraw();rt->SetTransform(Matrix3x2F::Scale(scale,scale));
@@ -282,18 +292,26 @@ struct Player{
         work=mi.rcWork;
         scale=monitorDpi(mon)/96.f;
     }
+    void restoreMonitor(HMONITOR fallback){
+        auto mon=saved.resolve(fallback);
+        MONITORINFO mi{sizeof mi};if(GetMonitorInfoW(mon,&mi))work=mi.rcWork;
+        if(saved.valid())right=saved.side!=0;
+    }
     void switchTo(Mode m,bool animate=true){
         if(!h||covered)return;
         KillTimer(h,1);KillTimer(h,2);KillTimer(h,3);
         mode=m;hot=0;lift=0;seek=down=false;
+        if(mode==Tab&&blending){blending=false;albumDirty=true;}
         POINT pt{(work.left+work.right)/2,(work.top+work.bottom)/2};locate(pt);
         width=m==Tab?DockMotion::expanded:m==Pill?232:m==Ball?DockMotion::disc:360;
         height=m==Tab?DockMotion::tab:m==Pill?60:m==Ball?DockMotion::disc:142;
         int w=int(width*scale+.5f),v=int(height*scale+.5f);
         if(!p.surface(w,v)){PostMessageW(h,WM_CLOSE,0,0);return;}
         p.scale=scale;
-        origin={right?work.right-w:work.left,std::clamp(work.top+LONG((work.bottom-work.top)*ratio)-v/2,work.top,std::max(work.top,work.bottom-v))};
-        if(m==Tab)origin.y=DockMotion::place(DockMotion::Music,work,right,origin.y,scale);
+        LONG center=saved.valid()?saved.y(work,scale)+LONG(DockMotion::tab*scale+.5f)/2:
+            work.top+std::lround((work.bottom-work.top)*ratio);
+        origin={right?work.right-w:work.left,std::clamp(center-v/2,work.top,std::max(work.top,work.bottom-v))};
+        if(m==Tab)origin.y=DockMotion::place(DockMotion::Music,work,right,origin.y,scale,!saved.valid());
         slide=1;goal=1;
         if(animate&&(m==Card||m==Pill)&&p.motion){slide=from=0;start=nowMs();}
         if(m==Pill||m==Card&&!pin)SetTimer(h,2,m==Pill?3300:5400,nullptr);
@@ -346,7 +364,7 @@ struct Player{
         track=std::move(t);loading=false;
         visualizer.update(track.playing&&p.motion);
         if(change){vinyl.phase=0;}
-        if(image)album();
+        if(image){if(mode==Tab)albumDirty=true;else album();}
         if(songPreview&&!dropped&&!first&&change&&track.available&&!track.title.empty()&&mode==Tab&&!down&&goal>0)switchTo(Pill);
         else if(change&&mode==Pill&&!down&&goal>0){SetTimer(h,2,3300,nullptr);repaint();}
         else if((change||image||playback&&mode==Card)&&mode!=Ball)repaint();
@@ -359,7 +377,12 @@ struct Player{
         switch(m){
         case WM_SETTINGCHANGE:case WM_THEMECHANGED:case Protocol::RefreshTheme:
             // Preserve the album palette, but track accessibility changes live.
-            p.theme();visualizer.update(track.playing&&p.motion);repaint();schedule();return 0;
+            p.theme();visualizer.update(track.playing&&p.motion);
+            if(m==WM_SETTINGCHANGE&&w==SPI_SETWORKAREA&&mode!=Ball){
+                restoreMonitor(MonitorFromWindow(h,MONITOR_DEFAULTTONEAREST));
+                if(!covered)switchTo(mode,false);
+            }else repaint();
+            schedule();return 0;
         case fresh:receive();return 0;
         case Protocol::MediaPulse:pulse();return 0;
         case WM_TIMER:
@@ -449,8 +472,9 @@ struct Player{
                 POINT pt;GetCursorPos(&pt);locate(pt);
                 right=pt.x>(work.left+work.right)/2;
                 ratio=std::clamp((pt.y-work.top)/float(work.bottom-work.top),0.f,1.f);
-                store(L"PlayerRight",right);store(L"PlayerY",DWORD(ratio*1000));
-                finishDrop();return 0;
+                saved={};finishDrop();
+                if(!saved.save(DockMotion::Music,work,scale,right,origin.y))note(L"Could not save the Music position.");
+                return 0;
             }
             ReleaseCapture();
             if(scrub)activate(4);
@@ -461,7 +485,12 @@ struct Player{
                 RECT r=*(RECT*)l;locate({(r.left+r.right)/2,(r.top+r.bottom)/2});switchTo(mode,false);
             }
             return 0;
-        case WM_DISPLAYCHANGE:if(!covered)switchTo(mode==Card?Card:Tab,false);return 0;
+        case WM_DISPLAYCHANGE:
+            if(mode!=Ball){
+                restoreMonitor(MonitorFromWindow(h,MONITOR_DEFAULTTONEAREST));
+                if(!covered)switchTo(mode==Card?Card:Tab,false);
+            }
+            return 0;
         case WM_DESTROY:
             DockMotion::anchors[DockMotion::Music]={};
             playerWindow=nullptr;if(playerTimer){CloseHandle(playerTimer);playerTimer=nullptr;}
@@ -596,6 +625,14 @@ static void musicPlayer(bool tucked){
     if(!hwnd){delete a;return;}
     a->h=a->feed->hwnd=hwnd;SetWindowLongPtrW(hwnd,GWLP_USERDATA,(LONG_PTR)a);
     if(a->autoHide)SetTimer(hwnd,5,200,nullptr);
-    POINT pt;GetCursorPos(&pt);a->locate(pt);a->album();a->switchTo(tucked?Tab:Card);
+    POINT pt;GetCursorPos(&pt);
+    a->saved.load(DockMotion::Music);
+    a->restoreMonitor(MonitorFromPoint(pt,MONITOR_DEFAULTTONEAREST));
+    a->switchTo(tucked?Tab:Card);
+    if(!testing&&!a->saved.valid()){
+        LONG top=std::clamp(a->origin.y+a->p.rows/2-LONG(DockMotion::tab*a->scale+.5f)/2,
+            a->work.top,a->work.top+DockMotion::Position::range(a->work,a->scale));
+        a->saved.save(DockMotion::Music,a->work,a->scale,a->right,top);
+    }
     a->worker=std::thread(monitor,a->feed);
 }

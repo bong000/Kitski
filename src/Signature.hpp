@@ -1,4 +1,5 @@
 #pragma once
+#include "Sensitive.hpp"
 struct SignPad:ToolView{
     Str toolName(int id)override{
         switch(id){case 1:return L"Clear drawing";case 2:return targets.empty()?L"Insert into a document":L"Insert into selection";case 3:return L"Save on this PC";
@@ -20,7 +21,8 @@ struct SignPad:ToolView{
         try{
             auto size=fs::file_size(file);if(!size||size>2*1024*1024){noteFailure=true;return;}
             vector<BYTE> data(size);ifstream f(file,ios::binary);if(!f.read((char*)data.data(),size)){noteFailure=true;return;}
-            ClipEntry item;item.png=protect(std::move(data),false,true);auto image=item.decode();
+            ClipEntry item;item.png=protect(std::move(data),false,true);ScopedWipe wipe{item.png};
+            auto image=item.decode();
             if(image->GetWidth()==860&&image->GetHeight()==280){sig=image;marked=true;dirty=noteFailure=false;}else noteFailure=true;
         }catch(...){noteFailure=true;}
     }

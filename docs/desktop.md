@@ -9,6 +9,11 @@ another tab on the same edge to line them up. After you drop a tab, it stays col
 away and hover again. Hover to see the remaining time, track title, or first line of a note.
 Select the tab to open the tool.
 
+Oryn remembers the monitor, edge, and position of each tab separately.
+If the available height changes, Oryn adjusts the position proportionally.
+If a monitor is disconnected, Oryn uses another display without replacing
+the saved location. Drag the tab to save a new location.
+
 ## Take notes
 
 Open **Notes** at the top of the default ring, search for `notes`, or select

@@ -74,6 +74,10 @@ Git excludes local builds, installer output, optional downloaded packs, user
 profiles, generated fixtures, and promotional media. Bundled third-party
 dependencies are an exception: a clean checkout needs them to build.
 
+## Review native code
+
+See the [native code review](Native-audit.md) for findings, fixes, and remaining risks.
+
 ## Interpret measurements
 
 Start with [performance results](Oryn-Performance.md). Use the

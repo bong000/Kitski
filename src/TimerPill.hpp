@@ -22,10 +22,13 @@ struct Pill {
     float expand=0,from=0;
     static constexpr int sizeDip=DockMotion::tab;
     LONG top=0;
+    DockMotion::Position saved;
     void place(){
         int available=std::max(0,int(work.bottom-work.top)-int(sizeDip*scale+.5f));
-        top=DockMotion::place(notes?DockMotion::Notes:DockMotion::Timer,work,right,
-            work.top+MulDiv(available,ratio,1000),scale);
+        bool exact=saved.valid();
+        if(exact)right=saved.side!=0;
+        LONG desired=exact?saved.y(work,scale):work.top+MulDiv(available,ratio,1000);
+        top=DockMotion::place(notes?DockMotion::Notes:DockMotion::Timer,work,right,desired,scale,!exact);
     }
     int visibleWidth=0;
     static constexpr float tau=6.2831853f;
@@ -167,8 +170,13 @@ struct Pill {
             right=pt.x>(work.left+work.right)/2;
             int height=int(sizeDip*scale+.5f);
             ratio=std::clamp(MulDiv(pt.y-work.top-height/2,1000,std::max(1,int(work.bottom-work.top)-height)),0,1000);
-        }
-        place();
+            auto slot=notes?DockMotion::Notes:DockMotion::Timer;
+            top=DockMotion::place(slot,work,right,pt.y-height/2,scale);
+            // Persist before refresh can synchronously trigger WM_DPICHANGED.
+#ifndef ORYN_ENABLE_TESTS
+            if(!saved.save(slot,work,scale,right,top))note(L"Could not save the tab position.");
+#endif
+        }else place();
         landing=p.motion&&DockMotion::begin(h,1);
         start=landing?DockMotion::now():0;
         refresh();
@@ -212,8 +220,6 @@ struct Pill {
             if(!a->down)return 0;
             if(a->drag){
                 a->land(pt,true);ReleaseCapture();
-                DWORD pos=a->ratio+(a->right?1024:0);
-                RegSetKeyValueW(HKEY_CURRENT_USER,Appearance::key,a->notes?L"NotesDock":L"TimerDock",REG_DWORD,&pos,4);
             }else{
                 a->down=false;ReleaseCapture();
                 if(a->notes)Flow::publish(host,pt);
@@ -237,7 +243,7 @@ struct Pill {
         case WM_DPICHANGED:case WM_DISPLAYCHANGE:case WM_SETTINGCHANGE:case WM_THEMECHANGED:{
             if(a->drag)return 0;
             a->p.theme();
-            a->locate(MonitorFromWindow(h,MONITOR_DEFAULTTONEAREST));a->place();a->refresh();return 0;}
+            a->locate(a->saved.resolve(MonitorFromWindow(h,MONITOR_DEFAULTTONEAREST)));a->place();a->refresh();return 0;}
         case WM_NCDESTROY:DockMotion::end(h,1);DockMotion::end(h,2);release(a);break;
         }
         return DefWindowProcW(h,msg,w,l);
@@ -268,7 +274,9 @@ static bool dock(HWND panel,const wchar_t* noteTitle=nullptr,void(*hide)()=nullp
         a->right=(pos&1024)!=0;a->ratio=std::min<int>(pos&1023,1000);
     }
     POINT cursor;GetCursorPos(&cursor);
-    a->locate(panel?MonitorFromWindow(panel,MONITOR_DEFAULTTONEAREST):MonitorFromPoint(cursor,MONITOR_DEFAULTTONEAREST));
+    auto fallback=panel?MonitorFromWindow(panel,MONITOR_DEFAULTTONEAREST):MonitorFromPoint(cursor,MONITOR_DEFAULTTONEAREST);
+    a->saved.load(notes?DockMotion::Notes:DockMotion::Timer);
+    a->locate(a->saved.resolve(fallback));
     if(!a->draw())return false;
     WNDCLASSW wc{};wc.lpfnWndProc=Pill::proc;wc.hInstance=GetModuleHandleW(nullptr);
     wc.hCursor=LoadCursor(nullptr,IDC_HAND);wc.lpszClassName=notes?L"Oryn.NotesPill":L"Oryn.TimerPill";RegisterClassW(&wc);
@@ -277,6 +285,9 @@ static bool dock(HWND panel,const wchar_t* noteTitle=nullptr,void(*hide)()=nullp
     if(!h)return false;
     tab=a.release();tab->h=h;SetWindowLongPtrW(h,GWLP_USERDATA,(LONG_PTR)tab);
     tab->place();
+#ifndef ORYN_ENABLE_TESTS
+    if(!tab->saved.valid())tab->saved.save(notes?DockMotion::Notes:DockMotion::Timer,tab->work,tab->scale,tab->right,tab->top);
+#endif
     if(tab->p.motion&&DockMotion::begin(h,1))tab->start=DockMotion::now();
     if(!tab->present()){DestroyWindow(h);return false;}
     SetWindowPos(h,HWND_TOPMOST,0,0,0,0,SWP_NOSIZE|SWP_NOMOVE|SWP_NOACTIVATE|SWP_SHOWWINDOW);

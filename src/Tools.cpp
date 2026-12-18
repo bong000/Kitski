@@ -148,9 +148,14 @@ static LRESULT CALLBACK control(HWND h,UINT msg,WPARAM w,LPARAM l){
     if(msg==History::changed){if(Clips::activeWindow)PostMessageW(Clips::activeWindow,History::changed,0,0);return 0;}
     if(msg==WM_COPYDATA){
         auto p=(COPYDATASTRUCT*)l;
-        if((HWND)w!=host||!host||!pending.empty()||!p||p->dwData!=0x4F524254||p->cbData%2||p->cbData>8388608)return 0;
-        pending.assign((wchar_t*)p->lpData,p->cbData/2);
-        PostMessageW(h,Protocol::Request,Protocol::Dispatch,0);return 1;
+        if((HWND)w!=host||!host||!pending.empty()||!p||p->dwData!=0x4F524254||
+            !p->lpData||!p->cbData||p->cbData%2||p->cbData>8388608)return 0;
+        auto data=static_cast<const wchar_t*>(p->lpData);
+        auto length=p->cbData/sizeof(wchar_t);
+        if(wmemchr(data,0,length)||!wmemchr(data,L'\n',length))return 0;
+        try{pending.assign(data,length);}catch(...){return 0;}
+        if(!PostMessageW(h,Protocol::Request,Protocol::Dispatch,0)){pending.clear();return 0;}
+        return 1;
     }
     if(msg==Protocol::Request){
         if(w==Protocol::Quit){quitting=true;cancelled=true;PostQuitMessage(0);return 0;}

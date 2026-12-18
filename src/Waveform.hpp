@@ -18,8 +18,9 @@ struct Wave {
         base.resize(w*h);
         for(int y=0;y<h;y++)memcpy(base.data()+y*w,(DWORD*)p.bits+(y+rect.top)*p.side+rect.left,w*4);
     }
-    void paint(Player& player,double now){
-        if(base.empty())return;
+    bool paint(Player& player,double now){
+        if(base.empty())return false;
+        bool changed=false;
         auto& p=player.p;
         float s=player.scale,dt=float(std::clamp(now-last,0.,.1));last=now;
         bool moving=player.track.playing&&p.motion;
@@ -54,9 +55,11 @@ struct Wave {
                 float xx=dx-k*4*s,yy=std::max(0.f,abs(y+rect.top+.5f-cy)-bars[k+2]);
                 float a=std::clamp(1.13f*s+.5f-sqrtf(xx*xx+yy*yy),0.f,1.f);
                 auto ch=[&](int shift,float f){return DWORD(((bg>>shift)&255)*(1-a)+255*f*a+.5f)<<shift;};
-                dst[x]=ch(24,1)|ch(16,c.r)|ch(8,c.g)|ch(0,c.b);
+                DWORD pixel=ch(24,1)|ch(16,c.r)|ch(8,c.g)|ch(0,c.b);
+                changed|=dst[x]!=pixel;dst[x]=pixel;
             }
         }
+        return changed;
     }
     void schedule(Player& player){
         bool active=player.mode!=Ball&&player.p.motion&&(player.track.playing||gain>0||((player.mode==Card||player.mode==Pill)&&player.vinyl.speed>0));
@@ -67,9 +70,9 @@ struct Wave {
     void tick(Player& player){
         if(!running||player.mode==Ball)return;
         RECT update=rect;double now=nowMs()*.001;
-        paint(player,now);player.vinyl.paint(player,now,&update);schedule(player);
+        bool changed=paint(player,now);player.vinyl.paint(player,now,&update);schedule(player);
         if(player.slide<1)return;
-        if(player.mode==Tab){player.show();return;}
+        if(player.mode==Tab){if(changed)player.show();return;}
         SIZE size{player.p.side,player.p.rows};POINT zero{};
         BLENDFUNCTION blend{AC_SRC_OVER,0,255,AC_SRC_ALPHA};
         UPDATELAYEREDWINDOWINFO info{sizeof(info)};

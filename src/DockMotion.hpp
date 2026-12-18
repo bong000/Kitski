@@ -21,7 +21,7 @@ static bool restingAfterDrop(HWND h){
 enum Slot {Timer,Notes,Music};
 struct Anchor {bool used=false,right=false;LONG edge=0,top=0;};
 static Anchor anchors[3];
-static LONG place(Slot id,RECT work,bool right,LONG desired,float scale){
+static LONG place(Slot id,RECT work,bool right,LONG desired,float scale,bool snap=true){
     LONG edge=right?work.right:work.left;
     LONG size=LONG(tab*scale+.5f),pitch=size+LONG(gap*scale+.5f);
     LONG last=std::max(work.top,work.bottom-size);
@@ -29,7 +29,7 @@ static LONG place(Slot id,RECT work,bool right,LONG desired,float scale){
     auto neighbor=[&](const Anchor& a){return &a!=&anchors[id]&&a.used&&a.right==right&&a.edge==edge&&a.top>=work.top&&a.top<=last;};
     LONG best=desired,distance=LONG_MAX;
     bool nearTab=false;
-    for(auto& a:anchors)if(neighbor(a)&&std::abs(a.top-desired)<=pitch+size/2)nearTab=true;
+    for(auto& a:anchors)if(neighbor(a)&&std::abs(a.top-desired)<(snap?pitch+size/2+1:pitch))nearTab=true;
     if(nearTab)for(auto& a:anchors)if(neighbor(a)){
         for(auto y:{a.top-pitch,a.top+pitch}){
             if(y<work.top||y>last||std::abs(y-desired)>=distance)continue;

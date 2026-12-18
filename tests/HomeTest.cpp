@@ -5,6 +5,32 @@ int wmain(int argc,wchar_t** argv){
     HKEY root=nullptr;
     if(RegOpenKeyExW(HKEY_CURRENT_USER,argv[1],0,KEY_ALL_ACCESS,&root))return 2;
     if(RegOverridePredefKey(HKEY_CURRENT_USER,root))return 3;
+    std::vector<HMONITOR> screens;
+    EnumDisplayMonitors(nullptr,nullptr,[](HMONITOR h,HDC,LPRECT,LPARAM l)->BOOL{
+        reinterpret_cast<std::vector<HMONITOR>*>(l)->push_back(h);return TRUE;
+    },reinterpret_cast<LPARAM>(&screens));
+    if(screens.empty())return 19;
+    for(auto slot:{DockMotion::Music,DockMotion::Notes,DockMotion::Timer}){
+        auto screen=screens[slot%screens.size()];
+        MONITORINFO mi{sizeof mi};if(!GetMonitorInfoW(screen,&mi))return 20;
+        RECT work=mi.rcWork;
+        LONG top=work.top+73+slot*41;
+        DockMotion::Position pos;
+        if(!wcscmp(argv[2],L"write")){
+            if(!pos.save(slot,work,1,slot!=DockMotion::Notes,top))return 21;
+        }else{
+            auto fallback=screens[(slot+1)%screens.size()];
+            if(!pos.load(slot)||pos.resolve(fallback)!=screen||pos.y(work,1)!=top||
+               pos.side!=(slot!=DockMotion::Notes))return 22;
+            OffsetRect(&work,-1500,-600);
+            if(pos.y(work,1)!=top-600)return 23;
+            work.bottom=work.top+500;
+            if(pos.y(work,2)<work.top||pos.y(work,2)>work.bottom-72)return 24;
+            wcscpy(pos.device,L"Disconnected monitor");
+            if(pos.resolve(fallback)!=fallback)return 25;
+            pos.offset=-1;if(pos.valid())return 26;
+        }
+    }
     Home::Layout example=Home::defaults;
     Home::assign(example,0,8);Home::assign(example,2,4);
     if(!wcscmp(argv[2],L"write")){

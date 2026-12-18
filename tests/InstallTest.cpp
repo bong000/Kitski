@@ -6,6 +6,9 @@
 #include <iostream>
 static void exercise(){
     setup=true;dest=folder(CSIDL_LOCAL_APPDATA)/L"Programs"/L"Oryn";
+    require(localEntry(dest,L"docs/manual.md")&&!localEntry(dest,L"../other")&&
+        !localEntry(dest,L"dir/../file")&&!localEntry(dest,L"file:stream")&&
+        !localEntry(dest,L"C:/other")&&!localEntry(dest,L"bad. /file"),L"Installation path checks");
     auto link=folder(CSIDL_PROGRAMS)/L"Oryn.lnk";
     require(!fs::exists(dest)&&!fs::exists(link),L"Expected a fresh profile.");
     fs::create_directories(link.parent_path());
