@@ -2,6 +2,8 @@
 
 [Build instructions](../docs/development.md) · [Component setup](../docs/setup.md)
 
+See the [dependency review](../docs/Dependencies.md) for versions, source checks, and remaining risks.
+
 This directory contains third-party files used by the Windows build.
 These files aren't Oryn release binaries.
 

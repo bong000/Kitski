@@ -42,7 +42,7 @@ and runs install, upgrade, and uninstall in a temporary profile.
   between validation and use. Keep setup per-user and unelevated.
 - Window and process checks help avoid stale requests. They don't authenticate
   other software running as the same user.
-- The installer is unsigned. Signing and a separate dependency review remain
-  release tasks. This review didn't test every codec or external helper.
+- The installer is unsigned. See the [dependency review](Dependencies.md) for
+  upstream checks and limitations. This review didn't test every codec.
 - Before changing polling intervals, measure the effect on full-screen
   detection and media responsiveness. A lower polling rate can delay both.

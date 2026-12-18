@@ -1,6 +1,7 @@
 param([switch]$ToolsOnly,[switch]$Warnings)
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
+& .\scripts\Check-Dependencies.ps1
 $warningFlags = @()
 if ($Warnings) {$warningFlags = '-Wall','-Wextra','-Wno-missing-field-initializers','-Wno-cast-function-type'}
 New-Item -Path release -ItemType Directory -Force | Out-Null

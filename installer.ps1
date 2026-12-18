@@ -12,6 +12,7 @@ function Set-OrynSignature([string]$Path){
        $verified.SignerCertificate.Thumbprint -ne $SigningThumbprint){throw "Invalid or untimestamped signature on $Path"}
 }
 Set-Location $PSScriptRoot
+& .\scripts\Check-Dependencies.ps1 -CheckStaging
 $libs='-ldwrite','-ld2d1','-lgdiplus','-lbcrypt','-lcomctl32','-lcomdlg32','-ldwmapi','-lole32','-loleaut32','-luuid','-lshlwapi','-lshell32','-lgdi32','-luser32','-ladvapi32'
 g++ -std=c++17 -Os -c src/Setup.cpp -o release\Setup.o
 if($LASTEXITCODE){exit $LASTEXITCODE}

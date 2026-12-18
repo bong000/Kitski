@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/Oryn.svg" alt="Oryn" width="96" height="96"></p>
+<p align="center"><img src="assets/Oryn.svg" alt="Oryn Point Glacier logo" width="96" height="96"></p>
 
 <h1 align="center">Oryn for Windows</h1>
 

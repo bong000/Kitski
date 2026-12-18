@@ -90,8 +90,8 @@ static void getAsset(const Asset& f,Path stage,Path cache={},function<void(uint6
         command(L"tar.exe",args);fs::remove(output);
     }
     if(f.path==L"ffmpeg.zip"){
-        auto dir=stage/L"ffmpeg-9.0.2-essentials_build";
-        command(L"tar.exe",L"-xf "+quoted(output)+L" -C "+quoted(stage)+L" ffmpeg-9.0.2-essentials_build/bin/ffmpeg.exe ffmpeg-9.0.2-essentials_build/bin/ffprobe.exe ffmpeg-9.0.2-essentials_build/LICENSE");
+        auto dir=stage/L"ffmpeg-9.1-essentials_build";
+        command(L"tar.exe",L"-xf "+quoted(output)+L" -C "+quoted(stage)+L" ffmpeg-9.1-essentials_build/bin/ffmpeg.exe ffmpeg-9.1-essentials_build/bin/ffprobe.exe ffmpeg-9.1-essentials_build/LICENSE");
         fs::create_directories(stage/L"licenses");
         fs::rename(dir/L"bin/ffmpeg.exe",stage/L"ffmpeg.exe");fs::rename(dir/L"bin/ffprobe.exe",stage/L"ffprobe.exe");
         fs::rename(dir/L"LICENSE",stage/L"licenses/ffmpeg.txt");fs::remove(output);
@@ -256,26 +256,26 @@ struct Setup:View{
     }
     ~Setup(){cancelled=true;if(job.joinable())job.join();}
     void close()override{if(working){cancelled=true;return;}View::close();}
-    // Two opposing ribbons from assets/Symbol.svg, drawn at the monitor's DPI.
+    // Point Glacier, kept vector-sharp at the monitor's DPI.
     void symbol(Graphics& g,float size,float y,float t){
         auto state=g.Save();
         g.TranslateTransform(W*.5f,y);
-        g.RotateTransform(-30.f-65.f*(1-t));
+        g.RotateTransform(-18.f*(1-t));
         float scale=size*(.76f+.24f*t)/100;
         g.ScaleTransform(scale,scale);
-        GraphicsPath ribbon;
-        ribbon.AddArc(-45.f,-45.f,90.f,90.f,0.f,-155.f);
-        ribbon.AddBezier(-40.79f,-19.f,-26.f,-37.f,4.f,-37.f,17.f,-19.f);
-        ribbon.AddBezier(17,-19,29,-3,18,21,-2,26);
-        ribbon.AddBezier(-2,26,22,29,45,18,45,0);
-        ribbon.CloseFigure();
-        for(int side=0;side<2;++side){
-            LinearGradientBrush paint(Point(-45,-36),Point(45,26),
-                side?Color(255,64,59,190):Color(255,86,78,226),
-                side?Color(255,134,202,255):Color(255,207,235,255));
-            g.FillPath(&paint,&ribbon);
-            g.RotateTransform(180);
-        }
+        g.TranslateTransform(-50.f,-50.f);
+        GraphicsPath mark;
+        mark.AddArc(3.f,3.f,92.f,92.f,90.f,270.f);
+        mark.AddArc(23.f,23.f,52.f,52.f,-13.4f,-243.2f);
+        mark.CloseFigure();
+        Point arrow[]={{43,43},{97,59},{76,67},{94,85},{85,94},{67,76},{59,97}};
+        mark.AddPolygon(arrow,7);
+        LinearGradientBrush paint(Point(18,6),Point(81,92),Color(255,219,254,255),Color(255,81,106,255));
+        Color stops[]={Color(255,219,254,255),Color(255,117,206,255),Color(255,81,106,255)};
+        REAL at[]={0,.49f,1};
+        paint.SetWrapMode(WrapModeTileFlipXY);
+        paint.SetInterpolationColors(stops,at,3);
+        g.FillPath(&paint,&mark);
         g.Restore(state);
     }
     void welcome(Graphics& g){
@@ -288,7 +288,7 @@ struct Setup:View{
         g.RotateTransform(-19-14*(1-t));
         for(int n=0;n<3;n++){
             float r=(90+32*n)*(.85f+.15f*t);
-            Pen orbit(Color(int((45-11*n)*t),121,140,247),1.f);
+            Pen orbit(Color(int((45-11*n)*t),106,186,247),1.f);
             g.DrawEllipse(&orbit,-r,-r*.6f,r*2,r*1.2f);
         }
         g.Restore(saved);
@@ -299,7 +299,7 @@ struct Setup:View{
         auto action=[&](int id,Str label,int y,bool primary){
             Rect r(mid-146,y,292,primary?46:38);
             hits.emplace_back(r,id);
-            if(primary||hover==id)roundBox(g,r,10,primary?(hover==id?(light?Color(255,65,73,188):Color(255,184,197,255)):tint):Color(22,134,152,246));
+            if(primary||hover==id)roundBox(g,r,10,primary?(hover==id?(light?Color(255,65,73,188):Color(255,162,221,255)):tint):Color(22,134,152,246));
             text(g,label,r,15,primary?bg:hover==id?ink:muted,true,true);
         };
         int top=222+int(10*(1-t));
@@ -345,7 +345,7 @@ struct Setup:View{
         }
     }
     void draw(Graphics& g)override{
-        if(setup)tint=light?Color(255,53,61,161):Color(255,164,180,255);
+        if(setup)tint=light?Color(255,53,61,161):Color(255,131,208,255);
         if(setup&&(!customizing||working||done||!failure.empty()))welcome(g);
         else options(g);
         for(auto& item:hits)if(item.second==focusId){
