@@ -19,6 +19,71 @@ static Pic sampleImage(Path file,int page=0){
 #include "Convenience.hpp"
 #include "CropEditor.hpp"
 struct ConvertPanel:ToolView{
+    GifOptions options;
+    bool gifReady()const{
+        return done&&!job.outputs.empty()&&job.error.empty()&&
+            options.width==job.gif.width&&options.fps==job.gif.fps;
+    }
+    bool loadingPoster=false;
+    int dragSetting=0;
+    Pic pendingPoster;
+    static Pic poster(const Path& file){
+        Temp temp;auto path=temp.root/L"poster.png";
+        if(ff(file,{L"-frames:v",L"1",L"-vf",L"scale=960:540:force_original_aspect_ratio=decrease"},path))return {};
+        return wicLoad(path);
+    }
+    void gifPanel(Graphics& g){
+        bool ready=gifReady();
+        SolidBrush dark(Color(255,12,13,16));g.FillRectangle(&dark,0,0,W,270);
+        auto pic=after?after:before;
+        if(pic)fit(g,pic,{0,0,W,270});
+        else text(g,job.files[index].filename().wstring(),{20,115,W-40,40},15,Color::White,false,true);
+        auto slider=[&](int id,int y,int value,int lo,int hi,Str unit){
+            hits.emplace_back(Rect(12,y-17,W-24,34),id);
+            bool active=dragSetting==id||hover==id;
+            Pen pen(active?tint:ink,1.55f);pen.SetStartCap(LineCapRound);pen.SetEndCap(LineCapRound);
+            auto line=[&](int x1,int y1,int x2,int y2){g.DrawLine(&pen,29+x1,y+y1,29+x2,y+y2);};
+            if(id==20){
+                for(int d:{-1,1}){line(10*d,-7,10*d,7);line(6*d,0,3*d,-3);line(6*d,0,3*d,3);}
+                line(-6,0,6,0);
+            }else{
+                g.DrawArc(&pen,20,y-7,18,18,150,240);line(0,2,5,-3);line(-7,7,7,7);
+            }
+            int x=58+int(round((W-166)*double(value-lo)/(hi-lo)));
+            roundBox(g,{58,y-1,W-166,3},1,Color(58,ink.GetR(),ink.GetG(),ink.GetB()));
+            if(x>58)roundBox(g,{58,y-1,x-58,3},1,tint);
+            SolidBrush dot(active?tint:ink);int radius=active?6:5;
+            g.FillEllipse(&dot,x-radius,y-radius,2*radius,2*radius);
+            text(g,to_wstring(value)+unit,{W-97,y-15,89,30},14,active?tint:ink,false,true);
+        };
+        slider(20,295,options.width,160,1280,L" px");
+        slider(30,331,options.fps,5,30,L" fps");
+        Pen divider(Color(28,ink.GetR(),ink.GetG(),ink.GetB()));g.DrawLine(&divider,16,354,W-16,354);
+        if(ready){
+            text(g,sizeText(destSize),{19,360,110,38},15,tint,true);
+            if(after)text(g,to_wstring(after->GetWidth())+L" × "+to_wstring(after->GetHeight()),{128,360,126,38},13,muted);
+            if(job.outputs.size()>1){
+                toolChip(*this,g,3,80,{238,362,30,34},false,3);
+                text(g,to_wstring(index+1)+L" of "+to_wstring(job.outputs.size()),{268,362,78,34},13,muted,false,true);
+                toolChip(*this,g,4,81,{346,362,30,34},false,3);
+            }
+        }else if(!job.error.empty())text(g,job.error,{18,355,W-132,48},13,ink,false,false,true);
+        else text(g,job.files.size()==1?job.files.front().filename().wstring():to_wstring(job.files.size())+L" videos",{18,360,W-134,38},14,muted);
+        toolChip(*this,g,1,44,{W-92,362,34,34},false,3);
+        toolChip(*this,g,ready?2:40,ready?21:113,{W-50,362,36,34},true,3);
+    }
+    void adjustGif(int x){
+        float f=clamp(float(x-58)/(W-166),0.f,1.f);
+        if(dragSetting==20)options.width=160+16*int(round(70*f));
+        if(dragSetting==30)options.fps=5+int(round(25*f));
+        repaint();
+    }
+    void gifClick(int id){
+        if(id==40&&!gifReady()){
+            job.gif=options;index=0;after.reset();job.outputs.clear();lastProgress=-1;
+            run(false);
+        }
+    }
     int lastProgress=-1;
     float divider=.5f;
     bool sliding=false,original=false;
@@ -38,6 +103,9 @@ struct ConvertPanel:ToolView{
         for(int d:{-1,1}){g.DrawLine(&arrow,x+3*d,y-4,x+7*d,y);g.DrawLine(&arrow,x+3*d,y+4,x+7*d,y);}
     }
     Str toolName(int id)override{
+        if(id==40)return L"Preview GIF size   Enter";
+        if(id==20)return L"Maximum width";
+        if(id==30)return L"Frames per second";
         if(id==1)return !done?L"Cancel":success||job.outputs.empty()||!job.error.empty()?L"Close":L"Discard   Esc";
         if(id==2)return job.outputs.size()==1?L"Save copy   Ctrl+S":L"Save all copies   Ctrl+S";
         if(id==6)return L"Show in Explorer";
@@ -53,6 +121,7 @@ struct ConvertPanel:ToolView{
         original=false;leftSample.reset();rightSample.reset();before.reset();after.reset();auto& pair=job.outputs[index];
         sourceSize=fs::file_size(pair.src);destSize=fs::file_size(pair.temp);
         try{
+            if(job.op==L"GIF"){after=wicLoad(pair.temp);repaint();return;}
             if(job.op!=L"Crop")before=sampleImage(job.prepared.count(pair.src)?job.prepared[pair.src]:pair.src,pair.page);
             after=sampleImage(pair.temp,pair.page);
         }catch(...){}
@@ -69,7 +138,10 @@ struct ConvertPanel:ToolView{
         saving=save;done=false;job.error.clear();job.current=0;codecUsed.clear();cancelled=false;
         worker=thread([this]{
             CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
-            try{if(saving)job.save();else job.process();}
+            try{
+                if(loadingPoster){try{pendingPoster=poster(job.files.front());}catch(...){}}
+                else if(saving)job.save();else job.process();
+            }
             catch(Str& e){job.error=e;}
             catch(exception& e){job.error=wide(e.what());}
             catch(...){job.error=L"Could not complete this conversion.";}
@@ -84,6 +156,11 @@ struct ConvertPanel:ToolView{
     void draw(Graphics& g)override{
 
         if(!done){
+            if(loadingPoster){
+                SolidBrush dark(Color(255,12,13,16));g.FillRectangle(&dark,0,0,W,270);
+                text(g,job.files.front().filename().wstring(),{18,360,W-134,38},14,muted);
+                toolChip(*this,g,1,44,{W-92,362,34,34},false,3);return;
+            }
             if(job.files.empty())return;
             int i=min(int(job.files.size())-1,lastProgress=job.current.load());
             text(g,cancelled?L"Cancelling…":saving?L"Saving copies…":job.files[i].filename().wstring(),{28,112,W-56,48},16);
@@ -93,6 +170,7 @@ struct ConvertPanel:ToolView{
             text(g,progress,{28,184,W-60,26},13,muted);
             toolChip(*this,g,1,44,{W-56,H-48,36,34},false,3);return;
         }
+        if(job.op==L"GIF"&&!success&&!saving){gifPanel(g);return;}
         if(success||job.outputs.empty()||!job.error.empty()){
             text(g,job.error.empty()?success?to_wstring(job.outputs.size())+L" saved":L"Already within the target size":job.error,{28,90,W-56,154},17,ink,true,false,true);
             if(success){text(g,job.outputs.back().dest.wstring(),{28,200,W-56,55},13,muted);toolChip(*this,g,6,82,{W-104,H-48,36,34},false,3);}
@@ -147,6 +225,10 @@ struct ConvertPanel:ToolView{
     }
     void click(int id)override{
         if(id==1){close();return;}
+        if(done&&!success&&!saving&&job.op==L"GIF"){
+            if(id>=20){gifClick(id);return;}
+            if(!gifReady()||id==7)return;
+        }
         if(!done||job.outputs.empty()||!job.error.empty())return;
         if(id==8){original=!original;repaint();return;}
         if(id==7&&!success){
@@ -164,7 +246,21 @@ struct ConvertPanel:ToolView{
     }
     LRESULT message(UINT m,WPARAM w,LPARAM l)override{
         track(m,l,w);
-        if(m==WM_CAPTURECHANGED)sliding=false;
+        if(m==WM_CAPTURECHANGED){sliding=false;dragSetting=0;}
+        if(done&&!success&&!saving&&job.op==L"GIF"){
+            int x=GET_X_LPARAM(l),id=hit(x,GET_Y_LPARAM(l));
+            if(m==WM_LBUTTONDOWN&&(id==20||id==30)){
+                dragSetting=id;SetCapture(h);adjustGif(x);return 0;
+            }
+            if(m==WM_MOUSEMOVE&&dragSetting){adjustGif(x);return 0;}
+            if(m==WM_LBUTTONUP&&dragSetting){adjustGif(x);dragSetting=0;ReleaseCapture();repaint();return 0;}
+            if(m==WM_MOUSEWHEEL&&(hover==20||hover==30)){
+                int delta=GET_WHEEL_DELTA_WPARAM(w)>0?1:-1;
+                if(hover==20)options.width=clamp(options.width+16*delta,160,1280);
+                else options.fps=clamp(options.fps+delta,5,30);
+                repaint();return 0;
+            }
+        }
         if(compare()){
             int y=GET_Y_LPARAM(l);
             if(m==WM_LBUTTONDOWN&&y>=50&&y<H-58){sliding=true;SetCapture(h);splitAt(GET_X_LPARAM(l));return 0;}
@@ -172,6 +268,9 @@ struct ConvertPanel:ToolView{
                 SetCursor(LoadCursor(nullptr,IDC_SIZEWE));if(sliding)splitAt(GET_X_LPARAM(l));return 0;
             }
             if(m==WM_LBUTTONUP&&sliding){sliding=false;ReleaseCapture();return 0;}
+        }
+        if(m==WM_KEYDOWN&&w==VK_RETURN&&done&&!success&&!saving&&job.op==L"GIF"&&!gifReady()){
+            click(40);return 0;
         }
         if(m==WM_KEYDOWN&&done&&!success&&job.error.empty()&&!job.outputs.empty()){
             if(w=='C'&&GetKeyState(VK_CONTROL)<0){click(7);return 0;}
@@ -184,6 +283,7 @@ struct ConvertPanel:ToolView{
         if(m==Protocol::ConversionDone){
             worker.join();done=true;KillTimer(h,1);
             if(cancelled){close();return 0;}
+            if(loadingPoster){loadingPoster=false;before=move(pendingPoster);repaint();return 0;}
             if(job.error.empty()&&!job.outputs.empty()){
                 if(saving)success=true;
                 else preview();
@@ -196,6 +296,11 @@ struct ConvertPanel:ToolView{
         if((op==L"Trim"&&!files.empty()&&matchesType(files.front())==L"Video"))op=L"Crop";
         if(op==L"Crop"&&!CropEditor().edit(files,job.framing))return;
         job.files=files;job.op=op;
+        if(op==L"GIF"){
+            if(files.empty())return;
+            loadingPoster=true;
+            create(L"Oryn GIF",480,404);run(false);loop();return;
+        }
         if(op==L"Sign"){
             cancelled=false;
             SignPad pad;pad.start(files);if(!pad.ok)return;job.signature=pad.sig;

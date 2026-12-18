@@ -717,7 +717,7 @@ static int testRing(HINSTANCE inst,bool bench,bool verify){
     double searchBegin=nowMs();
     int searches=0;
     for(auto example:std::initializer_list<std::pair<wstring,wstring>>{
-        {L"remove background",L"Pick:Cutout"},{L"saved signature",L"Signature"},{L"spotify",L"Music"},{L"clean spotify link",L"Clean"},{L"customize",L"Customize"},{L"smoked glass",L"Appearance"},{L"make this smaller",L"Compress"},{L"grab words",L"ReadScreen"},
+        {L"download video",L"Download"},{L"remove background",L"Pick:Cutout"},{L"saved signature",L"Signature"},{L"spotify",L"Music"},{L"clean spotify link",L"Clean"},{L"customize",L"Customize"},{L"smoked glass",L"Appearance"},{L"make this smaller",L"Compress"},{L"grab words",L"ReadScreen"},
         {L"transalte",L"Translate"},{L"screnshot",L"Capture"},{L"compres",L"Compress"},{L"qr",L"ReadQR"},
         {L"combine pdf",L"Pick:Merge"},{L"crop",L"Pick:Crop"},{L"prsentation",L"Present"},
         {L"png to jpg",L"Pick:As:JPG"},{L"extract audio",L"Pick:As:MP3"},{L"clpbrd",L"Clipboard"},{L"stop sleeping",L"Awake"},{L"measure pixels",L"Ruler"}}){

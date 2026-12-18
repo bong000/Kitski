@@ -4,6 +4,7 @@
 #include <exdisp.h>
 using Files=vector<Str>;
 #include "Explorer.hpp"
+#include "VideoDownload.hpp"
 #include "Smart.hpp"
 #include "Selected.hpp"
 static HWND host,receiver;
@@ -78,7 +79,13 @@ static void dispatch(int command,Str payload){
         require((url.rfind(L"https://",0)==0||url.rfind(L"http://",0)==0)&&url.find_first_of(L" \r\n\t")==Str::npos,L"Copy a link first.");
         copyText(receiver,cleanURL(item.value));return;
     }
-    if(op==L"Smart"){smartPaste(receiver,target);return;}
+    if(op==L"Download"||op==L"Smart"){
+        require(!computing,L"Another conversion is in progress.");
+        computing=true;safe([&]{
+            if(op==L"Smart")smartPaste(receiver,target);
+            else{ClipEntry item;item.read(receiver,true);VideoDownload::start(item.value);}
+        });computing=false;return;
+    }
     if(op==L"Shelf"){park(paths);return;}
     if(op==L"Clipboard"){if(Clips::activeWindow)SetForegroundWindow(Clips::activeWindow);else Clips().start();return;}
     if(op==L"Universal"){
@@ -171,6 +178,7 @@ static LRESULT CALLBACK control(HWND h,UINT msg,WPARAM w,LPARAM l){
 }
 #ifdef ORYN_ENABLE_TESTS
 #include "NativeChecks.hpp"
+#include "MediaExport.hpp"
 #include "EditChecks.hpp"
 #endif
 int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR cmd,int){
@@ -186,7 +194,8 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR cmd,int){
     INITCOMMONCONTROLSEX controls={sizeof controls,ICC_STANDARD_CLASSES};InitCommonControlsEx(&controls);
     int status=0;
 #ifdef ORYN_ENABLE_TESTS
-    if(strstr(cmd,"--record-check"))status=Record::check();
+    if(strstr(cmd,"--media-export"))status=mediaExportCheck(strstr(cmd,"--local-download")!=nullptr);
+    else if(strstr(cmd,"--record-check"))status=Record::check();
     else if(strstr(cmd,"--edit-check"))status=editChecks();
     else if(strstr(cmd,"--motion-check"))status=motionChecks();
     else if(strstr(cmd,"--overlay-test")){try{Lecture().start(true);}catch(...){status=1;}}

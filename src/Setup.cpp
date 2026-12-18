@@ -416,7 +416,7 @@ struct Setup:View{
         for(int i=0;i<int(catalog.size());i++){
             auto& p=catalog[i];uint64_t bytes=0;for(auto& f:p.files)bytes+=f.bytes;
             if(selected[i]&&!prior[i]){total+=bytes;add++;}if(!selected[i]&&prior[i])del++;
-            if(page==(i<6?0:i+2<int(catalog.size())?1:2))row(i,p.title,prior[i]?(selected[i]?L"Installed":L"Remove"):sizeText(bytes),selected[i]);
+            if(page==(i<6?0:i+3<int(catalog.size())?1:2))row(i,p.title,prior[i]?(selected[i]?L"Installed":L"Remove"):sizeText(bytes),selected[i]);
         }
         if(page==3)for(int i=0;i<int(_countof(keys));++i){
             int x=16+i/6*218,top=137+i%6*51;
@@ -533,7 +533,8 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR cmd,int){
                 auto pic=canvas(ui.W,ui.H);
                 {Graphics g(pic.get());g.Clear(bg);g.SetSmoothingMode(SmoothingModeAntiAlias);g.SetTextRenderingHint(TextRenderingHintClearTypeGridFit);ui.draw(g);}
                 savePic(pic,checks/(L"Setup"+to_wstring(i)+L".png"));
-                if(i==1)for(int k=6;k<int(catalog.size())-2;++k)
+                if(i==2)require(ui.hit(418,160)==114&&catalog[14].files[0].path==L"yt-dlp.exe",L"Video downloads option");
+                if(i==1)for(int k=6;k<int(catalog.size())-3;++k)
                     require(ui.hit(418,160+38*(k-6))==100+k,L"Translation switch mapping");
             }
             if(network){
@@ -551,7 +552,7 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR cmd,int){
                 commit(stage,t.root/L"backup3",filesOf(catalog[6]));
                 require(!installed(catalog[6])&&installed(catalog[0]),L"Remove pack");
                 auto cache=checks/L"translation-test";
-                for(int k=8;k<int(catalog.size())-2;k++){
+                for(int k=8;k<int(catalog.size())-3;k++){
                     auto& pack=catalog[k];
                     if(!fs::exists(cache/pack.files.front().path))continue;
                     for(auto& f:pack.files)getAsset(f,stage,cache);

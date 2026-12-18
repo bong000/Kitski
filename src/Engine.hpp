@@ -165,7 +165,14 @@ static void picture(const Path& src,const Path& dst,Str op,Str arg,const Items& 
     savePic(pic,dst);
 }
 static Str codecUsed;
-static void media(Path src,Path out,bool video,Str op,Str arg,const CropPlan* edit=nullptr){
+struct GifOptions{
+    int width=720,fps=12;
+    Str filter()const{
+        require(width>=160&&width<=1280&&fps>=5&&fps<=30,L"Choose a GIF width and frame rate.");
+        return L"fps="+to_wstring(fps)+L",scale=min(iw\\,"+to_wstring(width)+L"):-1:flags=lanczos";
+    }
+};
+static void media(Path src,Path out,bool video,Str op,Str arg,const CropPlan* edit=nullptr,GifOptions gif={}){
     bool movie=out.extension()==L".mp4"||out.extension()==L".mov";
     Args base={L"-map_metadata",L"-1"};
     auto add=[&](Args a){base.insert(base.end(),a.begin(),a.end());};
@@ -182,7 +189,7 @@ static void media(Path src,Path out,bool video,Str op,Str arg,const CropPlan* ed
     if(op==L"Rotate")add({L"-vf",L"transpose=clock"});
     if(op==L"Reverse")add({L"-vf",L"reverse",L"-af",L"areverse"});
     if(op==L"Frame")add({L"-frames:v",L"1"});
-    if(op==L"GIF")add({L"-an",L"-vf",L"fps=12,scale=trunc(min(iw\\,720)/2)*2:-2:flags=lanczos"});
+    if(op==L"GIF")add({L"-an",L"-vf",gif.filter()});
     if(!movie&&op!=L"GIF"&&op!=L"Frame")add({L"-vn"});
     uint64_t target=0;int budget=0;
     if(op==L"Compress"){
@@ -252,7 +259,7 @@ static Str suffix(Str type,Str op){
 #include "Cutout.hpp"
 struct Conversion{
     map<Path,PDF::Stamp> stamps;map<Path,Path> prepared;
-    CropPlan framing;
+    CropPlan framing;GifOptions gif;
     Temp work;Items files;Str op,arg;Pic signature;
     atomic<int> current{0};vector<Product> outputs;
     Str error;
@@ -344,7 +351,7 @@ struct Conversion{
             }else if(type==L"Office"&&op==L"PDF")Office::convert(f,stage(f,L".pdf"));
             else if(type==L"PDF")processPDF(f);
             else if(type==L"Images")picture(f,stage(f,suffix(type,op)),op,arg,files);
-            else if(type==L"Audio"||type==L"Video")media(f,stage(f,suffix(type,op)),type==L"Video",op,arg);
+            else if(type==L"Audio"||type==L"Video")media(f,stage(f,suffix(type,op)),type==L"Video",op,arg,nullptr,gif);
             else throw Str(L"No conversion available for ")+f.filename().wstring();
             current++;
             if(op==L"Collage"||op==L"Merge"||(type==L"Images"&&op==L"PDF"))break;

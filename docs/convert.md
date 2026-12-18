@@ -126,7 +126,26 @@ image sets the crop as a proportion of each image's width and height.
 | **Mute video** | Remove the audio track from a video copy. |
 | **Reverse video** | Reverse the video and its audio. |
 | **Rotate** or **Mirror** | Rotate clockwise or flip horizontally. |
-| **GIF** | Export a silent animation at 12 frames per second, up to 720 pixels wide. |
+| **GIF** | Choose the width and frame rate, then [preview the GIF size](#export-a-gif). |
 | **Extract audio** | Convert a video to an audio-only file. Choose MP3, WAV, or M4A. |
+
+## Export a GIF
+
+1. Select a video and choose **Convert > GIF**, or select **GIF** after recording.
+2. Drag the width and frame rate sliders. Scroll over a slider for small changes.
+   The default is 720 px at 12 fps. Oryn keeps the aspect ratio and limits the
+   width to the original video size.
+3. Select the eye icon or press **Enter** to see the encoded size and first frame.
+4. Adjust the settings and preview again, or press **Ctrl+S** to save.
+
+## Download a video
+
+1. In **Settings > Languages and components > General**, enable **Video downloads (yt-dlp)**.
+   Add **FFmpeg media tools** to combine video and audio tracks.
+2. Copy a public video link. Search for **Download video** or choose it in **Smart Paste**.
+3. Confirm the link, choose a quality, and select a folder.
+
+Oryn opens the saved video in File Explorer. Available qualities depend on the
+source. You can also use an existing `yt-dlp.exe` on your PATH.
 
 [Back to the Oryn manual](../README.md)

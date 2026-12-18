@@ -19,5 +19,7 @@ profile.
 | `RenderBench` | Offscreen timings with `-Benchmark`. |
 | `InstallTest` | Setup, upgrade, and removal. Run separately with `.\installer.ps1 -TestInstall`. |
 
+Run `checks\Oryn.TestUI.exe --media-export` with FFmpeg and ffprobe on PATH to verify GIF sizing, frame counts, and saved output.
+
 Check `checks\<test-name>.out` and `checks\<test-name>.err` if a test fails.
 Run interactive checks individually with their required test files.

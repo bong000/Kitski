@@ -90,7 +90,7 @@ In **Customize home ring**, select a slot to change its tool.
 | Copy text from an image, scan or create QR codes, or translate a selection | [Read and translate text](docs/text.md) |
 | Find a copied item, remove link trackers, reformat text, or paste an image as a file | [Use the clipboard and Smart Paste](docs/clipboard.md) |
 | Preview, organize, copy, rename, archive, or inspect files | [Manage files](docs/files.md) |
-| Crop images, trim videos, convert or compress media, remove a background, sign a document, or rearrange PDF pages | [Edit and convert files](docs/convert.md) |
+| Crop images, download or trim videos, export GIFs, convert or compress media, remove a background, sign a document, or rearrange PDF pages | [Edit and convert files](docs/convert.md) |
 | Take notes, transcribe a voice memo, time a task, keep the display on, or see through a window | [Use desktop tools](docs/desktop.md) |
 | Control playback, follow Spotify, adjust app volume, or switch audio outputs | [Control music and audio](docs/audio.md) |
 | Check what Oryn saves, deletes, downloads, or sends to another service | [Understand data storage](docs/privacy.md) |

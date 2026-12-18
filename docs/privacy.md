@@ -28,6 +28,7 @@ secrets from apps that omit this marker. To preserve exact URLs, turn off
 
 ## When Oryn uses the network
 
+- **Video downloads:** Once you confirm the link and destination, yt-dlp contacts the video site and its media hosts.
 - **Component downloads:** Setup downloads optional packs over HTTPS and
   verifies each download against its expected SHA-256 digest.
 - **Translation:** Installed models process text locally. If you

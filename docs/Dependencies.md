@@ -43,9 +43,15 @@ distributions independently of the local lock.
 | OCR and cutout | Three OCR model hashes matched the [pinned model conversion](https://huggingface.co/OllmOne/PP-OCRv5/tree/7f1ea9170f68d4f88bf8cb457399dedc9b2acd11). The U2NetP hash matched the local source notice. |
 | Optional downloads | Checked 31 Hugging Face hashes against revision metadata or file bytes. Both GitHub archive hashes matched release metadata. Setup checks file sizes and SHA-256 before use. |
 
+## Video downloads
+
+The optional [yt-dlp Windows executable](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12)
+uses the SHA-256 digest published with the release. Setup verifies the digest
+and size before installation.
+
 ## Weekly checks
 
-The dependency workflow compares six release channels and two QR source
+The dependency workflow compares seven release channels and two QR source
 revisions every Monday. Open the run summary to compare the pinned and latest
 versions with the review status. The workflow flags upstream changes for review. Maintainers update the pins
 manually. Dependabot checks GitHub Actions.

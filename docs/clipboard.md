@@ -42,6 +42,8 @@ Paste actions replace the Windows clipboard and try to paste into the previous
 window. If Oryn can't restore focus, or the destination is a terminal, paste
 manually. **Plain text** and **Word count** are also available from search.
 
+For a copied video link, choose [Download video](convert.md#download-a-video) to save it to a folder.
+
 ## Clean a link
 
 For example, if you copy `https://open.spotify.com/track/123?si=abc`, use

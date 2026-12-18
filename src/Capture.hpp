@@ -157,6 +157,7 @@ static void toolChip(View& view,Graphics& g,int action,int id,Rect r,bool active
             SolidBrush dot(Color(255,255,96,105));g.FillEllipse(&dot,-6,-3,6,6);break;
         }
         case 111:g.DrawArc(&pen,-3,-9,6,6,180,180);line(-3,-6,-3,0);line(3,-6,3,0);g.DrawArc(&pen,-3,-3,6,6,0,180);g.DrawArc(&pen,-6,-6,12,12,0,180);line(0,6,0,9);break;
+        case 113:g.DrawBezier(&pen,-10,0,-5,-10,5,-10,10,0);g.DrawBezier(&pen,-10,0,-5,10,5,10,10,0);g.DrawEllipse(&pen,-3,-3,6,6);break;
         case 112:line(-9,-3,-6,-3);line(-6,-3,-1,-7);line(-1,-7,-1,7);line(-1,7,-6,3);line(-6,3,-9,3);line(-9,3,-9,-3);g.DrawArc(&pen,-3,-5,9,10,-55,110);g.DrawArc(&pen,-5,-8,15,16,-55,110);break;
         case 114:{SolidBrush b(Color(255,255,85,95));g.FillEllipse(&b,-6,-6,12,12);pen.SetColor(Color(255,255,100,106));g.DrawEllipse(&pen,-9,-9,18,18);break;}
         case 115:roundBox(g,{-6,-6,12,12},2,Color(255,255,91,99));break;

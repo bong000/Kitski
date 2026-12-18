@@ -12,7 +12,7 @@ struct Transfer:View{
         text(g,stop?L"Cancelling…":title,{20,10,W-40,28},16,ink,true);
         roundBox(g,{20,49,W-40,4},2,panel);
         if(size)roundBox(g,{20,49,int((W-40)*min(1.,double(done)/size)),4},2,tint);
-        text(g,size?sizeText(done)+L" of "+sizeText(size):L"Preparing…",{20,66,W-145,34},13,muted);
+        text(g,size?sizeText(done)+L" of "+sizeText(size):done?sizeText(done):L"Preparing…",{20,66,W-145,34},13,muted);
         btn(g,1,L"Cancel",{W-106,66,86,32});
     }
     LRESULT message(UINT m,WPARAM w,LPARAM l)override{

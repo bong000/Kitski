@@ -29,7 +29,7 @@ Setup lists the download size of each component.
 | --- | --- |
 | **Recognition** | English optical character recognition (OCR) is included. Add Arabic, Latin scripts, Cyrillic, Greek, Devanagari, or Korean to read images in those scripts. |
 | **Translation** | Add each direction you use. For example, English to Spanish and Spanish to English are separate downloads. |
-| **General** | Add FFmpeg for recording and media conversion, offline transcription for speech, or automatic startup. |
+| **General** | Choose video downloads, FFmpeg media tools, offline transcription, or launch at sign-in. |
 
 Recognition reads characters in an image. Translation changes the language.
 For example, to translate an Arabic screenshot into English, install **Arabic**

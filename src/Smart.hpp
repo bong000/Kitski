@@ -232,7 +232,8 @@ static void smartPaste(HWND h,HWND target,Path directory={}){
     }
     option(L"Paste plain text",22,[&]{return s;});
     int base=rows.size();rows.push_back({L"Make QR",91});rows.push_back({L"Save TXT",21});rows.push_back({json?L"Save JSON":L"Save Markdown",21});
-    if(json)rows.push_back({L"Validate JSON",87});
+    if(link)rows.push_back({L"Download video",21});
+    else if(json)rows.push_back({L"Validate JSON",87});
     else if(!link&&!colour){rows.push_back({L"Translate",99});rows.push_back({L"Word count",Type});}
     int n=menu.choose(L"Smart Paste",colour?L"Colour":link?L"Link":json?L"JSON":L"Text",rows);
     if(n<0)return;
@@ -240,6 +241,7 @@ static void smartPaste(HWND h,HWND target,Path directory={}){
     else if(n==base)QRCard().start(s);
     else if(n==base+1)save(L".txt");
     else if(n==base+2){if(json)require(nlohmann::json::accept(utf8(s)),L"Invalid JSON.");save(json?L".json":L".md");}
+    else if(link&&n==base+3)VideoDownload::start(s);
     else if(!json&&n==base+3)Translation().start({s},target);
     else if(!json){wistringstream in(s);Str word;int n=0;while(in>>word)n++;report(to_wstring(n)+L" words, "+to_wstring(s.size())+L" characters");}
     else report(nlohmann::json::accept(utf8(s))?L"Valid JSON":L"Invalid JSON");

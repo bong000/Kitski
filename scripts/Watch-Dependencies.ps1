@@ -5,6 +5,7 @@ $baseline=@(
     @('linebender/resvg','v0.51.0','v0.51.0'),
     @('microsoft/onnxruntime','v1.23.2','v1.32.0'),
     @('nlohmann/json','v3.12.0','v3.12.0'),
+    @('yt-dlp/yt-dlp','2026.12.12','2026.12.12'),
     @('GyanD/codexffmpeg','9.1','9.1'),
     @('ggml-org/whisper.cpp','b5907','v1.9.6'),
     @('dlbeer/quirc','92ebeb5430247769c13c7836e6855fd75b75c850','92ebeb5430247769c13c7836e6855fd75b75c850'),
