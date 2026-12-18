@@ -11,10 +11,11 @@ available. You don't need to sign in to Spotify through Oryn.
 
 | Task | Action |
 | --- | --- |
+| Preview the current track | Hover over the edge tab to see the title. |
 | Show playback controls | Select the tab at the screen edge. Use previous, play or pause, and next to control the track. |
 | Seek in the track | Select a position on the progress bar if the source supports seeking. |
 | Keep the player open | Select the pin. Use the collapse control to return to the edge without waiting. |
-| Move the player | Drag the record to either screen edge. |
+| Move the player | Drag the tab or record to either edge of any monitor. It lands collapsed. |
 | Adjust master volume | Scroll over the Music tab. |
 | Open the mixer | Select the record or preview artwork, or right-click the Music tab. |
 | Close the player | Select **X**. Oryn stops monitoring the session, but the source app keeps playing. |

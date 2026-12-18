@@ -9,14 +9,24 @@ struct Pill {
     void (*onHide)()=nullptr;
     ComPtr<IDWriteTextFormat> font;
     RECT work{};
-    POINT press{};
-    bool right=true,down=false,drag=false,hover=false;
+    POINT press{},pointer{};
+    HMONITOR dragMonitor=nullptr;
+    float dragScale=1;
+    static constexpr float disc=DockMotion::disc;
+    bool landing=false;
+    bool right=true,down=false,drag=false,hover=false,dropped=false;
     int ratio=320;
     float scale=1;
     double start=0;
     std::chrono::steady_clock::time_point hoverStart{};
     float expand=0,from=0;
-    static constexpr int sizeDip=36;
+    static constexpr int sizeDip=DockMotion::tab;
+    LONG top=0;
+    void place(){
+        int available=std::max(0,int(work.bottom-work.top)-int(sizeDip*scale+.5f));
+        top=DockMotion::place(notes?DockMotion::Notes:DockMotion::Timer,work,right,
+            work.top+MulDiv(available,ratio,1000),scale);
+    }
     int visibleWidth=0;
     static constexpr float tau=6.2831853f;
     static D2D1_POINT_2F handOffset(ULONGLONG duration,ULONGLONG left,unsigned period,float length){
@@ -35,36 +45,54 @@ struct Pill {
         wchar_t time[12];
         if(seconds>=3600)swprintf(time,12,L"%d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60);
         else swprintf(time,12,L"%02d:%02d",seconds/60,seconds%60);
-        float compact=notes?162:seconds>=36000?96:seconds>=3600?86:68;
+        constexpr float compact=DockMotion::expanded-sizeDip;
         // Crop the same small bitmap throughout hover, including both endpoints.
         float height=sizeDip;
-        if(!p.surface(int((sizeDip+compact)*scale+.5f),int(height*scale+.5f)))return false;
-        visibleWidth=int((sizeDip+compact*expand)*scale+.5f);
-        float width=visibleWidth/scale;
-        auto r=p.rt.Get();r->BeginDraw();r->SetTransform(Matrix3x2F::Scale(scale,scale));r->Clear(ColorF(0,0));
-        auto body=RoundedRect(RectF(right?0:-20,0,right?width+20:width,height),15+expand,15+expand);
-        r->FillRoundedRectangle(body,p.color(p.base,notes||p.opaque?1.f:.95f));
+        float dpi=drag?dragScale:scale;
+        int side=int((drag?disc:DockMotion::expanded)*dpi+.5f);
+        if(!p.surface(side,drag?side:int(height*dpi+.5f)))return false;
+        visibleWidth=drag?side:int(DockMotion::span(expand)*dpi+.5f);
+        float width=visibleWidth/dpi;
+        auto r=p.rt.Get();r->BeginDraw();r->SetTransform(Matrix3x2F::Scale(dpi,dpi));r->Clear(ColorF(0,0));
+        auto body=RoundedRect(RectF(right?0:-20,0,right?width+20:width,height),15,15);
+        float lift=1;
+        if(drag){
+            if(start){
+                float t=std::clamp(float((DockMotion::now()-start)/115.),0.f,1.f);
+                lift=1-(1-t)*(1-t)*(1-t);
+                if(t>=1){DockMotion::end(h,1);start=0;}
+            }
+            float radius=18+13*lift;
+            auto disk=Ellipse(Point2F(disc/2,disc/2),radius,radius);
+            r->FillEllipse(Ellipse(Point2F(disc/2,disc/2+1),radius+2,radius+2),p.color(ColorF(0),.15f));
+            r->FillEllipse(disk,p.color(p.base));
+            r->DrawEllipse(disk,p.color(p.ink,.16f),1);
+        }else r->FillRoundedRectangle(body,p.color(p.base));
         if(notes){
-            float x=right?18:width-18;
+            float x=drag?disc/2:right?DockMotion::center:width-DockMotion::center;
             ColorF gold(p.accent);
-            if(expand)r->FillRoundedRectangle(body,p.color(gold,.055f*expand));
-            p.scale=scale;
-            p.symbol(outline(L"Notes"),x,18,.94f,gold);
+            if(expand)r->FillRoundedRectangle(body,p.color(gold,.064f*DockMotion::ease(expand)));
+            p.scale=dpi;
+            p.symbol(outline(L"Notes"),x,drag?disc/2:DockMotion::center,.94f*(drag?1+.32f*lift:1),gold);
             if(expand>.20f){
-                float t=(expand-.20f)/.80f;
-                float offset=right?36:width-sizeDip-compact+10;
+                float t=DockMotion::labelOpacity(expand);
+                float offset=right?sizeDip:width-sizeDip-compact+10;
                 r->DrawText(preview.data(),UINT32(preview.size()),font.Get(),RectF(offset,0,offset+compact-11,height),
-                    p.color(p.ink,t*t*(3-2*t)),D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                    p.color(p.ink,t),D2D1_DRAW_TEXT_OPTIONS_CLIP);
             }
             return SUCCEEDED(p.end());
         }
         bool paused=clock.state==Clock::Paused,done=clock.state==Clock::Finished;
         ColorF accent=done?ColorF(p.light?0x006543:0x8fe6be):paused?ColorF(p.light?0x895200:0xffcf87):p.accent;
-        if(expand>0)r->FillRoundedRectangle(body,p.color(accent,.064f*expand));
+        if(expand>0)r->FillRoundedRectangle(body,p.color(accent,.064f*DockMotion::ease(expand)));
         float fraction=clock.duration?float(left)/clock.duration:0;
         float inset=height/2;
         float x=right?inset:width-inset;
-        r->SetTransform(Matrix3x2F::Translation(0,height/2-20)*Matrix3x2F::Scale(scale,scale));
+        if(drag){
+            float k=1+.32f*lift;
+            r->SetTransform(Matrix3x2F::Translation(-x,-20)*Matrix3x2F::Scale(k,k)*
+                Matrix3x2F::Translation(disc/2,disc/2)*Matrix3x2F::Scale(dpi,dpi));
+        }else r->SetTransform(Matrix3x2F::Translation(0,height/2-20)*Matrix3x2F::Scale(scale,scale));
         auto circle=Ellipse(Point2F(x,20),9,9);
         r->DrawEllipse(circle,p.color(accent,.31f),2.2f);
         if(done||fraction>=.9999f)r->DrawEllipse(circle,p.color(accent),2.2f);
@@ -90,28 +118,62 @@ struct Pill {
             hand(3600,3.5f);
             hand(60,5.6f);
         }
-        if(expand>.45f){
-            float fade=(expand-.45f)/.55f;
-            float cx=right?sizeDip+compact/2:width-sizeDip-compact/2;
+        if(expand>.20f){
+            float fade=DockMotion::labelOpacity(expand);
+            float offset=right?sizeDip:width-sizeDip-compact+10;
             r->SetTransform(Matrix3x2F::Scale(scale,scale));
-            r->DrawText(time,UINT32(wcslen(time)),font.Get(),RectF(cx-compact/2,0,cx+compact/2,height-1),p.color(done||paused?accent:p.ink,fade*fade*(3-2*fade)));
+            r->DrawText(time,UINT32(wcslen(time)),font.Get(),RectF(offset,0,offset+compact-11,height),p.color(done||paused?accent:p.ink,fade));
         }
         return SUCCEEDED(p.end());
     }
     bool present(){
         float f=1;
-        if(start){
+        if(start&&!drag){
             float t=std::min(1.f,float((DockMotion::now()-start)/112.));
             f=1-(1-t)*(1-t)*(1-t);
             if(t>=1){DockMotion::end(h,1);start=0;}
         }
-        int width=std::max(1,int(visibleWidth*f+.5f));
-        POINT at{right?work.right-width:work.left,work.top+MulDiv(work.bottom-work.top-p.rows,ratio,1000)};
+        // Keep the full hit area while settling, including under a resting pointer.
+        int width=landing?visibleWidth:std::max(1,int(visibleWidth*f+.5f));
+        if(landing)f=.4f+.6f*f;
+        if(!start)landing=false;
+        POINT at{right?work.right-width:work.left,top};
+        if(drag)at={pointer.x-width/2,pointer.y-p.rows/2};
         POINT src{right?0:visibleWidth-width,0};SIZE size{width,p.rows};
         BLENDFUNCTION blend{AC_SRC_OVER,0,BYTE(255*f),AC_SRC_ALPHA};
         return UpdateLayeredWindow(h,nullptr,&at,&size,p.dc,&src,0,&blend,ULW_ALPHA);
     }
     void refresh(){if(draw()||(p.recovered&&draw()))present();}
+    void carry(POINT pt){
+        if(drag&&pt.x==pointer.x&&pt.y==pointer.y)return;
+        pointer=pt;
+        auto mon=MonitorFromPoint(pt,MONITOR_DEFAULTTONEAREST);
+        if(!drag){
+            DockMotion::end(h,1);DockMotion::end(h,2);
+            drag=true;hover=landing=false;expand=from=0;
+            start=p.motion&&DockMotion::begin(h,1)?DockMotion::now():0;
+        }
+        if(mon!=dragMonitor){
+            dragMonitor=mon;dragScale=monitorDpi(mon)/96.f;refresh();
+        }else{
+            // Move the cached disc. Pointer frequency never drives rasterization.
+            SetWindowPos(h,nullptr,pt.x-p.side/2,pt.y-p.rows/2,0,0,SWP_NOACTIVATE|SWP_NOSIZE|SWP_NOZORDER);
+        }
+    }
+    void land(POINT pt,bool commit){
+        down=drag=false;dragMonitor=nullptr;DockMotion::end(h,1);
+        if(commit){
+            locate(MonitorFromPoint(pt,MONITOR_DEFAULTTONEAREST));
+            right=pt.x>(work.left+work.right)/2;
+            int height=int(sizeDip*scale+.5f);
+            ratio=std::clamp(MulDiv(pt.y-work.top-height/2,1000,std::max(1,int(work.bottom-work.top)-height)),0,1000);
+        }
+        place();
+        landing=p.motion&&DockMotion::begin(h,1);
+        start=landing?DockMotion::now():0;
+        refresh();
+        dropped=DockMotion::restingAfterDrop(h);
+    }
     void setHover(bool value){
         if(value==hover)return;
         hover=value;from=expand;hoverStart=std::chrono::steady_clock::now();
@@ -124,14 +186,12 @@ struct Pill {
         POINT pt;GetCursorPos(&pt);
         switch(msg){
         case WM_TIMER:
-            if(w==1)a->present();
+            if(w==1){if(a->drag)a->refresh();else a->present();}
             if(w==2){
                 auto elapsed=std::chrono::steady_clock::now()-a->hoverStart;
-                float distance=fabsf(float(a->hover)-a->from);
-                float duration=(a->hover?.138f:.115f)*(.35f+.65f*distance);
-                float t=std::min(1.f,std::chrono::duration<float>(elapsed).count()/duration);
-                a->expand=a->from+((a->hover?1.f:0.f)-a->from)*t*(2-t);
-                if(t>=1)DockMotion::end(h,2);
+                float step=std::chrono::duration<float,std::milli>(elapsed).count()/DockMotion::hoverMs(a->hover);
+                a->expand=std::clamp(a->from+(a->hover?step:-step),0.f,1.f);
+                if(a->expand==float(a->hover))DockMotion::end(h,2);
                 a->refresh();
             }
             return 0;
@@ -139,24 +199,23 @@ struct Pill {
         case WM_MOUSEMOVE:
             if(a->down){
                 if(!a->drag&&abs(pt.x-a->press.x)<5&&abs(pt.y-a->press.y)<5)return 0;
-                a->drag=true;a->locate(MonitorFromPoint(pt,MONITOR_DEFAULTTONEAREST));
-                a->right=pt.x>(a->work.left+a->work.right)/2;
-                int height=int(sizeDip*a->scale+.5f);
-                a->ratio=std::clamp(MulDiv(pt.y-a->work.top-height/2,1000,a->work.bottom-a->work.top-height),0,1000);
-                a->refresh();return 0;
+                a->carry(pt);return 0;
             }
-            if(!a->hover){a->setHover(true);TRACKMOUSEEVENT e{sizeof e,TME_LEAVE,h,0};TrackMouseEvent(&e);}
+            if(!a->dropped&&!a->hover){a->setHover(true);TRACKMOUSEEVENT e{sizeof e,TME_LEAVE,h,0};TrackMouseEvent(&e);}
             return 0;
-        case WM_MOUSELEAVE:a->setHover(false);return 0;
-        case WM_LBUTTONDOWN:a->press=pt;a->down=true;a->drag=false;SetCapture(h);return 0;
-        case WM_CAPTURECHANGED:a->down=false;return 0;
+        case WM_MOUSELEAVE:a->dropped=false;a->setHover(false);return 0;
+        case WM_LBUTTONDOWN:a->dropped=false;a->press=pt;a->down=true;a->drag=false;SetCapture(h);return 0;
+        case WM_CAPTURECHANGED:
+            if(a->drag)a->land(pt,false);
+            a->down=false;return 0;
         case WM_LBUTTONUP:
             if(!a->down)return 0;
-            a->down=false;ReleaseCapture();
             if(a->drag){
+                a->land(pt,true);ReleaseCapture();
                 DWORD pos=a->ratio+(a->right?1024:0);
                 RegSetKeyValueW(HKEY_CURRENT_USER,Appearance::key,a->notes?L"NotesDock":L"TimerDock",REG_DWORD,&pos,4);
             }else{
+                a->down=false;ReleaseCapture();
                 if(a->notes)Flow::publish(host,pt);
                 PostMessageW(host,CONTROL,a->notes?NOTES:COUNTDOWN,0);
             }
@@ -176,8 +235,9 @@ struct Pill {
             if(id==3){if(a->onHide)a->onHide();DestroyWindow(h);}
             return 0;}
         case WM_DPICHANGED:case WM_DISPLAYCHANGE:case WM_SETTINGCHANGE:case WM_THEMECHANGED:{
+            if(a->drag)return 0;
             a->p.theme();
-            a->locate(MonitorFromWindow(h,MONITOR_DEFAULTTONEAREST));a->refresh();return 0;}
+            a->locate(MonitorFromWindow(h,MONITOR_DEFAULTTONEAREST));a->place();a->refresh();return 0;}
         case WM_NCDESTROY:DockMotion::end(h,1);DockMotion::end(h,2);release(a);break;
         }
         return DefWindowProcW(h,msg,w,l);
@@ -187,6 +247,7 @@ struct Pill {
 static Pill *pill=nullptr,*noteTab=nullptr;
 void Pill::release(Pill* a){
     SetWindowLongPtrW(a->h,GWLP_USERDATA,0);
+    DockMotion::anchors[a->notes?DockMotion::Notes:DockMotion::Timer]={};
     if(a->notes){noteTab=nullptr;delete a;return;}
     pill=nullptr;delete a;schedule();
 }
@@ -197,8 +258,8 @@ static bool dock(HWND panel,const wchar_t* noteTitle=nullptr,void(*hide)()=nullp
     auto a=std::make_unique<Pill>();
     if(notes){a->notes=true;a->ratio=630;a->preview=noteTitle;a->onHide=hide;}
     if(!a->p.init()||FAILED(a->p.dw->CreateTextFormat(L"Segoe UI",nullptr,DWRITE_FONT_WEIGHT_SEMI_BOLD,
-        DWRITE_FONT_STYLE_NORMAL,DWRITE_FONT_STRETCH_NORMAL,notes?14.f:17.f,L"en-us",&a->font)))return false;
-    a->font->SetTextAlignment(notes?DWRITE_TEXT_ALIGNMENT_LEADING:DWRITE_TEXT_ALIGNMENT_CENTER);
+        DWRITE_FONT_STYLE_NORMAL,DWRITE_FONT_STRETCH_NORMAL,14.f,L"en-us",&a->font)))return false;
+    a->font->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
     if(notes){DWRITE_TRIMMING trim{DWRITE_TRIMMING_GRANULARITY_CHARACTER,0,0};a->font->SetTrimming(&trim,a->p.ellipsis.Get());}
     a->font->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
     a->font->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
@@ -215,6 +276,7 @@ static bool dock(HWND panel,const wchar_t* noteTitle=nullptr,void(*hide)()=nullp
         notes?L"Oryn Notes":L"Oryn Timer",WS_POPUP,0,0,1,1,nullptr,nullptr,wc.hInstance,nullptr);
     if(!h)return false;
     tab=a.release();tab->h=h;SetWindowLongPtrW(h,GWLP_USERDATA,(LONG_PTR)tab);
+    tab->place();
     if(tab->p.motion&&DockMotion::begin(h,1))tab->start=DockMotion::now();
     if(!tab->present()){DestroyWindow(h);return false;}
     SetWindowPos(h,HWND_TOPMOST,0,0,0,0,SWP_NOSIZE|SWP_NOMOVE|SWP_NOACTIVATE|SWP_SHOWWINDOW);

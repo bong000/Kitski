@@ -9,8 +9,8 @@ struct Wave {
     void capture(Player& player){
         auto& p=player.p;
         float s=player.scale;
-        cx=(player.mode==Tab?(player.right?player.width-player.tabSpan()*.5f:player.tabSpan()*.5f):player.mode==Pill?207:(player.right?317:211))*s;
-        cy=(player.mode==Tab?25:player.mode==Pill?30:58)*s;
+        cx=(player.mode==Tab?(player.right?player.width-player.tabSpan()+DockMotion::center:player.tabSpan()-DockMotion::center):player.mode==Pill?207:(player.right?317:211))*s;
+        cy=(player.mode==Tab?DockMotion::center:player.mode==Pill?30:58)*s;
         int rx=int(14*s+1),ry=int(12*s+1);
         rect={std::max(0,int(cx)-rx),std::max(0,int(cy)-ry),std::min(p.side,int(cx)+rx),std::min(p.rows,int(cy)+ry)};
         int w=rect.right-rect.left,h=rect.bottom-rect.top;
@@ -26,7 +26,7 @@ struct Wave {
         gain=std::clamp(gain+dt*(moving?4.5f:-4.f),0.f,1.f);
         float t=float(fmod(now,4.))*1.570796327f;
         int w=rect.right-rect.left,h=rect.bottom-rect.top;
-        auto c=player.accent;
+        auto c=player.mode==Tab?player.p.accent:player.accent;
         float bars[5];
         auto* tap=player.visualizer.tap.get();
         bool reactive=tap&&tap->connected.load();

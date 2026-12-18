@@ -22,6 +22,7 @@ struct Player{
     std::map<int,ComPtr<IDWriteTextFormat>> fonts;
     ColorF accent=ColorF(0xffbd85),white=ColorF(0xffffff),shade=ColorF(0x10141e);
     Mode mode=Tab;
+    bool dropped=false;
     bool songPreview=pref(L"ShowSongPreview",0)!=0;
     bool right=pref(L"PlayerRight",0),down=false,seek=false,pin=false,loading=true;
     int hot=0,pressed=0;
@@ -29,7 +30,7 @@ struct Player{
     float lift=0;
     float hoverEase()const{return lift*lift*(3-2*lift);}
     float liftTarget()const{return hot==5||hot==9?1.f:0.f;}
-    float tabSpan()const{return 32+4*hoverEase();}
+    float tabSpan()const{return DockMotion::span(lift);}
     float scale=1,ratio=std::min(1000UL,pref(L"PlayerY",500))/1000.f;
     float width=360,height=142,slide=1,from=1,goal=1;
     double start=0,fraction=0;
@@ -103,7 +104,7 @@ struct Player{
             shownSky=std::move(bg);setBitmap(sky,shownSky,64);
         }
     }
-    void text(wstring s,float x,float y,float w,int size,float alpha=1,bool bold=false){
+    void text(wstring s,float x,float y,float w,int size,float alpha=1,bool bold=false,const ColorF* color=nullptr){
         auto& f=fonts[size*2+bold];
         if(!f){
             if(FAILED(p.dw->CreateTextFormat(L"Segoe UI",nullptr,bold?DWRITE_FONT_WEIGHT_SEMI_BOLD:DWRITE_FONT_WEIGHT_NORMAL,DWRITE_FONT_STYLE_NORMAL,DWRITE_FONT_STRETCH_NORMAL,float(size),L"en-us",&f)))return;
@@ -112,7 +113,7 @@ struct Player{
         }
         f->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
         float d=size*.75f;
-        p.rt->DrawText(s.data(),UINT32(s.size()),f.Get(),RectF(x,y-d,x+w,y+d),p.color(white,alpha),D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        p.rt->DrawText(s.data(),UINT32(s.size()),f.Get(),RectF(x,y-d,x+w,y+d),p.color(color?*color:white,alpha),D2D1_DRAW_TEXT_OPTIONS_CLIP);
     }
     void circle(float x,float y,float r,ColorF c,float a=1){
         p.rt->FillEllipse(Ellipse(Point2F(x,y),r,r),p.color(c,a));
@@ -192,10 +193,15 @@ struct Player{
         if(mode==Ball)record(34,34,31);
         if(mode==Tab||mode==Pill){
             bool pill=mode==Pill;
-            float hover=hoverEase(),span=pill?width:tabSpan(),radius=pill?27:15+hover;
-            auto shape=RoundedRect(RectF(right?width-span+1:-32,2,right?width+32:span-1,height-2),radius,radius);
-            rt->FillRoundedRectangle(shape,p.color(pill?ColorF(shade.r*.56f,shade.g*.56f,shade.b*.56f):ColorF(0x0b0c11),.97f));
-            if(hover>0)rt->FillRoundedRectangle(shape,p.color(accent,.064f*hover));
+            float hover=hoverEase(),span=pill?width:tabSpan();
+            auto shape=pill?RoundedRect(RectF(right?1:-32,2,right?width+32:width-1,height-2),27,27):
+                RoundedRect(RectF(right?width-span:-20,0,right?width+20:span,height),15,15);
+            rt->FillRoundedRectangle(shape,p.color(pill?ColorF(shade.r*.56f,shade.g*.56f,shade.b*.56f):p.base,pill&&!p.opaque?.97f:1.f));
+            if(hover>0)rt->FillRoundedRectangle(shape,p.color(pill?accent:p.accent,.064f*hover));
+            if(!pill&&hover>.28f){
+                float x=right?width-span+DockMotion::tab:10;
+                text(title(),x,DockMotion::center,DockMotion::expanded-DockMotion::tab-11,14,DockMotion::labelOpacity(lift),true,&p.ink);
+            }
             if(pill){
                 record(29,30,19+.75f*hover);text(title(),60,21,128,14,1,true);text(artist(),60,39,128,12,.72f);
             }
@@ -239,7 +245,7 @@ struct Player{
         if(tinting)blendFrame(now);
         float target=liftTarget();
         if(lift!=target){
-            float step=dt/(mode==Card?110.f:156.f);
+            float step=dt/(mode==Tab?DockMotion::hoverMs(target>0):mode==Card?110.f:156.f);
             lift+=std::clamp(target-lift,-step,step);repaint();
         }else if(tinting)repaint();
         else if(motion)show();
@@ -281,18 +287,25 @@ struct Player{
         KillTimer(h,1);KillTimer(h,2);KillTimer(h,3);
         mode=m;hot=0;lift=0;seek=down=false;
         POINT pt{(work.left+work.right)/2,(work.top+work.bottom)/2};locate(pt);
-        width=m==Tab?36:m==Pill?232:m==Ball?68:360;
-        height=m==Tab?50:m==Pill?60:m==Ball?68:142;
+        width=m==Tab?DockMotion::expanded:m==Pill?232:m==Ball?DockMotion::disc:360;
+        height=m==Tab?DockMotion::tab:m==Pill?60:m==Ball?DockMotion::disc:142;
         int w=int(width*scale+.5f),v=int(height*scale+.5f);
         if(!p.surface(w,v)){PostMessageW(h,WM_CLOSE,0,0);return;}
         p.scale=scale;
         origin={right?work.right-w:work.left,std::clamp(work.top+LONG((work.bottom-work.top)*ratio)-v/2,work.top,std::max(work.top,work.bottom-v))};
+        if(m==Tab)origin.y=DockMotion::place(DockMotion::Music,work,right,origin.y,scale);
         slide=1;goal=1;
         if(animate&&(m==Card||m==Pill)&&p.motion){slide=from=0;start=nowMs();}
         if(m==Pill||m==Card&&!pin)SetTimer(h,2,m==Pill?3300:5400,nullptr);
         if(m==Card)SetTimer(h,3,500,nullptr);
         if(!IsWindowVisible(h)&&fullscreen()){setCovered(true,true);return;}
         repaint();schedule();ShowWindow(h,SW_SHOWNOACTIVATE);
+    }
+    void finishDrop(){
+        // Switch first: ReleaseCapture synchronously sends WM_CAPTURECHANGED.
+        switchTo(Tab,false);
+        if(GetCapture()==h)ReleaseCapture();
+        dropped=DockMotion::restingAfterDrop(h);
     }
     void collapse(){
         if(!p.motion){switchTo(Tab);return;}
@@ -334,7 +347,7 @@ struct Player{
         visualizer.update(track.playing&&p.motion);
         if(change){vinyl.phase=0;}
         if(image)album();
-        if(songPreview&&!first&&change&&track.available&&!track.title.empty()&&mode==Tab&&!down&&goal>0)switchTo(Pill);
+        if(songPreview&&!dropped&&!first&&change&&track.available&&!track.title.empty()&&mode==Tab&&!down&&goal>0)switchTo(Pill);
         else if(change&&mode==Pill&&!down&&goal>0){SetTimer(h,2,3300,nullptr);repaint();}
         else if((change||image||playback&&mode==Card)&&mode!=Ball)repaint();
     }
@@ -404,7 +417,7 @@ struct Player{
             if(i==3)store(L"StartMusic",!startMusic);
             if(i==4)DestroyWindow(h);return 0;}
         case WM_LBUTTONDOWN:
-            down=true;pressed=id;GetCursorPos(&point);SetCapture(h);
+            dropped=false;down=true;pressed=id;GetCursorPos(&point);SetCapture(h);
             seek=id==4&&enabled(4);
             if(!seek)return 0;
             [[fallthrough]];
@@ -419,12 +432,14 @@ struct Player{
                 if(mode!=Ball){switchTo(Ball,false);down=true;}
                 origin={pt.x-p.side/2,pt.y-p.rows/2};show();return 0;
             }
+            if(dropped&&mode==Tab)return 0;
             if(id!=hot){
+                if(mode==Tab)lastTick=nowMs();
                 hot=id;if(!p.motion)lift=liftTarget();repaint();schedule();TRACKMOUSEEVENT e{sizeof e,TME_LEAVE,h,0};TrackMouseEvent(&e);
             }
             if(id&&enabled(id))SetCursor(LoadCursor(nullptr,IDC_HAND));
             return 0;}
-        case WM_MOUSELEAVE:hot=0;if(!p.motion)lift=0;repaint();schedule();return 0;
+        case WM_MOUSELEAVE:dropped=false;if(mode==Tab)lastTick=nowMs();hot=0;if(!p.motion)lift=0;repaint();schedule();return 0;
         case WM_CAPTURECHANGED:
             down=seek=false;if(mode==Ball)switchTo(Tab);return 0;
         case WM_LBUTTONUP:{
@@ -435,10 +450,10 @@ struct Player{
                 right=pt.x>(work.left+work.right)/2;
                 ratio=std::clamp((pt.y-work.top)/float(work.bottom-work.top),0.f,1.f);
                 store(L"PlayerRight",right);store(L"PlayerY",DWORD(ratio*1000));
+                finishDrop();return 0;
             }
             ReleaseCapture();
-            if(ball)switchTo(Card);
-            else if(scrub)activate(4);
+            if(scrub)activate(4);
             else if(id==pressed)activate(id);
             return 0;}
         case WM_DPICHANGED:
@@ -448,6 +463,7 @@ struct Player{
             return 0;
         case WM_DISPLAYCHANGE:if(!covered)switchTo(mode==Card?Card:Tab,false);return 0;
         case WM_DESTROY:
+            DockMotion::anchors[DockMotion::Music]={};
             playerWindow=nullptr;if(playerTimer){CloseHandle(playerTimer);playerTimer=nullptr;}
             {std::lock_guard<std::mutex> guard(feed->lock);feed->closed=true;feed->hwnd=nullptr;}
             SetEvent(feed->wake);
@@ -483,7 +499,7 @@ static int test(HINSTANCE inst){
         a.track.pos=93;a.track.playing=a.track.next=a.track.previous=a.track.toggle=true;
         a.track.stamp=GetTickCount64();a.loading=false;
         for(int i=0;i<4;i++){
-            a.mode=Mode(i);int w[]={32,232,360,68},h[]={50,60,142,68};
+            a.mode=Mode(i);int w[]={DockMotion::expanded,232,360,68},h[]={DockMotion::tab,60,142,68};
             a.width=w[i];a.height=h[i];a.scale=2;
             a.p.surface(w[i]*2,h[i]*2);a.p.scale=2;
             a.wave.gain=1;a.draw();GdiFlush();
@@ -527,14 +543,14 @@ static int test(HINSTANCE inst){
             }
             if(feather<50)return 21;
         }
-        a.mode=Tab;a.width=36;a.height=50;a.p.surface(72,100);a.p.scale=a.scale=2;
+        a.mode=Tab;a.width=DockMotion::expanded;a.height=DockMotion::tab;a.p.surface(int(a.width*2),int(a.height*2));a.p.scale=a.scale=2;
         for(bool dock:{false,true}){
             a.right=dock;a.lift=1;a.draw();GdiFlush();
-            if(a.tabSpan()!=36||a.hit(12,25)!=9)return 22;
+            if(a.tabSpan()!=DockMotion::expanded||a.hit(12,25)!=9)return 22;
             std::ofstream frame(dock?"checks/right-hover.bgra":"checks/left-hover.bgra",std::ios::binary);
-            frame.write((char*)a.p.bits,72*100*4);
+            frame.write((char*)a.p.bits,a.p.side*a.p.rows*4);
         }
-        a.lift=0;a.right=false;if(a.tabSpan()!=32)return 23;
+        a.lift=0;a.right=false;if(a.tabSpan()!=DockMotion::tab)return 23;
         a.mode=Card;if(a.hit(126,107)!=2||a.hit(294,71)!=5||a.hit(46,79)!=4)return 4;
         if(a.hit(169,37)!=10)return 12;
         a.right=true;if(a.hit(66,71)!=5)return 24;

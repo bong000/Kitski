@@ -2,6 +2,13 @@
 
 [Oryn manual](../README.md) · [Configure shortcuts](setup.md#configure-global-shortcuts) · [Control audio](audio.md)
 
+## Use edge tabs
+
+Drag Timer, Music, or Notes to pick it up as a floating disc. Drop it near
+another tab on the same edge to line them up. After you drop a tab, it stays collapsed until you move the pointer
+away and hover again. Hover to see the remaining time, track title, or first line of a note.
+Select the tab to open the tool.
+
 ## Take notes
 
 Open **Notes** at the top of the default ring, search for `notes`, or select

@@ -57,6 +57,30 @@ int main(){
     RECT bounds{};GetWindowRect(pill->h,&bounds);
     assert(bounds.right-bounds.left==pill->visibleWidth&&bounds.bottom-bounds.top==pill->p.rows);
     assert(pill->right?bounds.right==pill->work.right:bounds.left==pill->work.left);
+    // Exercise real layered-window moves without moving the user's cursor,
+    // writing preferences, or changing the running clock.
+    std::vector<RECT> displays;
+    EnumDisplayMonitors(nullptr,nullptr,[](HMONITOR mon,HDC,LPRECT,LPARAM data)->BOOL{
+        MONITORINFO info{sizeof info};GetMonitorInfoW(mon,&info);
+        reinterpret_cast<std::vector<RECT>*>(data)->push_back(info.rcWork);return TRUE;
+    },reinterpret_cast<LPARAM>(&displays));
+    for(auto work:displays)for(bool wall:{false,true}){
+        POINT pt{wall?work.right-90:work.left+90,work.top+120};
+        pill->down=true;pill->carry(pt);
+        auto bits=pill->p.bits;
+        pt.y+=40;pill->carry(pt);
+        assert(bits==pill->p.bits&&pill->drag&&!pill->hover&&pill->expand==0);
+        GetWindowRect(pill->h,&bounds);
+        assert(bounds.left+pill->p.side/2==pt.x&&bounds.top+pill->p.rows/2==pt.y);
+        pill->land(pt,true);GetWindowRect(pill->h,&bounds);
+        assert(!pill->drag&&pill->right==wall&&pill->visibleWidth==pill->p.rows);
+        assert(wall?bounds.right==work.right:bounds.left==work.left);
+        assert(state.deadline==deadline);
+        pill->dropped=true;
+        SendMessageW(pill->h,WM_MOUSEMOVE,0,0);assert(!pill->hover);
+        SendMessageW(pill->h,WM_MOUSELEAVE,0,0);assert(!pill->dropped);
+    }
+    printf("Timer drag and collapsed drop passed on %zu displays\n",displays.size());
     Countdown::open();button(202,WM_CLOSE);
     assert(!Countdown::window&&!Countdown::pill&&state.state==Clock::Ready&&state.left==state.duration);
     Countdown::open();SendMessageW(Countdown::window,WM_SYSCOMMAND,SC_MINIMIZE,0);pill=Countdown::pill;
@@ -73,7 +97,7 @@ int main(){
     for(int step=1;step<=10;++step){
         pill->expand=step/10.f;assert(pill->draw());assert(pill->p.bits==buffer);
     }
-    GdiFlush();assert(pill->visibleWidth==312&&pill->p.rows==108);
+    GdiFlush();assert(pill->visibleWidth==3*DockMotion::expanded&&pill->p.rows==108);
     std::ofstream("checks/expanded.bgra",std::ios::binary).write((const char*)pill->p.bits,pill->p.side*pill->p.rows*4);
     state.toggle(GetTickCount64());Countdown::open();assert(!Countdown::pill&&Countdown::window&&state.state==Clock::Paused);
     SendMessageW(Countdown::window,WM_KEYDOWN,VK_ESCAPE,0);

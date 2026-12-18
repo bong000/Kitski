@@ -2,6 +2,45 @@
 // One clock for short edge transitions, serviced by the tray message loop.
 // Never raise the system-wide timer resolution or tick a resting window.
 namespace DockMotion {
+// Shared dimensions in DIPs. Store only three anchors, not window contents.
+// Reflow on docking or dragging, never on a hover or an audio frame.
+constexpr int tab=36, expanded=144, gap=6, disc=68;
+constexpr float center=tab*.5f;
+static float ease(float t){return t*t*(3-2*t);}
+static float span(float t){return tab+(expanded-tab)*ease(t);}
+static float hoverMs(bool over){return over?138.f:115.f;}
+static float labelOpacity(float t){return ease(std::clamp((ease(t)-.28f)/.72f,0.f,1.f));}
+// A move can generate WM_MOUSEMOVE under a stationary pointer. Suppress
+// hover only for that visit; dropping away from the edge needs no guard.
+static bool restingAfterDrop(HWND h){
+    POINT cursor{};RECT bounds{};
+    if(!GetCursorPos(&cursor)||!GetWindowRect(h,&bounds)||!PtInRect(&bounds,cursor))return false;
+    TRACKMOUSEEVENT leave{sizeof leave,TME_LEAVE,h,0};
+    return TrackMouseEvent(&leave)!=FALSE;
+}
+enum Slot {Timer,Notes,Music};
+struct Anchor {bool used=false,right=false;LONG edge=0,top=0;};
+static Anchor anchors[3];
+static LONG place(Slot id,RECT work,bool right,LONG desired,float scale){
+    LONG edge=right?work.right:work.left;
+    LONG size=LONG(tab*scale+.5f),pitch=size+LONG(gap*scale+.5f);
+    LONG last=std::max(work.top,work.bottom-size);
+    desired=std::clamp(desired,work.top,last);
+    auto neighbor=[&](const Anchor& a){return &a!=&anchors[id]&&a.used&&a.right==right&&a.edge==edge&&a.top>=work.top&&a.top<=last;};
+    LONG best=desired,distance=LONG_MAX;
+    bool nearTab=false;
+    for(auto& a:anchors)if(neighbor(a)&&std::abs(a.top-desired)<=pitch+size/2)nearTab=true;
+    if(nearTab)for(auto& a:anchors)if(neighbor(a)){
+        for(auto y:{a.top-pitch,a.top+pitch}){
+            if(y<work.top||y>last||std::abs(y-desired)>=distance)continue;
+            bool free=true;
+            for(auto& b:anchors)if(neighbor(b)&&std::abs(b.top-y)<pitch)free=false;
+            if(free){best=y;distance=std::abs(y-desired);}
+        }
+    }
+    anchors[id]={true,right,edge,best};
+    return best;
+}
 using Clock=std::chrono::steady_clock;
 static double now(){return std::chrono::duration<double,std::milli>(Clock::now().time_since_epoch()).count();}
 static HANDLE timer=nullptr;

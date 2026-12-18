@@ -18,12 +18,38 @@ struct FakeVolume final: ISimpleAudioVolume{
     HRESULT STDMETHODCALLTYPE SetMute(BOOL v,LPCGUID)override{muted=v;return S_OK;}
 };
 int main(){
+    OleInitialize(nullptr);
+    // A tightly grouped stack must not change width or spacing between tools.
+    for(float scale:{1.f,1.25f,1.5f,2.f})for(bool right:{false,true}){
+        RECT work{-1920,-48,0,1032};
+        int pitch=int(DockMotion::tab*scale+.5f)+int(DockMotion::gap*scale+.5f);
+        auto n=DockMotion::place(DockMotion::Notes,work,right,390,scale);
+        auto m=DockMotion::place(DockMotion::Music,work,right,n-pitch-17,scale);
+        auto t=DockMotion::place(DockMotion::Timer,work,right,m-pitch+12,scale);
+        if(n-m!=pitch||m-t!=pitch)return 70;
+        Music::Player player;player.mode=Music::Tab;
+        Countdown::Pill tab;if(!tab.p.init())return 71;
+        tab.font=tab.p.font;tab.scale=scale;tab.right=right;tab.preview=L"Weekend plans";
+        for(bool notes:{false,true})for(int i=0;i<=10;i++){
+            tab.notes=notes;tab.expand=player.lift=i*.1f;
+            if(!tab.draw()||tab.visibleWidth!=int(player.tabSpan()*scale+.5f)||tab.p.rows!=int(36*scale+.5f))return 72;
+        }
+        if(tab.visibleWidth!=int(144*scale+.5f))return 73;
+        for(bool notes:{false,true}){
+            tab.notes=notes;tab.expand=0;tab.drag=true;tab.dragScale=scale;
+            if(!tab.draw()||tab.p.rows!=int(DockMotion::disc*scale+.5f)||tab.p.rows!=tab.p.side)return 74;
+            GdiFlush();
+            auto bits=(DWORD*)tab.p.bits;
+            if(bits[0]||(bits[(tab.p.rows/2)*tab.p.side+tab.p.side/2]>>24)!=255)return 75;
+        }
+        for(auto& anchor:DockMotion::anchors)anchor={};
+    }
     {
         FakeVolume a,b;Mixer::Row r;r.sessions.emplace_back(&a);r.sessions.emplace_back(&b);
         if(!r.read()||r.volume!=.5f||!r.set(2)||a.value!=1||b.value!=1||!r.toggle()||!a.muted||!b.muted)return 15;
         if(!r.set(-1)||a.value||b.value||!r.toggle()||a.muted||b.muted)return 16;
     }
-    OleInitialize(nullptr);auto inst=GetModuleHandleW(nullptr);
+    auto inst=GetModuleHandleW(nullptr);
     host=CreateWindowW(L"STATIC",L"",WS_POPUP,0,0,1,1,nullptr,nullptr,inst,nullptr);
     if(!host)return 1;
     // test.ps1 starts this process with a hidden startup show state. Check
