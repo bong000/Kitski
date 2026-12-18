@@ -28,7 +28,11 @@ static void exercise(){
     first.click(first.hit(392,104));render();
     require(first.page==3&&first.hit(180,160)==200,L"Shortcut controls");
     first.click(200);first.click(12);render();
-    first.click(first.hit(410,250));
+    require(first.hit(410,160)==114&&catalog.at(14).files.front().path==L"yt-dlp.exe",L"Missing video downloads option");
+    for(size_t i=14;i<first.selected.size();++i)require(!first.selected[i],L"Unexpected media pack opt-in");
+    auto startRow=std::find_if(first.hits.begin(),first.hits.end(),[](const auto& item){return item.second==190;});
+    require(startRow!=first.hits.end(),L"Missing launch at sign-in switch");
+    first.click(first.hit(410,startRow->first.Y+startRow->first.Height/2));
     first.message(WM_KEYDOWN,VK_ESCAPE,0);render();
     require(!first.customizing&&first.start&&!(first.keys[0]&Keys::disabled),L"Lost custom settings");
     first.apply();
