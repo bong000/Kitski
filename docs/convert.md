@@ -55,7 +55,7 @@ Select the image and use **Edit** or search for a command.
 | Command | Result |
 | --- | --- |
 | **Resize images** | Set a new width in pixels and preserve the aspect ratio. |
-| **Square crop** | Keep a centered square and remove the outer edges. |
+| **Crop** | [Adjust the crop](#crop-an-image-or-trim-a-video) or choose a fixed ratio such as 1:1. |
 | **Rotate**, **Mirror**, or **Grayscale** | Turn clockwise by 90 degrees, flip horizontally, or remove color. |
 | **Compare images** | Select exactly two images. Drag the divider or use the left and right arrow keys. |
 | **Make collage** | Arrange multiple images on one canvas. |
@@ -105,26 +105,34 @@ version. **Copy** puts a transparent image on the Windows clipboard.
 A handwritten signature is an image. It doesn't authenticate a document or
 create a certificate-based digital signature.
 
-## Create a flattened copy with Share Shield
+## Crop an image or trim a video
 
-For images, select **Edit > Shield**. For a PDF, select **Files > More > Shield**. You can also use Share Shield from the shelf.
+1. Select an image or video in File Explorer. Open the ring and select
+   **Crop** or **Crop + trim**. For a copied screenshot, search for
+   **Crop clipboard image**. You can also open **Tools > Crop** without
+   selecting a file.
+2. Drag an edge or corner to resize the crop. Drag inside to reposition it.
+   Select **Free** to choose a fixed aspect ratio, or select the dimensions
+   to enter a width and height in pixels. Video dimensions must be even.
+3. For a video, drag the two timeline handles to select the part to keep.
+   Select a time to enter seconds, or scrub between the handles to check
+   the framing. Leave the full frame selected to trim without cropping.
+4. Press **Enter** to review the result. Save a copy or copy the image to
+   the clipboard. The original stays unchanged.
 
-Oryn rebuilds an image as a new PNG or a PDF as image-only pages. This can
-increase file size. PDFs lose searchable text, links, forms, and digital
-signatures.
-
-**Important:** Share Shield doesn't redact visible content. Review every page
-before sharing it.
+Oryn exports PNG images and MP4 videos. Video editing requires the optional
+FFmpeg tools. Edit one video at a time. For a batch of images, the first
+image sets the crop as a proportion of each image's width and height.
 
 ## Edit audio and video
 
 | Command | How it works |
 | --- | --- |
-| **Trim media** | Enter a start time and duration in seconds. For example, `15,5` keeps five seconds starting at 15 seconds. |
+| **Trim media** | For video, use the [timeline](#crop-an-image-or-trim-a-video). For audio, enter a start time and duration in seconds. For example, `15,5` keeps five seconds starting at 15 seconds. |
 | **Change speed** | Enter a factor from `0.5` to `2`. Use `1.5` for 50% faster playback. |
 | **Level audio** | Normalize audio toward a perceived loudness of −16 LUFS. |
 | **Mute video** | Remove the audio track from a video copy. |
 | **Reverse video** | Reverse the video and its audio. |
-| **Rotate**, **Mirror**, or **Square crop** | Rotate clockwise, flip horizontally, or crop the center to a square. |
+| **Rotate** or **Mirror** | Rotate clockwise or flip horizontally. |
 | **GIF** | Export a silent animation at 12 frames per second, up to 720 pixels wide. |
 | **Extract audio** | Convert a video to an audio-only file. Choose MP3, WAV, or M4A. |

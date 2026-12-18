@@ -21,28 +21,17 @@ double-click an item. Move the pointer over the preview to show the controls.
 
 ## Collect or move files between windows
 
-| Tool | When to use it | What Oryn keeps |
-| --- | --- | --- |
-| **File shelf** | Gather files from different folders for later. | Paths to the original files, not backups. The list survives a restart. |
-| **Workspace** | Collect files, screenshots, and text for one task. | A temporary list. Copy clipboard imports out before you close the workspace. |
-| **File Portal** | Drag files between opposite screen edges. | A temporary group of files you can drag out or copy. |
+Open **Shelf** on the ring. The saved shelf remembers paths to the original
+files, not copies. Select **Temporary shelf** to switch to a separate list
+that lasts until you close the window. Select the same button to switch back.
 
-### Use the shelf or workspace
-
-1. Select **Shelf** on the ring or **Tools > Workspace** in the tray.
-2. Select **Add files** or drop files into the window. In Workspace, select
-   **Add from clipboard** to import copied text or a screenshot.
-3. Hold **Ctrl** and select rows to work with a subset. Drag a row into another app, copy the files,
-   rename them, compare two images, or use Share Shield on supported files.
-4. Remove a row or clear the shelf to forget the paths. This doesn't delete
-   the originals. **Rename** changes the originals.
-
-### Use File Portal
-
-Select **Files > File Portal** in the tray. Drop files onto either edge panel.
-Scroll or select **Previous file** or **Next file** to choose an item. Drag it
-from the other panel into the destination, or select **Copy all**. Closing
-either panel closes the group.
+- Select **Add files** or drag files into the window.
+- Select **Add from clipboard** to import a screenshot or text into the
+  temporary shelf. Save or drag the import elsewhere before closing the shelf.
+- Hold **Ctrl** to select multiple rows. Drag files into another app, copy
+  them, rename them, or compare two images.
+- Clear the shelf to forget the paths without deleting your original files.
+  **Rename** changes the originals.
 
 ## Rename files
 

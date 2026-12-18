@@ -41,7 +41,7 @@ under **Recognition** and the Arabic-to-English direction under **Translation**.
 
 Click the tray icon or use the ring shortcut. The default home ring starts with
 **Notes** at the top. Clockwise, the other slots are **Capture**, **Annotate**,
-**Shelf**, **Clipboard**, **Pick colour**, **Translate**, and **Tools**.
+**Shelf**, **Clipboard**, **Music**, **Translate**, and **Tools**.
 
 - Press **1** through **8** to run a slot, starting at the top. You can also
   use the arrow keys and press **Enter**.
@@ -55,8 +55,8 @@ Click the tray icon or use the ring shortcut. The default home ring starts with
   **Esc** to return to the ring. In a submenu, select the center to go back.
 - With files selected, press **Space** on the ring to preview the selection.
 
-**Tools** includes Smart Paste, Quick Look, Convert, Timer, Ruler, Compress,
-Workspace, and Sign. If an action already appears on the parent ring, Oryn
+**Tools** includes Smart Paste, Quick Look, Convert, Timer, Pick colour,
+Compress, Crop, and Sign. If an action already appears on the parent ring, Oryn
 omits it from the submenu. Search still finds it.
 
 ## Customize the home ring
@@ -107,9 +107,10 @@ Select **Settings > Appearance** or search for `appearance`.
 | Material | Choose Smoked glass (default), Liquid glass, Frosted glass, Acrylic, or Solid. Liquid glass samples the desktop once per opening for its edge effect. |
 | Transparency | Drag the slider. Oryn saves the value when you release it. The default is 33%. |
 | Accent | Select a preset or the rainbow swatch. Use the spectrum and brightness control or enter six hexadecimal digits, such as `#4CA6FF`. Press **Enter** to save or **Esc** to cancel. |
-| Adaptive contrast | Limits transparency behind labels and adjusts the accent for readability. |
+| Adaptive contrast | Limits transparency evenly across the ring and adjusts the accent for readability. |
 | Follow system appearance | Uses the Windows light or dark app theme. |
 | Reduce transparency | Removes transparency and blur without changing the selected material. |
+| Highlight background | Show a rounded background behind the hovered ring item. By default, only the icon and label change color. Windows High Contrast uses an outline. |
 
 Windows contrast and transparency settings take priority. Notes uses a solid
 background. Media, document pages, and captured pixels keep their own colors.

@@ -3,7 +3,7 @@
 <h1 align="center">Oryn for Windows</h1>
 
 <!-- github-gallery -->
-<p align="center"><a href="https://github.com/bong000/Oryn/releases/latest/download/Oryn-Setup.exe"><strong>Download Oryn for Windows (x64)</strong></a> · <a href="https://github.com/bong000/Oryn/releases/latest">Release notes and checksum</a></p>
+<p align="center"><a href="https://github.com/bong000/Oryn/releases/latest/download/Oryn-Setup.exe"><strong>Download Oryn for Windows (x64)</strong></a> · <a href="https://github.com/bong000/Oryn/releases/latest">Release notes</a></p>
 <!-- /github-gallery -->
 
 Oryn puts desktop tools in a circular menu called the **ring**. Open the ring over
@@ -15,7 +15,6 @@ example, select a PDF and type `split` to create a separate PDF for each page.
 <!-- /github-gallery -->
 
 Oryn runs on 64-bit Windows. It uses native C++ and Windows graphics APIs.
-You don't need Electron, Python, or .NET to run the app.
 
 ## Get started
 
@@ -67,7 +66,7 @@ The guides cover commands that don't appear on the default ring.
 | Copy text from an image, scan or create QR codes, or translate a selection | [Read and translate text](docs/text.md) |
 | Find a copied item, remove link trackers, reformat text, or paste an image as a file | [Use the clipboard and Smart Paste](docs/clipboard.md) |
 | Preview, organize, copy, rename, archive, or inspect files | [Manage files](docs/files.md) |
-| Convert or compress media, remove a background, sign a document, or rearrange PDF pages | [Edit and convert files](docs/convert.md) |
+| Crop images, trim videos, convert or compress media, remove a background, sign a document, or rearrange PDF pages | [Edit and convert files](docs/convert.md) |
 | Take notes, transcribe a voice memo, time a task, keep the display on, or see through a window | [Use desktop tools](docs/desktop.md) |
 | Control playback, follow Spotify, adjust app volume, or switch audio outputs | [Control music and audio](docs/audio.md) |
 | Check what Oryn saves, deletes, downloads, or sends to another service | [Understand data storage](docs/privacy.md) |

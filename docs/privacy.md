@@ -12,7 +12,7 @@
 | Voice clips | `%LOCALAPPDATA%\Oryn\Voice` | Remove a clip from its note or delete the note. |
 | Saved signature | `%LOCALAPPDATA%\Oryn\signature.dat` | Use the trash icon on the signature pad. Clearing the drawing doesn't delete the saved version. |
 | Shelf | File paths in `%LOCALAPPDATA%\Oryn\shelf.txt` | Remove rows or clear the shelf. The originals remain on disk. |
-| Workspace | Temporary references and imported files | Close the workspace. Save clipboard imports elsewhere first. |
+| Temporary shelf | Temporary references and imported files | Close the shelf. Save clipboard imports elsewhere first. |
 | Recordings and exports | Screen recordings go to **Videos > Oryn**. File conversions normally save copies beside the originals. | Delete the output files in File Explorer. |
 
 Oryn uses Windows Data Protection API (DPAPI) for note text, saved signatures,

@@ -91,9 +91,9 @@ or **Colour and stroke** to change the appearance of your marks.
 
 ## Measure a region or copy a color
 
-- **Pixel ruler:** Search for `ruler` or select **Tools > Ruler** in the tray.
+- **Pixel ruler:** Select a region in Capture and press **M**, or search for `ruler`.
   Drag a rectangle to measure its width and height in pixels. Select
   **Copy dimensions** to put the numbers on the clipboard.
-- **Pick colour:** Select the eyedropper on the ring. Move the magnifier over
+- **Pick colour:** Select **Tools > Pick colour**. Move the magnifier over
   a pixel, then click or press **Enter** or **Ctrl+C** to copy its `#RRGGBB`
   value. Press **Esc** to cancel. The magnifier runs separately from Capture.
