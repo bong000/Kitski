@@ -279,19 +279,34 @@ struct Setup:View{
         g.Restore(state);
     }
     void welcome(Graphics& g){
-        float t=1-powf(1-entrance,3);
+        float t=1-powf(1-min(1.f,entrance*1.55f),3);
         const int mid=W/2;
         const bool failed=!working&&!failure.empty();
-        // The decorative orbits move only during the entrance.
-        auto saved=g.Save();
-        g.TranslateTransform(float(mid),125.f);
-        g.RotateTransform(-19-14*(1-t));
-        for(int n=0;n<3;n++){
-            float r=(90+32*n)*(.85f+.15f*t);
-            Pen orbit(Color(int((45-11*n)*t),106,186,247),1.f);
-            g.DrawEllipse(&orbit,-r,-r*.6f,r*2,r*1.2f);
+        // Render a click behind the mark. (43,43) is the pointer tip in
+        // Symbol.svg. Match the icon transform throughout the entrance.
+        if(motion&&entrance<1.f){
+            float angle=-.314159265f*(1-t);
+            float d=-7.f*.88f*(.76f+.24f*t);
+            float x=mid+d*(cosf(angle)-sinf(angle));
+            float y=125.f+d*(sinf(angle)+cosf(angle));
+            for(int i=0;i<2;++i){
+                float delay=.08f+.19f*i;
+                float u=(entrance-delay)/(1.f-delay);
+                if(u<=0||u>=1)continue;
+                float r=103*u*(2-u);
+                int alpha=int((i?92:126)*min(1.f,u*10)*(1-u)*(1-u));
+                if(!alpha||r<2)continue;
+                GraphicsPath pool;
+                pool.AddEllipse(x-r,y-r,2*r,2*r);
+                PathGradientBrush wave(&pool);
+                Color hue=light?Color(255,33,108,195):Color(255,113,202,255);
+                auto tintAt=[&](int a){return Color(BYTE(a),hue.GetR(),hue.GetG(),hue.GetB());};
+                Color colors[]={tintAt(0),tintAt(alpha/6),tintAt(alpha),tintAt(alpha/4),tintAt(0)};
+                REAL stops[]={0,.055f,.095f,.16f,1.f};
+                wave.SetInterpolationColors(colors,stops,5);
+                g.FillPath(&wave,&pool);
+            }
         }
-        g.Restore(saved);
         symbol(g,88,125,t);
         auto center=[&](Str s,int y,int height,float size,Color color,bool strong=false){
             text(g,s,{18,y,W-36,height},size,color,strong,true);
@@ -449,7 +464,7 @@ struct Setup:View{
     }
     LRESULT message(UINT m,WPARAM w,LPARAM l)override{
         if(m==WM_TIMER&&w==2){
-            entrance=min(1.f,(GetTickCount64()-entered)/430.f);
+            entrance=min(1.f,(GetTickCount64()-entered)/650.f);
             if(entrance>=1)KillTimer(h,2);
             repaint();return 0;
         }
@@ -567,7 +582,7 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR cmd,int){
         {
             ui.init();if(string(cmd)=="--translation"){ui.page=1;ui.customizing=true;}
             ui.create(removing?L"Oryn Uninstall":setup?L"Oryn Setup":L"Oryn Languages",464,removing?300:528);
-            if(setup){ui.entrance=0;ui.show();ui.enter();}
+            if(setup){ui.entrance=ui.motion?0.f:1.f;ui.show();ui.enter();}
             ui.loop();
         }
     }catch(const Str& e){if(!test)report(e);else ofstream(home/L"checks/setup-error.log")<<utf8(e);result=1;}
