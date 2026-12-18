@@ -403,7 +403,7 @@ static void appearanceWindow(bool home){
     p->acrylic=Flow::material(hwnd,p->prefs);
     p->flow.read();p->flow.place(hwnd);p->transition(false);
     if(home)p->editor(true);
-    ShowWindow(hwnd,SW_SHOW);SetForegroundWindow(hwnd);
+    Flow::showPanel(hwnd);SetForegroundWindow(hwnd);
 }
 
 #ifdef ORYN_ENABLE_TESTS

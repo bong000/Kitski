@@ -182,6 +182,6 @@ static void open(){
         a->opening=GetTickCount64();
         if(a->frosted)timerGlass.reveal(.88f,0);
     }
-    a->display(hwnd);ShowWindow(hwnd,SW_SHOW);a->place(hwnd);SetForegroundWindow(hwnd);schedule();
+    a->display(hwnd);Flow::showPanel(hwnd);a->place(hwnd);SetForegroundWindow(hwnd);schedule();
 }
 }

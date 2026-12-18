@@ -5,6 +5,10 @@
 struct Flow {
     // Retain shell minimize/restore without asking DWM to composite a caption.
     static constexpr DWORD frameStyle=WS_THICKFRAME|WS_MINIMIZEBOX;
+    // User-opened panels must not inherit SW_HIDE from a background tray launch.
+    static void showPanel(HWND hwnd){
+        SetWindowPos(hwnd,HWND_TOP,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE|SWP_SHOWWINDOW);
+    }
     static float exitCurve(float t){return (1-t)*(1-t)*(1+2*t);}
     // Let the compositor fade the whole HWND. Do not clip content or run a
     // second Windows frame transition when the already faded window hides.

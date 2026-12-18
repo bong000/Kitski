@@ -26,6 +26,17 @@ int main(){
     OleInitialize(nullptr);auto inst=GetModuleHandleW(nullptr);
     host=CreateWindowW(L"STATIC",L"",WS_POPUP,0,0,1,1,nullptr,nullptr,inst,nullptr);
     if(!host)return 1;
+    // test.ps1 starts this process with a hidden startup show state. Check
+    // the first framed panel before another window consumes that state.
+    ShowWindow(host,SW_HIDE);
+    auto firstWindow=CreateWindowExW(WS_EX_NOACTIVATE,L"STATIC",L"",Flow::frameStyle,
+        -30000,-30000,100,100,nullptr,nullptr,inst,nullptr);
+    if(!firstWindow)return 35;
+    Flow::showPanel(firstWindow);
+    bool shown=IsWindowVisible(firstWindow)&&!IsIconic(firstWindow);
+    DestroyWindow(firstWindow);
+    if(!shown)return 36;
+    std::cout<<"First panel visible after hidden startup OK\n";
     memory("start");
     auto test=CreateWindowW(L"STATIC",L"",WS_POPUP,0,0,100,100,nullptr,nullptr,inst,nullptr);
     for(int i=0;i<50;i++){

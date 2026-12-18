@@ -417,7 +417,7 @@ static void open(){
         RECT b;GetWindowRect(h,&b);current->anchor={b.left,b.top};current->start=DockMotion::now();
         current->flow.clip(h,current->anchor,0);
     }
-    ShowWindow(h,SW_SHOW);SetForegroundWindow(h);SetFocus(current->edit);
+    Flow::showPanel(h);SetForegroundWindow(h);SetFocus(current->edit);
 }
 // Accept plain transcript text from the matching review helper, never file paths or commands.
 static wstring incoming;

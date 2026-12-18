@@ -309,6 +309,6 @@ static void open(bool keys){
         a->since=DockMotion::now();SendMessageW(h,WM_TIMER,84,0);
     }
     if(!keys)SetTimer(h,1,400,nullptr);
-    ShowWindow(h,SW_SHOW);SetForegroundWindow(h);a->shown=true;
+    Flow::showPanel(h);SetForegroundWindow(h);a->shown=true;
 }
 }

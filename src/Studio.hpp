@@ -505,7 +505,7 @@ struct View {
             if(header)flow.place(h);
             motion=enabled||forceMotion;
             if(motion)transition(false);
-            ShowWindow(h,SW_SHOW);SetForegroundWindow(h);UpdateWindow(h);return;
+            Flow::showPanel(h);SetForegroundWindow(h);UpdateWindow(h);return;
         }
         if(enabled||forceMotion){
             auto style=GetWindowLongPtrW(h,GWL_EXSTYLE);
@@ -513,7 +513,7 @@ struct View {
             motion=SetLayeredWindowAttributes(h,0,0,LWA_ALPHA)!=FALSE;
             if(!motion)SetWindowLongPtrW(h,GWL_EXSTYLE,style);
         }
-        ShowWindow(h,SW_SHOW);SetForegroundWindow(h);UpdateWindow(h);
+        Flow::showPanel(h);SetForegroundWindow(h);UpdateWindow(h);
         if(motion)transition(false);
     }
     void loop(){
