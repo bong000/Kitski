@@ -1,7 +1,5 @@
 # Capture and annotate your screen
 
-[Oryn manual](../README.md) · [Read text and QR codes](text.md) · [Compress a screenshot](convert.md#compress-a-file-or-screenshot)
-
 Use **Capture** for a still image or recording. Use **Annotate** (Live Ink)
 to draw over a presentation or app without editing the underlying document.
 Hover over a toolbar icon to see its name.
@@ -96,3 +94,5 @@ or **Colour and stroke** to change the appearance of your marks.
 - **Pick colour:** Select **Tools > Pick colour**. Move the magnifier over
   a pixel, then click or press **Enter** or **Ctrl+C** to copy its `#RRGGBB`
   value. Press **Esc** to cancel.
+
+[Back to the Oryn manual](../README.md)

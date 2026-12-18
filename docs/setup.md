@@ -1,7 +1,5 @@
 # Set up Oryn
 
-[Oryn manual](../README.md) · [Keyboard shortcuts](#configure-global-shortcuts) · [Appearance](#change-the-appearance)
-
 ## Install Oryn
 
 1. If Oryn is running, quit it from the tray menu.
@@ -128,3 +126,5 @@ Quit Oryn from the tray before you install a new version or remove the app.
 To uninstall it, open Windows **Settings > Apps > Installed apps**, find
 **Oryn**, and select **Uninstall**. Windows keeps your
 [saved settings and personal data](privacy.md).
+
+[Back to the Oryn manual](../README.md)

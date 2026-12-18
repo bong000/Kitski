@@ -1,7 +1,5 @@
 # Offline translation performance
 
-[Oryn manual](../README.md) · [Translate text](text.md)
-
 This historical test compared two translation settings on the same PC.
 The test used Windows x64 and an Intel Core i5-11400F with three CPU threads.
 ONNX Runtime 1.23.2 ran quantized MarianMT with extended graph optimizations.
@@ -36,3 +34,5 @@ Numbers and time were retained in these examples. The Arabic phrase about changi
 | لا تغلق هذه النافذة. | Don't close that window. | 172 ms |
 
 For related worker measurements, see [Oryn performance](Oryn-Performance.md).
+
+[Back to the Oryn manual](../README.md)

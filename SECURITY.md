@@ -19,5 +19,3 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\Oryn-Setup.exe
 ```
 
 If the hashes differ, discard the download.
-
-[Data storage](docs/privacy.md) · [Dependency review](docs/Dependencies.md) · [Native code review](docs/Native-audit.md)

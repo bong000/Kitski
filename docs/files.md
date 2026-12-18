@@ -1,7 +1,5 @@
 # Manage files
 
-[Oryn manual](../README.md) · [Convert files](convert.md) · [Smart Paste](clipboard.md)
-
 Select files on the desktop or in File Explorer. The ring shows actions for
 the type and number of files you selected. Type an action name to search or
 choose **Browse files** to pick files.
@@ -73,3 +71,5 @@ folders that contain links or junctions.
 - **Format JSON** creates an indented copy. **Minify JSON** removes formatting
   whitespace. Both parse the JSON first and accept files up to 32 MiB.
 - For clipboard text, use [Smart Paste](clipboard.md).
+
+[Back to the Oryn manual](../README.md)

@@ -1,7 +1,5 @@
 # Use desktop tools
 
-[Oryn manual](../README.md) · [Configure shortcuts](setup.md#configure-global-shortcuts) · [Control audio](audio.md)
-
 ## Use edge tabs
 
 Drag Timer, Music, or Notes to pick it up as a floating disc. Drop it near
@@ -81,3 +79,5 @@ Peek makes the active window transparent.
 For hands-free use, enable **Pin Peek** and use **Ctrl+Alt+O** to toggle it.
 If a window stays faded, select **Restore Peek** in the tray menu. Protected
 windows and some windows with custom rendering might not support Peek.
+
+[Back to the Oryn manual](../README.md)

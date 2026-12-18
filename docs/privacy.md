@@ -1,7 +1,5 @@
 # Understand data storage
 
-[Oryn manual](../README.md) · [Clipboard controls](clipboard.md) · [Install components](setup.md)
-
 ## What stays on your computer
 
 | Data | Where it goes | How to remove it |
@@ -48,3 +46,5 @@ Audio mixer opens. Oryn keeps these colors in memory until you close the tool.
 On the first upgraded launch, Oryn copies missing preferences and notes from
 `HKEY_CURRENT_USER\Software\Orbit` and missing favorites, signature, and shelf
 files from `%LOCALAPPDATA%\Orbit`. Oryn keeps the original data and your existing settings.
+
+[Back to the Oryn manual](../README.md)

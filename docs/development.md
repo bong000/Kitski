@@ -1,7 +1,5 @@
 # Build, test, and package Oryn
 
-[Oryn manual](../README.md) · Test coverage: tests/README.md · [Reliability checks](Reliability.md)
-
 ## Build the portable app
 
 Use 64-bit Windows, Windows PowerShell, and a 64-bit MinGW-w64 toolchain
@@ -31,6 +29,8 @@ compiler diagnostics. Use `-ToolsOnly` to stop before rebuilding the tray.
 | `-SkipCompile` | Run previously compiled checks. Use the same source and test options as the previous build. |
 | `-IncludeDesktop` | Check the desktop shell folder without changing the selection. |
 | `-Benchmark` | Measure offscreen rendering and command search. These times exclude keyboard input and presentation on the display. |
+
+For details, see the [test guide](https://github.com/bong000/Oryn/blob/main/tests/README.md).
 
 The runner writes logs and fixtures to `checks`. Test builds define
 `ORYN_ENABLE_TESTS`.
@@ -86,3 +86,5 @@ Start with [performance results](Oryn-Performance.md). Use the
 [translation measurements](Benchmark.md) for specific workloads.
 
 See the [dependency review](Dependencies.md) for version pins and update checks.
+
+[Back to the Oryn manual](../README.md)

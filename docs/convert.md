@@ -1,7 +1,5 @@
 # Edit and convert files
 
-[Oryn manual](../README.md) · [Manage files](files.md) · [Install components](setup.md#add-or-remove-components)
-
 ## Convert a file
 
 1. Select one or more files of the same type in File Explorer or on the desktop.
@@ -130,3 +128,5 @@ image sets the crop as a proportion of each image's width and height.
 | **Rotate** or **Mirror** | Rotate clockwise or flip horizontally. |
 | **GIF** | Export a silent animation at 12 frames per second, up to 720 pixels wide. |
 | **Extract audio** | Convert a video to an audio-only file. Choose MP3, WAV, or M4A. |
+
+[Back to the Oryn manual](../README.md)

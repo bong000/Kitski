@@ -2,8 +2,6 @@
 
 For the current benchmarks, see [Oryn performance](Oryn-Performance.md).
 
-[Oryn manual](../README.md) · [Reliability checks](Reliability.md)
-
 The test PC ran Windows x64 with 12 logical processors.
 
 ## Tray memory and CPU use
@@ -218,3 +216,5 @@ three runs.
 
 Whole-test durations include setup, waits, and cleanup. Memory readings
 include cached data from earlier operations.
+
+[Back to the Oryn manual](../README.md)

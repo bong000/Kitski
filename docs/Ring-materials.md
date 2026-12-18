@@ -1,11 +1,9 @@
 # Compare ring materials
 
-[Oryn manual](../README.md) · [Change the appearance](setup.md#change-the-appearance) · [All benchmarks](Oryn-Performance.md)
-
 ## Oryn 0.2.9 on Windows x64
 
 The ring opened in **134 to 146 ms** across all five materials.
-Solid used the least RAM at **30 MiB**.
+Solid used the least RAM at **30 MiB**. You can [change the material](setup.md#change-the-appearance) in Appearance.
 
 | Material | First frame on first open (ms) | First frame on reopen (ms) | Fully open (ms) | RAM while open (MiB) | RAM after closing (MiB) |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -25,3 +23,5 @@ again 65 ms after closing the ring.
 
 [Raw samples](Ring-materials.csv) list memory in bytes. Styles 0 through 4
 follow table order. Trial 0 is the first opening. See also the [previous comparison](Previous-materials.md).
+
+[Back to the Oryn manual](../README.md)

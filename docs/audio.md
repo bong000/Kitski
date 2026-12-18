@@ -1,7 +1,5 @@
 # Control music and audio
 
-[Oryn manual](../README.md) · [Record system audio](screen.md#record-a-video)
-
 ## Open the music player
 
 Start playback in a media app, then search for **Music player** or select
@@ -48,3 +46,5 @@ pattern.
 
 The top slider controls master volume. Use the output selector to switch
 playback devices. Right-click the mixer to show app names or open **Music settings**.
+
+[Back to the Oryn manual](../README.md)

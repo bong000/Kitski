@@ -1,6 +1,6 @@
 # What's new in Oryn
 
-[Download the latest installer](https://github.com/bong000/Oryn/releases/latest/download/Oryn-Setup.exe) · [All releases](https://github.com/bong000/Oryn/releases)
+[Download the latest installer](https://github.com/bong000/Oryn/releases/latest/download/Oryn-Setup.exe)
 
 ## [0.2.9](https://github.com/bong000/Oryn/releases/tag/v0.2.9)
 

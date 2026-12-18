@@ -1,7 +1,5 @@
 # Reliability checks
 
-[Oryn manual](../README.md) · [Build and test Oryn](development.md)
-
 ## Compare rendering times
 
 The baseline was commit `740a822`. Both versions used the same RenderBench
@@ -47,3 +45,5 @@ checks for cancellation between encrypted blocks.
 
 See [data storage](privacy.md) for clipboard retention, Windows user
 protection, and temporary files.
+
+[Back to the Oryn manual](../README.md)

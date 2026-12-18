@@ -1,6 +1,6 @@
 # Navigate the native code
 
-[Build Oryn](../docs/development.md) · [App manual](../README.md)
+[Build Oryn](../docs/development.md)
 
 Start with the entry point for the process you want to change.
 

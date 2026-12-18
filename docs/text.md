@@ -1,7 +1,5 @@
 # Read and translate text
 
-[Oryn manual](../README.md) · [Install languages](setup.md#add-or-remove-components) · [Smart Paste](clipboard.md)
-
 ## Copy text from an image
 
 Choose the command for your source. Optical character recognition (OCR)
@@ -65,3 +63,5 @@ save the text in its history.
   You can also select **Make QR** in Smart Paste.
 
 Oryn copies the decoded text to the clipboard.
+
+[Back to the Oryn manual](../README.md)

@@ -1,7 +1,5 @@
 # Oryn performance
 
-[Oryn manual](../README.md) · [Ring materials](Ring-materials.md) · [Reliability checks](Reliability.md)
-
 ## Oryn 0.2.9
 
 Windows x64, December 18, 2026.
@@ -64,9 +62,12 @@ and model loading. Peak RAM is the highest memory use recorded for each worker a
 | de → en | 1423 | 341.9 |
 | Whisper | 2927 | 216.2 |
 
-[Worker samples](Worker-samples.csv) · [Historical translation quality examples](Benchmark.md)
+[Download the worker measurements (CSV)](Worker-samples.csv) or review
+[examples of translated text](Benchmark.md).
 
 ## Earlier tests
 
 The [archived report](Previous-performance.md) covers additional scenarios,
 including longer recordings and live annotation.
+
+[Back to the Oryn manual](../README.md)

@@ -1,6 +1,6 @@
 # Third-party dependencies
 
-[Build instructions](../docs/development.md) · [Component setup](../docs/setup.md)
+[Build instructions](../docs/development.md)
 
 See the [dependency review](../docs/Dependencies.md) for versions, source checks, and remaining risks.
 

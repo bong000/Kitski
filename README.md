@@ -9,20 +9,17 @@ Select a file for relevant actions, or start typing to find a tool.</p>
 <!-- github-gallery -->
 <p align="center">
   <a href="https://github.com/bong000/Oryn/releases/latest/download/Oryn-Setup.exe"><strong>Download Oryn for Windows x64</strong></a>
-  &nbsp; · &nbsp; <a href="CHANGELOG.md">What's new</a>
-  &nbsp; · &nbsp; <a href="docs/setup.md">Setup guide</a>
 </p>
 
 <p align="center">
   <img src="assets/screenshots/oryn.webp" width="960" alt="Open the ring, select Search, type timer, start a five-minute timer, then minimize it and hover over the clock to see the time left.">
 </p>
 
-<p align="center"><a href="#get-started">Get started</a> &nbsp; · &nbsp; <a href="#find-a-tool">Tool guides</a> &nbsp; · &nbsp; <a href="#performance">Performance</a> &nbsp; · &nbsp; <a href="#privacy">Privacy</a></p>
 <!-- /github-gallery -->
 
 ## Get started
 
-1. **Install Oryn.** Open `Oryn-Setup.exe` and select **Install Oryn**.
+1. **Install Oryn.** Open `Oryn-Setup.exe` and select **Install Oryn**. See the [setup guide](docs/setup.md) for other options.
 2. **Open the ring.** Click the Oryn icon in the system tray.
 3. **Start a timer.** Type `timer`, press **Enter**, set a duration, and press **Space**. Select the minimize icon to dock the clock. Hover over it to check the time left.
 
@@ -103,7 +100,8 @@ In **Customize home ring**, select a slot to change its tool.
 In our Windows x64 tests, the ring opened in **135 ms** and Oryn used
 **42 MiB of RAM** with Music open.
 
-[See the measurements](docs/Oryn-Performance.md) · [Compare materials](docs/Ring-materials.md)
+[Compare ring materials](docs/Ring-materials.md) or see the
+[full performance results](docs/Oryn-Performance.md).
 
 ## Privacy
 
@@ -115,10 +113,16 @@ Oryn uses Windows data protection for starred clipboard items, saved
 signatures, notes, and voice clips. Installed translation models run locally.
 [Review data storage and online features](docs/privacy.md).
 
-## Work with the source
+## Project resources
 
-[Build and test Oryn](docs/development.md) · [Reliability checks](docs/Reliability.md) · [Dependency review](docs/Dependencies.md) · [Native code review](docs/Native-audit.md)
+- [Build and test Oryn](docs/development.md)
+- [Reliability checks](docs/Reliability.md)
+- [Dependency review](docs/Dependencies.md)
+- [Native code review](docs/Native-audit.md)
 
 <!-- github-gallery -->
-[Report a security issue](SECURITY.md) · [Release history](CHANGELOG.md)
+## Releases and security
+
+[See what changed in each release](CHANGELOG.md). To report a vulnerability,
+follow the [security reporting instructions](SECURITY.md).
 <!-- /github-gallery -->

@@ -1,7 +1,5 @@
 # Use the clipboard and Smart Paste
 
-[Oryn manual](../README.md) · [Data storage](privacy.md) · [File shelf](files.md)
-
 Use **Clipboard** to find an item you copied earlier. Use **Smart Paste** to
 change the item currently on the Windows clipboard before you paste it.
 
@@ -69,3 +67,5 @@ PNG or TXT file.
 To paste a smaller screenshot without creating a file, select **Compress and
 paste**. To choose the width yourself, select **Resize and paste** and enter a
 width in pixels. Oryn preserves the aspect ratio.
+
+[Back to the Oryn manual](../README.md)

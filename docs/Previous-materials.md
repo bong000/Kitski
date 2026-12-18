@@ -2,8 +2,6 @@
 
 See [current measurements](Ring-materials.md). This test predates Bubble.
 
-[Oryn manual](../README.md) · [Change the appearance](setup.md#change-the-appearance)
-
 In this historical test, Solid had the shortest median time to synchronize
 with Windows. Liquid glass took the longest because it sampled the desktop
 to create the edge effect.
@@ -47,3 +45,5 @@ closing. Peak is the highest recorded value for the process.
 In the [raw measurements](Previous-materials.csv), memory values are
 in bytes. Style numbers 0 through 4 follow the table order. Trial 0 is the
 first opening in each process.
+
+[Back to the Oryn manual](../README.md)

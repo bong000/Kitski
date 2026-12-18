@@ -1,6 +1,6 @@
 # Run the regression tests
 
-[Build and test instructions](../docs/development.md) · [Test results](../docs/Reliability.md)
+[Build and test instructions](../docs/development.md)
 
 Run `.\test.ps1` from the repository root. The runner creates sample files,
 stages PDFium and the UI helper, and isolates test settings from your Windows
