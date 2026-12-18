@@ -1,0 +1,24 @@
+# Local portable install, optional packs, staging, test outputs and media
+/*
+!/.gitignore
+!/.gitattributes
+!/*.cpp
+!/*.hpp
+!/*.ps1
+!/*.py
+!/*.md
+!/Oryn.ico
+!/Orbit.rc
+!/vendor/
+!/src/
+!/tests/
+!/scripts/
+!/docs/
+!/assets/
+!/CMakeLists.txt
+!/tools/
+*.o
+*.obj
+*.pdb
+__pycache__/
+

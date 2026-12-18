@@ -1,0 +1,294 @@
+#define UNICODE
+#define _UNICODE
+#define _WIN32_WINNT 0x0A00
+#define NOMINMAX
+#include <chrono>
+#include <windows.h>
+#include <shellapi.h>
+#include <wchar.h>
+#include <math.h>
+
+enum { TRAY=WM_APP+1, READY, REQUEST, STATE, CONTROL };
+enum { RING=1, SHELF, LOOK, DRAG, BROWSE, TOOLS, QUIT, PAUSE, COUNTDOWN, AWAKE, NOTES=50 };
+static HWND host,ui;
+static PROCESS_INFORMATION child;
+static NOTIFYICONDATAW icon;
+static UINT restart;
+static BOOL awake,paused,latch,held;
+static DWORD selectionHints=0;
+static HWND dragSource=nullptr;
+static POINT dragStart{};
+static HANDLE hintProcess=nullptr;
+static wchar_t exe[MAX_PATH];
+#include "Notice.hpp"
+static void note(const wchar_t *text){Notice::show(text);}
+static void addIcon(void){
+    icon.uFlags=NIF_ICON|NIF_MESSAGE|NIF_TIP;
+    Shell_NotifyIconW(NIM_ADD,&icon);
+}
+static HICON orbitIcon(){
+    int n=GetSystemMetrics(SM_CXSMICON);
+    return (HICON)LoadImageW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(101),IMAGE_ICON,n,n,LR_SHARED);
+}
+#include "Painter.hpp"
+#include "Backdrop.hpp"
+#include <windowsx.h>
+#include <shlobj.h>
+#include <shlwapi.h>
+#include <exdisp.h>
+#include <mutex>
+#include <memory>
+#include <sstream>
+#include <fstream>
+#include <psapi.h>
+static void appearanceWindow(bool home=false);
+static void musicPlayer(bool tucked=false);
+static UINT monitorDpi(HMONITOR);
+#include "Flow.hpp"
+#include "OrynMenu.hpp"
+#include "DockMotion.hpp"
+#include "ShortcutConfig.hpp"
+#include "Peek.hpp"
+#include "QuickPanel.hpp"
+#include "Countdown.hpp"
+#include "Notes.hpp"
+static void action(int);
+static void openRing(int);
+static void openFromShell(HWND);
+static void dismiss();
+static void quitFromTray();
+static void browse();
+static void pump();
+static wstring pending;
+static bool delivered;
+
+static void deliver(){
+    if(!ui||pending.empty())return;
+    COPYDATASTRUCT packet={0x4F524254,(DWORD)(pending.size()*sizeof(wchar_t)),pending.data()};
+    DWORD_PTR result=0;
+    if(!SendMessageTimeoutW(ui,WM_COPYDATA,(WPARAM)host,(LPARAM)&packet,SMTO_ABORTIFHUNG,500,&result)||!result)
+        note(L"Oryn is busy. Finish the current action first.");
+    delivered=result!=0;wstring().swap(pending);
+}
+#include "HistoryWatcher.hpp"
+static void launch(int command){
+    if(child.hProcess && WaitForSingleObject(child.hProcess,0)==WAIT_OBJECT_0){
+        CloseHandle(child.hProcess);child.hProcess=NULL;ui=NULL;
+    }
+    if(child.hProcess){
+        if(ui && IsWindow(ui)){AllowSetForegroundWindow(child.dwProcessId);if(command==11)deliver();else PostMessageW(ui,REQUEST,command,0);}
+        return;
+    }
+    STARTUPINFOW si={0};si.cb=sizeof(si);
+    wchar_t args[MAX_PATH+128];
+    swprintf(args,_countof(args),L"\"%ls\" %d %llu %llu %llu",exe,command,(unsigned long long)(uintptr_t)host,
+        (unsigned long long)(uintptr_t)History::store.section,(unsigned long long)(uintptr_t)History::store.mutex);
+    if(History::startHelper(si,args)){
+        CloseHandle(child.hThread);AllowSetForegroundWindow(child.dwProcessId);
+    }else note(L"Cannot start Oryn.UI.exe. Keep the files together.");
+}
+static void standalone(int id,HWND target=nullptr){
+    if(id==27&&hintProcess){
+        if(WaitForSingleObject(hintProcess,0)==WAIT_TIMEOUT)return;
+        CloseHandle(hintProcess);hintProcess=nullptr;
+    }
+    if(id==14){
+        auto prior=FindWindowW(L"Oryn.LiveInk",L"Live Ink");
+        if(prior){DWORD pid=0;GetWindowThreadProcessId(prior,&pid);if(pid)AllowSetForegroundWindow(pid);PostMessageW(prior,WM_APP+25,0,0);return;}
+    }
+    STARTUPINFOW si={};si.cb=sizeof(si);PROCESS_INFORMATION pi={};
+    wstring args=L"\""+wstring(exe)+L"\" "+std::to_wstring(id);
+    if(target)args+=L" "+std::to_wstring((uintptr_t)target);
+    if(CreateProcessW(exe,args.data(),nullptr,nullptr,FALSE,0,nullptr,nullptr,&si,&pi)){
+        CloseHandle(pi.hThread);
+        if(id==27)hintProcess=pi.hProcess;
+        else{AllowSetForegroundWindow(pi.dwProcessId);CloseHandle(pi.hProcess);}
+    }else note(L"Cannot start Oryn.UI.exe.");
+}
+static void action(int id){
+    switch(id){
+    case 49:dismiss();musicPlayer();break;
+    case 51:Peek::begin(GetForegroundWindow(),true);break;
+    case 53:Peek::begin(GetForegroundWindow(),false);break;
+    case 52:case 54:dismiss();QuickPanel::open(id==54);break;
+    case 29:dismiss();appearanceWindow(true);break;
+    case 28:dismiss();appearanceWindow();break;
+    case 20:case 21:case 22:case 24:{
+        auto target=GetForegroundWindow();dismiss();
+        pending=wstring(id==20?L"Smart\n":id==24?L"Compress\n":id==21?L"Portal\n":L"Workspace\n")+std::to_wstring((uintptr_t)target);launch(11);break;
+    }
+    case 19:case 12:case 14:dismiss();standalone(id);break;
+    case 27:{
+        selectionHints=!selectionHints;dragSource=nullptr;
+        RegSetKeyValueW(HKEY_CURRENT_USER,History::pref,L"ArabicSelection",REG_DWORD,&selectionHints,sizeof selectionHints);
+        if(!selectionHints&&paused)KillTimer(host,1);else SetTimer(host,1,75,nullptr);
+        break;
+    }
+    case 26:{auto source=GetForegroundWindow();dismiss();standalone(26,source);break;}
+    case 25:{
+        auto program=std::wstring(exe);
+        program.replace(program.size()-11,11,L"Oryn.Packs.exe");
+        if((INT_PTR)ShellExecuteW(nullptr,L"open",program.c_str(),L"--manage",nullptr,SW_SHOWNORMAL)<=32)note(L"Language manager unavailable.");
+        break;
+    }
+    case 23:History::setAutoClean(!History::autoClean.load(),true);break;
+    case 16:History::configure(!History::enabled,true);break;
+    case 17:History::store.clear();PostMessageW(host,History::changed,0,0);break;
+    case 18:dismiss();pending=L"Clipboard\n0";launch(11);break;
+    case 15:dismiss();pending=L"Universal\n0";launch(11);break;
+    case RING:case TOOLS:case DRAG:openRing(id);break;
+    case BROWSE:browse();break;
+    case QUIT:quitFromTray();break;
+    case PAUSE:paused=!paused;if(paused&&!selectionHints)KillTimer(host,1);else SetTimer(host,1,75,NULL);break;
+    case NOTES:dismiss();Notes::open();break;
+    case COUNTDOWN:dismiss();Countdown::open();break;
+    case AWAKE:
+        awake=!awake;SetThreadExecutionState(ES_CONTINUOUS|(awake?(ES_DISPLAY_REQUIRED|ES_SYSTEM_REQUIRED):0));
+        note(awake?L"Keeping this PC awake":L"Normal sleep restored");break;
+    default:if(id>=RING&&id<=TOOLS)launch(id);
+    }
+}
+#include "TrayMenu.hpp"
+static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
+    if(msg==restart && restart){addIcon();return 0;}
+    switch(msg){
+    case WM_COPYDATA:return Notes::receive((HWND)w,(COPYDATASTRUCT*)l);
+    case WM_APP+125:Notes::importNote();return 0;
+    case WM_CLIPBOARDUPDATE:History::notify();return 0;
+    case History::changed:if(ui)PostMessageW(ui,History::changed,0,0);return 0;
+    case History::toggle:if(ui&&(HWND)w==ui)action(16);return 0;
+    case WM_APP+9:deliver();return 0;
+    case WM_APP+10:pump();return 0;
+    case READY:{
+        DWORD pid=0;GetWindowThreadProcessId((HWND)w,&pid);
+        if(child.hProcess&&pid==child.dwProcessId){ui=(HWND)w;PostMessageW(h,WM_APP+9,0,0);}return 0;}
+    case WM_APP+124:if(!Notes::window)Notes::current.reset();return 0;
+    case STATE:return awake+2*(Countdown::clock.state==Countdown::Clock::Running);
+    case CONTROL:if(w==COUNTDOWN||w==AWAKE||w==NOTES)action((int)w);return 0;
+    case Peek::wheelMsg:Peek::scroll(int(w),bool(l));return 0;
+    case WM_HOTKEY:
+        if(QuickPanel::captureHotkey(int(w)))return 0;
+        if(w>=51&&w<=53){action(int(w));return 0;}
+        if((w>=RING&&w<=LOOK)||w==12||w==14||(w>=19&&w<=22)||w==24||w==26)action((int)w);return 0;
+    case WM_TIMER:
+        if(w==Peek::motionId){Peek::tick();return 0;}
+        if(w==Peek::releaseId){Peek::poll();return 0;}
+        if(w==99){KillTimer(h,99);DestroyWindow(h);return 0;}
+        if(w==2){Countdown::tick();return 0;}
+        if(w==1&&(!paused||selectionHints)){
+            BOOL down=GetAsyncKeyState(VK_LBUTTON)<0;
+            if(held!=down){
+                held=down;SetTimer(h,1,down?23:75,NULL);
+                if(selectionHints&&down){
+                    GetCursorPos(&dragStart);dragSource=GetForegroundWindow();
+                    wchar_t cls[96]{};GetClassNameW(dragSource,cls,96);
+                    if(!wcsncmp(cls,L"Oryn.",5)||!wcscmp(cls,L"CabinetWClass")||!wcscmp(cls,L"Progman")||!wcscmp(cls,L"WorkerW"))dragSource=nullptr;
+                }else if(selectionHints&&dragSource&&!latch&&GetForegroundWindow()==dragSource){
+                    POINT end;GetCursorPos(&end);
+                    if(abs(end.x-dragStart.x)>5||abs(end.y-dragStart.y)>5)standalone(27,dragSource);
+                    dragSource=nullptr;
+                }
+            }
+            if(!down)latch=FALSE;
+            else if(!paused&&!latch&&GetAsyncKeyState(VK_MENU)<0){latch=TRUE;openRing(DRAG);}
+        }return 0;
+    case TRAY:
+        if(l==WM_LBUTTONUP)openFromShell(GetForegroundWindow());
+        if(l==WM_RBUTTONUP){
+            HWND source=GetForegroundWindow();
+            POINT p;GetCursorPos(&p);SetForegroundWindow(h);
+            int id=TrayMenu::choose(h,p);
+            if(!id)return 0;
+            PostMessageW(h,WM_NULL,0,0);
+            if(id==RING)openFromShell(source);
+            else if(id==15){dismiss();pending=L"Universal\n"+std::to_wstring((uintptr_t)source);launch(11);}
+            else action(id);
+        }return 0;
+    case WM_QUERYENDSESSION:Peek::reset();Notes::flush();return TRUE;
+    case WM_DESTROY:
+        Peek::reset();if(QuickPanel::active)DestroyWindow(QuickPanel::active);
+        Notes::shutdown();
+        if(Countdown::window)DestroyWindow(Countdown::window);
+        if(Countdown::pill)DestroyWindow(Countdown::pill->h);
+        if(DockMotion::timer)CloseHandle(DockMotion::timer);
+        History::stop();dismiss();
+        if(ui)PostMessageW(ui,REQUEST,QUIT,0);
+        Shell_NotifyIconW(NIM_DELETE,&icon);
+        SetThreadExecutionState(ES_CONTINUOUS);PostQuitMessage(0);return 0;
+    }
+    return DefWindowProcW(h,msg,w,l);
+}
+#include "Ring.hpp"
+#include "Appearance.hpp"
+#include "MaterialBench.hpp"
+#include "Music.hpp"
+#include "MusicVisibilityTest.hpp"
+#include "SpectrumCheck.hpp"
+static void quitFromTray(){
+    // Only user-initiated Quit waits for visible transitions. Keep shutdown immediate.
+    bool animate=visible&&paint.motion;
+    dismissSmooth();
+    EnumThreadWindows(GetCurrentThreadId(),[](HWND h,LPARAM param)->BOOL{
+        if(!IsWindowVisible(h)||IsIconic(h))return TRUE;
+        wchar_t cls[64]{};GetClassNameW(h,cls,64);
+        if(!wcscmp(cls,Music::cls)){
+            auto player=(Music::Player*)GetWindowLongPtrW(h,GWLP_USERDATA);
+            if(player){
+                KillTimer(h,5);player->setCovered(true);
+                if(player->p.motion)*(bool*)param=true;
+            }
+        }else if(!wcscmp(cls,L"Oryn.Appearance")){
+            SendMessageW(h,WM_CLOSE,0,0);
+            if(IsWindow(h))*(bool*)param=true;
+        }
+        return TRUE;
+    },(LPARAM)&animate);
+    if(!animate||!SetTimer(host,99,175,nullptr))DestroyWindow(host);
+}
+int WINAPI WinMain(HINSTANCE inst,HINSTANCE prev,LPSTR cmd,int show){
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    OleInitialize(nullptr);
+    if(!strncmp(cmd,"--shell-job ",12))return shellEntry(cmd+12);
+    if(!GetModuleFileNameW(NULL,exe,MAX_PATH)||wcslen(exe)>=MAX_PATH-12)return 1;
+    wcscpy(wcsrchr(exe,L'\\')+1,L"Oryn.UI.exe");
+    if(!strncmp(cmd,"--bench-style ",14))return materialBench(inst,atoi(cmd+14));
+    if(strstr(cmd,"--test-spectrum")||strstr(cmd,"--bench-spectrum"))return Music::checkSpectrum(strstr(cmd,"--bench-spectrum")!=nullptr);
+    if(strstr(cmd,"--test-hide"))return Music::visibilityTest(inst);
+    if(strstr(cmd,"--test-media"))return Music::test(inst);
+    if(strstr(cmd,"--test-look"))return testAppearance();
+    if(strstr(cmd,"--test")||strstr(cmd,"--bench")||strstr(cmd,"--smoke"))
+        return testRing(inst,strstr(cmd,"--bench")!=nullptr,strstr(cmd,"--smoke")!=nullptr);
+    HANDLE mutex=CreateMutexW(NULL,TRUE,L"Local\\OrynTray_v2");
+    if(!mutex||GetLastError()==ERROR_ALREADY_EXISTS){
+        PostMessageW(FindWindowW(L"Oryn.Native.Tray",NULL),TRAY,0,WM_LBUTTONUP);return 0;
+    }
+
+    WNDCLASSW cls={0};cls.lpfnWndProc=proc;cls.hInstance=inst;cls.lpszClassName=L"Oryn.Native.Tray";
+    RegisterClassW(&cls);host=CreateWindowW(cls.lpszClassName,L"Oryn",WS_POPUP,0,0,0,0,NULL,NULL,inst,NULL);
+    if(!host)return 1;
+    ShowWindow(host,SW_HIDE);
+    if(!initRing(inst))return 1;
+    restart=RegisterWindowMessageW(L"TaskbarCreated");
+    icon.cbSize=sizeof(icon);icon.hWnd=host;icon.uID=1;icon.uCallbackMessage=TRAY;icon.hIcon=orbitIcon();
+    wcscpy(icon.szTip,L"Oryn");addIcon();
+    History::begin(host);
+    DWORD prefSize=sizeof selectionHints;
+    RegGetValueW(HKEY_CURRENT_USER,History::pref,L"ArabicSelection",RRF_RT_REG_DWORD,nullptr,&selectionHints,&prefSize);
+    Keys::start();
+    SetTimer(host,1,75,NULL);
+    if(strstr(cmd,"--notes-pill")||Notes::pinned())Notes::dock(nullptr);
+    if(!strstr(cmd,"--no-player")&&!strstr(cmd,"--music")&&Music::pref(L"StartMusic",0))musicPlayer(true);
+    if(strstr(cmd,"--music"))musicPlayer();
+    else if(strstr(cmd,"--home"))appearanceWindow(true);
+    else if(strstr(cmd,"--appearance"))appearanceWindow();
+    else if(!strstr(cmd,"--quiet"))openRing(TOOLS);
+    for(;;){
+        MSG msg;
+        while(PeekMessageW(&msg,NULL,0,0,PM_REMOVE)){
+            if(msg.message==WM_QUIT)return 0;
+            TranslateMessage(&msg);DispatchMessageW(&msg);
+        }
+        dispatchWait();
+    }
+    return 0;
+}

@@ -1,0 +1,19 @@
+Optional model packs, downloaded from the sources below using exact revisions and checksums in Catalog.hpp:
+Helsinki-NLP OPUS-MT English to Arabic and Arabic to English, Apache-2.0.
+https://huggingface.co/Helsinki-NLP/opus-mt-en-ar
+https://huggingface.co/Helsinki-NLP/opus-mt-ar-en
+ONNX quantized conversions and tokenizer files:
+https://huggingface.co/Xenova/opus-mt-en-ar
+https://huggingface.co/Xenova/opus-mt-ar-en
+PP-OCRv5 recognition vocabularies (PostProcess.character_dict from inference.yml), Apache-2.0:
+https://huggingface.co/PaddlePaddle/{latin,cyrillic,el,devanagari,korean}_PP-OCRv5_mobile_rec
+Model conversions by OllmOne: https://huggingface.co/OllmOne/PP-OCRv5
+Apache 2.0 license text: PaddleOCR.txt.
+Optional external FFmpeg essentials package from GyanD/codexffmpeg; its license is extracted to ffmpeg.txt when installed.
+Additional Helsinki-NLP OPUS-MT models, quantized ONNX versions and tokenizers by Xenova (optional):
+https://huggingface.co/Helsinki-NLP/opus-mt-en-es   https://huggingface.co/Xenova/opus-mt-en-es
+https://huggingface.co/Helsinki-NLP/opus-mt-es-en   https://huggingface.co/Xenova/opus-mt-es-en
+https://huggingface.co/Helsinki-NLP/opus-mt-en-fr   https://huggingface.co/Xenova/opus-mt-en-fr
+https://huggingface.co/Helsinki-NLP/opus-mt-fr-en   https://huggingface.co/Xenova/opus-mt-fr-en
+https://huggingface.co/Helsinki-NLP/opus-mt-en-de   https://huggingface.co/Xenova/opus-mt-en-de
+https://huggingface.co/Helsinki-NLP/opus-mt-de-en   https://huggingface.co/Xenova/opus-mt-de-en

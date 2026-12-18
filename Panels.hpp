@@ -1,0 +1,662 @@
+#pragma once
+#include "Engine.hpp"
+#include <mfplay.h>
+#include <mfapi.h>
+#include "Clipboard.hpp"
+#include "Signature.hpp"
+static Pic sampleImage(Path file,int page=0){
+    auto kind=matchesType(file);
+    if(kind==L"Images")return load(file);
+    if(kind==L"PDF")return PDF::Doc(file).render(page,800);
+    if(kind==L"Video"||kind==L"Audio"){
+        Temp work;auto img=work.root/L"frame.png";
+        Args flags=kind==L"Video"?Args{L"-frames:v",L"1",L"-vf",L"scale=620:-2"}:Args{L"-filter_complex",L"showwavespic=s=640x300:colors=0x7ccfff",L"-frames:v",L"1"};
+        if(!ff(file,flags,img))return load(img);
+    }
+    return {};
+}
+#include "Convenience.hpp"
+struct ConvertPanel:ToolView{
+    int lastProgress=-1;
+    void shieldPreview(Graphics& g){
+        const auto& out=job.outputs[index];
+        if(after)fit(g,after,{0,50,W,H-108});
+        else text(g,L"Preview unavailable",{0,50,W,H-108},15,Color::White,false,true);
+        text(g,(out.pages?L"Image-only PDF    ":L"Clean PNG    ")+sizeText(destSize),{16,H-48,240,36},14,muted);
+        if(out.pages>1){
+            toolChip(*this,g,10,80,{W/2-85,H-47,32,34},false,3);
+            text(g,to_wstring(out.page+1)+L" of "+to_wstring(out.pages),{W/2-53,H-47,106,34},13,ink,false,true);
+            toolChip(*this,g,11,81,{W/2+53,H-47,32,34},false,3);
+        }
+    }
+    float divider=.5f;
+    bool sliding=false,original=false;
+    bool compare()const{return done&&!saving&&before&&after&&job.op==L"Compress"&&job.error.empty();}
+    Pic leftSample,rightSample;
+    void splitAt(int x){divider=clamp(float(x)/W,.01f,.99f);repaint();}
+    void comparison(Graphics& g,Rect area){
+        int x=int(W*divider);
+        for(int i=0;i<2;i++){
+            auto state=g.Save();g.SetClip(Rect(i?x:0,area.Y,i?W-x:x,area.Height));
+            fit(g,i?rightSample:leftSample,area);g.Restore(state);
+        }
+        Pen edge(Color::White,1.5f);g.DrawLine(&edge,x,area.Y,x,area.GetBottom());
+        int y=area.Y+area.Height/2;
+        SolidBrush handle(Color(245,245,248,252));g.FillEllipse(&handle,x-13,y-13,26,26);
+        Pen arrow(Color(255,18,19,22),1.6f);
+        for(int d:{-1,1}){g.DrawLine(&arrow,x+3*d,y-4,x+7*d,y);g.DrawLine(&arrow,x+3*d,y+4,x+7*d,y);}
+    }
+    Str toolName(int id)override{
+        if(id==1)return !done?L"Cancel":success||job.outputs.empty()||!job.error.empty()?L"Close":L"Discard   Esc";
+        if(id==2)return job.outputs.size()==1?L"Save copy   Ctrl+S":L"Save all copies   Ctrl+S";
+        if(id==6)return L"Show in Explorer";
+        if(id==10)return L"Previous page";
+        if(id==11)return L"Next page";
+        if(id==8)return original?L"Show cutout":L"Show original";
+        if(id==7)return L"Copy output   Ctrl+C";
+        return id==3?L"Previous output":L"Next output";
+    }
+    bool clipSource=false;Conversion job;thread worker;atomic<bool> done{false};bool saving=false,success=false;int index=0;
+    Pic before,after;uint64_t sourceSize=0,destSize=0;
+    void preview(){
+        original=false;leftSample.reset();rightSample.reset();before.reset();after.reset();auto& pair=job.outputs[index];
+        sourceSize=fs::file_size(pair.src);destSize=fs::file_size(pair.temp);
+        try{if(job.op!=L"Shield")before=sampleImage(job.prepared.count(pair.src)?job.prepared[pair.src]:pair.src,pair.page);after=sampleImage(pair.temp,pair.page);}catch(...){}
+        if(compare()){
+            auto sample=[&](Pic image){
+                float scale=min(float(W)/image->GetWidth(),float(H-108)/image->GetHeight());
+                return resizePic(image,max(1,int(image->GetWidth()*scale)),max(1,int(image->GetHeight()*scale)));
+            };
+            leftSample=sample(before);rightSample=sample(after);
+        }
+        repaint();
+    }
+    void run(bool save){
+        saving=save;done=false;job.error.clear();job.current=0;codecUsed.clear();cancelled=false;
+        worker=thread([this]{
+            CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
+            try{if(saving)job.save();else job.process();}
+            catch(Str& e){job.error=e;}
+            catch(exception& e){job.error=wide(e.what());}
+            catch(...){job.error=L"Could not complete this conversion.";}
+            CoUninitialize();PostMessageW(h,WM_APP+14,0,0);
+        });
+        SetTimer(h,1,120,nullptr);repaint();
+    }
+    void close()override{
+        if(worker.joinable()){cancelled=true;repaint();return;}ToolView::close();
+    }
+    ~ConvertPanel(){if(worker.joinable()){cancelled=true;worker.join();}cancelled=false;}
+    void draw(Graphics& g)override{
+
+        if(!done){
+            int i=min(int(job.files.size())-1,lastProgress=job.current.load());
+            text(g,cancelled?L"Cancelling…":saving?L"Saving copies…":job.files[i].filename().wstring(),{28,112,W-56,48},16);
+            roundBox(g,{28,168,W-56,6},3,panel);
+            roundBox(g,{28,168,int((W-56)*(i+.5)/job.files.size()),6},3,tint);
+            Str progress=to_wstring(i+1)+L" of "+to_wstring(job.files.size());
+            text(g,progress,{28,184,W-60,26},13,muted);
+            toolChip(*this,g,1,44,{W-56,H-48,36,34},false,3);return;
+        }
+        if(success||job.outputs.empty()||!job.error.empty()){
+            text(g,job.error.empty()?success?to_wstring(job.outputs.size())+L" saved":L"Already within the target size":job.error,{28,90,W-56,154},17,ink,true,false,true);
+            if(success){text(g,job.outputs.back().dest.wstring(),{28,200,W-56,55},13,muted);toolChip(*this,g,6,82,{W-104,H-48,36,34},false,3);}
+            toolChip(*this,g,1,44,{W-56,H-48,36,34},false,3);return;
+        }
+        auto& pair=job.outputs[index];
+        text(g,pair.src.filename().wstring(),{16,5,W-201,40},16,ink,true);
+        if(job.outputs.size()>1){
+            toolChip(*this,g,3,80,{W-165,8,32,34},false,3);
+            toolChip(*this,g,4,81,{W-48,8,32,34},false,3);
+            text(g,to_wstring(index+1)+L" of "+to_wstring(job.outputs.size()),{W-133,8,85,34},13,muted,false,true);
+        }
+        int bottom=H-58;
+        SolidBrush surface(Color(255,18,19,22));g.FillRectangle(&surface,0,50,W,bottom-50);
+        if(job.op==L"Shield")shieldPreview(g);
+        else if(compare()||(job.op==L"Cutout"&&before&&after)){
+            Rect area(0,50,W,bottom-50);
+            if(compare()){
+                comparison(g,area);
+                int savingPct=int(round(100.*(1.-double(destSize)/max<uint64_t>(1,sourceSize))));
+                text(g,sizeText(sourceSize),{18,bottom+10,102,38},14,muted);
+                text(g,L"→   "+sizeText(destSize),{122,bottom+10,134,38},14,ink,true);
+                if(savingPct>0)text(g,to_wstring(savingPct)+L"% smaller",{267,bottom+10,134,38},14,tint,true);
+            }else{
+                if(!original){
+                    SolidBrush alt(Color(255,37,39,45));
+                    for(int y=50;y<bottom;y+=14)
+                        for(int x=((y-50)/14%2)*14;x<W;x+=28)g.FillRectangle(&alt,x,y,min(14,W-x),min(14,bottom-y));
+                }
+                fit(g,original?before:after,area);
+                toolChip(*this,g,8,103,{12,H-47,36,36},original,3);
+                text(g,original?L"Original":L"Cutout",{54,bottom+10,130,38},14,ink,true);
+            }
+        }else{
+        Pen edge(Color(255,53,55,59));g.DrawLine(&edge,W/2,51,W/2,bottom);
+        for(int i=0;i<2;i++){
+            int x=i*W/2;
+            Rect area(x+9,58,W/2-18,bottom-66);auto pic=i?after:before;
+            Str ext=(i?pair.temp:pair.src).extension().wstring();
+            if(!ext.empty())ext.erase(0,1);CharUpperBuffW(ext.data(),DWORD(ext.size()));
+            if(pic)fit(g,pic,area);else text(g,ext,area,24,Color(255,185,190,204),true,true);
+            text(g,ext+L"    "+sizeText(i?destSize:sourceSize),{x+15,bottom+10,W/2-166,38},14,i?tint:ink,true);
+        }
+        }
+        if(after&&matchesType(pair.temp)==L"Images"||job.op==L"Text")
+            toolChip(*this,g,7,22,{W-150,H-47,36,36},false,3);
+        toolChip(*this,g,1,33,{W-105,H-47,36,36},false,3);
+        toolChip(*this,g,2,21,{W-57,H-47,38,36},true,3);
+    }
+    void click(int id)override{
+        if(id==1){close();return;}
+        if(!done||job.outputs.empty()||!job.error.empty())return;
+        if(job.op==L"Shield"&&!saving){
+            if(id==10||id==11){
+                auto& out=job.outputs[index];int n=out.pages;
+                if(n>1){out.page=(out.page+n+(id==10?-1:1))%n;preview();}
+                return;
+            }
+        }
+        if(id==8){original=!original;repaint();return;}
+        if(id==7&&!success){
+            auto& pair=job.outputs[index];
+            if(job.op==L"Text")copyText(h,readText(pair.temp,fs::file_size(pair.temp)));
+            else if(after&&matchesType(pair.temp)==L"Images"){
+                if(job.op==L"Cutout"||job.op==L"Sign"){ClipEntry clip;clip.encode(after);copyPic(h,after,&clip.png,job.op==L"Sign");}
+                else copyPic(h,after);
+            }
+        }
+        if(id==2&&clipSource&&after){exportPNG(h,after);return;}
+        if(id==2&&done&&!success){before.reset();after.reset();leftSample.reset();rightSample.reset();run(true);}
+        if(id==3||id==4){int n=int(job.outputs.size());index=(index+n+(id==3?-1:1))%n;preview();}
+        if(id==6){revealFile(job.outputs.back().dest);close();}
+    }
+    LRESULT message(UINT m,WPARAM w,LPARAM l)override{
+        track(m,l,w);
+        if(m==WM_CAPTURECHANGED)sliding=false;
+        if(compare()){
+            int y=GET_Y_LPARAM(l);
+            if(m==WM_LBUTTONDOWN&&y>=50&&y<H-58){sliding=true;SetCapture(h);splitAt(GET_X_LPARAM(l));return 0;}
+            if(m==WM_MOUSEMOVE&&(sliding||(y>=50&&y<H-58))){
+                SetCursor(LoadCursor(nullptr,IDC_SIZEWE));if(sliding)splitAt(GET_X_LPARAM(l));return 0;
+            }
+            if(m==WM_LBUTTONUP&&sliding){sliding=false;ReleaseCapture();return 0;}
+        }
+        if(m==WM_KEYDOWN&&done&&!success&&job.error.empty()&&!job.outputs.empty()){
+            if(w=='C'&&GetKeyState(VK_CONTROL)<0){click(7);return 0;}
+            if(w=='S'&&GetKeyState(VK_CONTROL)<0){click(2);return 0;}
+            if(w==VK_LEFT||w==VK_RIGHT){
+                bool pages=job.op==L"Shield"&&job.outputs[index].pages>1&&GetKeyState(VK_CONTROL)>=0;
+                click((pages?10:3)+(w==VK_RIGHT));return 0;
+            }
+        }
+        if(m==WM_TIMER){if(w==1&&lastProgress!=job.current.load())repaint();return 0;}
+        if(m==WM_APP+14){
+            worker.join();done=true;KillTimer(h,1);
+            if(cancelled){close();return 0;}
+            if(job.error.empty()&&!job.outputs.empty()){
+                if(saving)success=true;
+                else preview();
+            }
+            repaint();return 0;
+        }
+        return View::message(m,w,l);
+    }
+    void start(Items files,Str op){
+        job.files=files;job.op=op;
+        if(op==L"Sign"){
+            cancelled=false;
+            SignPad pad;pad.start(files);if(!pad.ok)return;job.signature=pad.sig;
+            job.files=files=pad.targets;
+            for(auto& file:files){
+                Path source=file;
+                if(matchesType(file)==L"Office"){
+                    source=job.work.root/(L"document-"+to_wstring(job.prepared.size())+L".pdf");
+                    Office::convert(file,source);job.prepared[file]=source;
+                }
+                Placement view;if(!view.place(source,job.signature))return;
+                job.stamps[file]=view.spot;
+            }
+        }
+        if(op==L"Resize")job.arg=Prompt().ask(L"New width in pixels",L"1280");
+        if(op==L"Compress")job.arg=compressionTarget(files.front());
+        if(op==L"Pages")job.arg=Prompt().ask(L"Page order (1, 4-6, 3)",L"1");
+        if(op==L"Speed")job.arg=Prompt().ask(L"Speed (0.5 to 2)",L"1.5");
+        if(op==L"Trim")job.arg=Prompt().ask(L"Start and duration in seconds",L"0,10");
+        create(op==L"Shield"?(matchesType(files.front())==L"PDF"?L"Oryn Share Shield (image-only PDF)":L"Oryn Share Shield (clean PNG)"):L"Oryn Conversion",688,op==L"Shield"?512:(op==L"Compress"||op==L"Cutout")?446:342);run(false);loop();
+    }
+};
+struct FormatChoice:View{
+    vector<Str> list;Str chosen,caption;Pic sample;
+    void draw(Graphics& g)override{
+        int offset=sample?152:0;
+        if(sample)fit(g,sample,{14,4,W-28,144});
+        text(g,caption,{20,offset+4,W-40,42},15,ink,true,true);
+        for(int i=0;i<int(list.size());i++){
+            Str s=list[i];if(s==L"Text")s=L"TXT";if(s==L"Frame")s=L"Still frame";
+            btn(g,i,s,{24+i%3*138,offset+52+i/3*55,128,46});
+        }
+    }
+    void click(int id)override{chosen=list[id];close();}
+    void start(Items files){
+        if(files.empty())files=pick();
+        if(files.empty())return;
+        auto type=matchesType(files[0]);list=formats(type);
+        require(!list.empty(),L"Choose images, video, audio, PDFs or Office documents.");
+        for(auto& f:files)require(matchesType(f)==type,L"Select one media or document type per batch.");
+        caption=files.size()==1?files[0].filename().wstring():to_wstring(files.size())+L" files";
+        if(type==L"Images"||type==L"PDF"||type==L"Video"){
+            try{
+                Pic image;
+                if(type==L"PDF")image=PDF::Doc(files[0]).render(0,414);
+                else {
+                    // Ask the shell for a bounded thumbnail rather than decoding a full
+                    // camera original or starting FFmpeg just to choose a format.
+                    ComPtr<IShellItemImageFactory> factory;HBITMAP bitmap=nullptr;
+                    if(SUCCEEDED(SHCreateItemFromParsingName(files[0].c_str(),nullptr,IID_PPV_ARGS(&factory)))&&
+                       SUCCEEDED(factory->GetImage({414,414},SIIGBF_THUMBNAILONLY,&bitmap))){
+                        image.reset(Bitmap::FromHBITMAP(bitmap,nullptr));DeleteObject(bitmap);
+                    }
+                }
+                if(image&&image->GetWidth()&&image->GetHeight()){
+                    float k=min(414.f/image->GetWidth(),144.f/image->GetHeight());
+                    sample=resizePic(image,max(1,int(image->GetWidth()*k)),max(1,int(image->GetHeight()*k)));
+                }
+            }catch(...){}
+        }
+        create(L"Oryn Convert",452,66+(sample?152:0)+55*((list.size()+2)/3));loop();sample.reset();
+        if(!chosen.empty())ConvertPanel().start(files,chosen);
+    }
+};
+
+struct Shelf;
+static void park(Items paths);
+static HWND previewWindow;
+struct Look:ToolView{
+    bool recorded=false;
+    virtual void recordAction(int){}
+    Path file;Pic pic;Str body,kind,description;int page=0,count=1,scroll=0;bool playing=false;
+    unique_ptr<PDF::Doc> pdf;ComPtr<IMFPMediaPlayer> player;HWND media=nullptr;
+    ~Look(){if(player)player->Shutdown();if(previewWindow==h)previewWindow=nullptr;}
+    double zoom=1;
+    int dx=0,dy=0;
+    Point grab;
+    bool panning=false;
+    float controls=1,fadeFrom=1,fadeTo=1;
+    Clock::time_point fadeStart;
+    bool floating()const{return pic&&!player;}
+    void close()override{
+        KillTimer(h,31);KillTimer(h,32);
+        ToolView::close();
+    }
+    void fade(float target){
+        if(fadeTo==target)return;
+        fadeFrom=controls;fadeTo=target;fadeStart=Clock::now();
+        if(!motion||!SetTimer(h,32,15,nullptr)){controls=target;repaint();}
+    }
+    void showControls(){
+        fade(1);SetTimer(h,31,1550,nullptr);
+    }
+    Str toolName(int id)override{
+        switch(id){
+            case 120:return L"Copy recording";case 121:return L"Trim";case 122:return L"Compress";
+            case 123:return L"Export GIF";case 124:return L"Transcribe to Notes";case 125:return L"Save MP4 as";
+            case 9:return L"Pin reference";case 10:return L"Copy text";case 11:return L"Scan QR";
+            case 1:return L"Add to shelf";case 2:return L"Previous page";case 3:return L"Next page";
+            case 4:return playing?L"Pause":L"Play";case 5:return L"Show in Explorer";
+            case 6:return L"Zoom out";case 7:return L"Zoom in";case 8:return L"Fit";
+        }
+        return {};
+    }
+    void draw(Graphics& g)override{
+        if(H<=48)return;
+        Rect area(0,0,W,floating()?H:H-48);
+        SolidBrush surface(light?bg:Color(255,18,19,22));g.FillRectangle(&surface,area);
+        auto state=g.Save();g.SetClip(area);
+        if(pic){
+            double scale=zoom*min(double(W)/pic->GetWidth(),double(area.Height)/pic->GetHeight());
+            int w=int(round(scale*pic->GetWidth())),height=int(round(scale*pic->GetHeight()));
+            int mx=max(0,(w-W+1)/2),my=max(0,(height-area.Height+1)/2);
+            dx=clamp(dx,-mx,mx);dy=clamp(dy,-my,my);
+            g.SetInterpolationMode(panning?InterpolationModeBilinear:InterpolationModeHighQualityBicubic);
+            g.DrawImage(pic.get(),(W-w)/2+dx,(area.Height-height)/2+dy,w,height);
+        }else text(g,body,{20,16-scroll,W-40,50000},15,ink,false,false,true);
+        g.Restore(state);
+        if(controls<=0)return;
+        Bitmap bar(W,54,PixelFormat32bppPARGB);
+        {
+            Graphics layer(&bar);layer.SetSmoothingMode(SmoothingModeAntiAlias);
+            layer.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
+            layer.TranslateTransform(0,float(54-H));
+            if(floating())roundBox(layer,{7,H-53,W-14,46},10,Color(232,19,21,26));
+            PaintPalette stripPalette(!floating()&&light,look);drawControls(layer);
+        }
+        ColorMatrix alpha{};for(int i=0;i<5;++i)alpha.m[i][i]=1;alpha.m[3][3]=controls;
+        ImageAttributes attr;attr.SetColorMatrix(&alpha);
+        g.DrawImage(&bar,Rect(0,H-54,W,54),0,0,W,54,UnitPixel,&attr);
+    }
+    void drawControls(Graphics& g){
+        int y=floating()?H-47:H-41;
+        auto icon=[&](int x,int action,int symbol,bool enabled=true){
+            toolChip(*this,g,action,symbol,{x,y,32,34},false,3);
+            if(!enabled){hits.pop_back();SolidBrush dim(Color(166,19,21,26));g.FillRectangle(&dim,x,y,32,34);}
+        };
+        if(recorded){
+            if(player)icon(12,4,playing?37:84);
+            icon(56,121,43);icon(96,122,117);icon(136,124,116);
+            Rect gif(174,y,43,34);hits.emplace_back(gif,123);text(g,L"GIF",gif,13,hover==123?tint:ink,true,true);
+            icon(W-132,120,22);icon(W-90,125,21);icon(W-48,5,82);return;
+        }
+        if(count>1){
+            icon(8,2,80,page>0);
+            text(g,to_wstring(page+1)+L" of "+to_wstring(count),{40,y,82,34},13,ink,false,true);
+            icon(122,3,81,page+1<count);
+        }else text(g,description,{14,y,W/2-94,34},13,muted);
+        if(player)icon(W/2-16,4,playing?37:84);
+        else if(pic){
+            icon(W/2-54,6,85,zoom>1);
+            icon(W/2-16,8,51);
+            icon(W/2+22,7,86,zoom<6);
+        }
+        if(pic&&!player){icon(W-122,9,20);icon(W-160,10,90);if(W>=550)icon(W-198,11,91);}
+        icon(W-84,1,83);icon(W-46,5,82);
+    }
+    void click(int id)override{
+        if(recorded&&id>=120){recordAction(id);return;}
+        if(id==9&&pic){auto ref=pic;close();pinHere(ref);return;}
+        if(id==10&&pic){auto body=pdf?pdf->pageText(page):Str{};if(body.find_first_not_of(L" \r\n\t")==Str::npos)Vision::copyOCR(h,pic);else copyText(h,body);return;}
+        if(id==11&&pic){copyText(h,Vision::scan(pic));return;}
+        if(id==1)park({file});
+        if((id==2||id==3)&&pdf){
+            int next=clamp(page+(id==3?1:-1),0,count-1);
+            if(next!=page){pic=pdf->render(next);page=next;dx=dy=0;repaint();}
+        }
+        if(id==4&&player){if(playing)player->Pause();else player->Play();playing=!playing;repaint();}
+        if(id==5){revealFile(file);close();}
+        if(id>=6&&id<=8&&pic){
+            double before=zoom;zoom=id==8?1.:clamp(zoom*(id==7?1.25:.8),1.,6.);
+            dx=int(dx*zoom/before);dy=int(dy*zoom/before);repaint();
+        }
+    }
+    LRESULT message(UINT m,WPARAM w,LPARAM l)override{
+        if(m==WM_GETMINMAXINFO){((MINMAXINFO*)l)->ptMinTrackSize={486,245};return 0;}
+        if(floating()&&!closing){
+            if(m==WM_MOUSEMOVE||m==WM_MOUSEWHEEL||m==WM_KEYDOWN)showControls();
+            if(m==WM_MOUSELEAVE)SetTimer(h,31,900,nullptr);
+            if(m==WM_TIMER&&w==31){
+                KillTimer(h,31);POINT pt;GetCursorPos(&pt);ScreenToClient(h,&pt);
+                if(pt.x<0||pt.x>=W||pt.y<header+H-54||pt.y>=header+H)fade(0);
+                else{TRACKMOUSEEVENT e{sizeof e,TME_LEAVE,h,0};TrackMouseEvent(&e);}
+                return 0;
+            }
+            if(m==WM_TIMER&&w==32){
+                float t=min(1.f,chrono::duration<float>(Clock::now()-fadeStart).count()/.145f);
+                controls=fadeFrom+(fadeTo-fadeFrom)*t*t*(3-2*t);
+                if(t>=1)KillTimer(h,32);
+                RECT strip{0,H+header-54,W,H+header};dirty=true;InvalidateRect(h,&strip,FALSE);return 0;
+            }
+        }
+        if(m==WM_SIZE&&media&&w!=SIZE_MINIMIZED)MoveWindow(media,0,header,LOWORD(l),HIWORD(l)-48,TRUE);
+        if(m==WM_KEYDOWN&&w==VK_SPACE){close();return 0;}
+        if(pdf&&m==WM_KEYDOWN&&(w==VK_LEFT||w==VK_RIGHT)){click(w==VK_LEFT?2:3);return 0;}
+        if(m==WM_MOUSEWHEEL){
+            int d=GET_WHEEL_DELTA_WPARAM(w);
+            if(pdf&&count>1&&!(w&MK_CONTROL)&&zoom==1)click(d>0?2:3);
+            else if(pic&&!player)click(d>0?7:6);
+            else{scroll=max(0,scroll-d/2);repaint();}return 0;
+        }
+        Point p(GET_X_LPARAM(l),GET_Y_LPARAM(l));
+        if(pic&&!player&&p.Y<H-48&&m==WM_LBUTTONDBLCLK){click(zoom==1?7:8);return 0;}
+        if(m==WM_LBUTTONDOWN&&p.Y<H-48&&zoom>1){panning=true;grab=p;SetCapture(h);return 0;}
+        if(m==WM_CAPTURECHANGED)panning=false;
+        if(panning&&m==WM_MOUSEMOVE){dx+=p.X-grab.X;dy+=p.Y-grab.Y;grab=p;repaint();return 0;}
+        if(panning&&m==WM_LBUTTONUP){panning=false;ReleaseCapture();repaint();return 0;}
+        track(m,l,w);
+        return View::message(m,w,l);
+    }
+    void start(Path f){
+        file=f;kind=matchesType(f);
+        create(f.filename().wstring()+L" | Oryn",810,574,false,0,0,true);previewWindow=h;
+        description=kind;
+        if(kind!=L"Folders")description+=L"    "+sizeText(fs::file_size(file));
+        if(kind==L"Images"){pic=load(file);description+=L"    "+to_wstring(pic->GetWidth())+L" × "+to_wstring(pic->GetHeight());}
+        else if(kind==L"PDF"){pdf=make_unique<PDF::Doc>(file);count=pdf->count();pic=pdf->render(0);}
+        else if(kind==L"Code")body=readText(file,65536);
+        else if(kind==L"Folders"){int n=0;for(auto& p:fs::directory_iterator(file)){body+=p.path().filename().wstring()+L"\n";if(++n>=300)break;}}
+        else if(kind==L"Video"||kind==L"Audio"){
+            media=CreateWindowW(L"STATIC",L"",WS_CHILD|SS_BLACKRECT,0,header,W,H-48,h,nullptr,instance,nullptr);
+            if(SUCCEEDED(MFPCreateMediaPlayer(f.c_str(),FALSE,0,nullptr,media,&player))){
+                if(kind==L"Video")ShowWindow(media,SW_SHOW);else pic=sampleImage(file);
+            }else{body=L"Playback codec unavailable.";pic=sampleImage(file);}
+        }else body=file.wstring();
+        if(pic&&!player){
+            RECT r;GetWindowRect(h,&r);
+            MONITORINFO mi{sizeof mi};GetMonitorInfoW(MonitorFromWindow(h,MONITOR_DEFAULTTONEAREST),&mi);
+            auto work=mi.rcWork;
+            int maxH=max(220,int((work.bottom-work.top)*.82)-48);
+            double ratio=double(pic->GetWidth())/pic->GetHeight();
+            int width=clamp(int(round(maxH*ratio)),480,min(980,max(480,int((work.right-work.left)*.84))));
+            int height=clamp(int(round(width/ratio)),195,maxH+48);
+            showControls();
+            int ww=r.right-r.left+width-W,hh=r.bottom-r.top+height-H;
+            SetWindowPos(h,nullptr,(work.left+work.right-ww)/2,(work.top+work.bottom-hh)/2,ww,hh,SWP_NOZORDER|SWP_NOACTIVATE);
+        }
+        loop();
+    }
+};
+
+static HGLOBAL dropData(Items paths){
+    Str payload;
+    for(auto& f:paths){payload+=f.wstring();payload.push_back(0);}
+    auto mem=GlobalAlloc(GHND,sizeof(DROPFILES)+(payload.size()+1)*2);
+    require(mem,L"Insufficient memory for selection.");auto drop=(DROPFILES*)GlobalLock(mem);
+    drop->pFiles=sizeof(DROPFILES);drop->fWide=TRUE;
+    memcpy(drop+1,payload.c_str(),(payload.size()+1)*2);GlobalUnlock(mem);return mem;
+}
+static void copyFiles(HWND h,Items paths){
+    auto mem=dropData(paths);bool ok=false;
+    if(OpenClipboard(h)){EmptyClipboard();ok=SetClipboardData(CF_HDROP,mem)!=nullptr;CloseClipboard();}
+    if(!ok){GlobalFree(mem);throw Str(L"Could not copy files.");}
+}
+struct Source:IDropSource{
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid,void** out)override{
+        if(iid==IID_IUnknown||iid==IID_IDropSource){*out=this;return S_OK;}*out=nullptr;return E_NOINTERFACE;}
+    ULONG STDMETHODCALLTYPE AddRef()override{return 2;}
+    ULONG STDMETHODCALLTYPE Release()override{return 1;}
+    HRESULT STDMETHODCALLTYPE QueryContinueDrag(BOOL escape,DWORD state)override{return escape?DRAGDROP_S_CANCEL:state&MK_LBUTTON?S_OK:DRAGDROP_S_DROP;}
+    HRESULT STDMETHODCALLTYPE GiveFeedback(DWORD)override{return DRAGDROP_S_USEDEFAULTCURSORS;}
+};
+static void dragPath(Path p){
+    ComPtr<IShellItem> item;ComPtr<IDataObject> data;Source src;DWORD eff=0;
+    if(SUCCEEDED(SHCreateItemFromParsingName(p.c_str(),nullptr,IID_PPV_ARGS(&item)))&&SUCCEEDED(item->BindToHandler(nullptr,BHID_DataObject,IID_PPV_ARGS(&data))))
+        DoDragDrop(data.Get(),&src,DROPEFFECT_COPY,&eff);
+}
+static void followDesktop(HWND h,HWND foreground){
+    ComPtr<IVirtualDesktopManager> manager;
+    IID cls{},id{};IIDFromString(L"{AA509086-5CA9-4C25-8F95-589D3C07B48A}",&cls);
+    IIDFromString(L"{A5CD92FF-29BE-454C-8D04-D82879FB3F1B}",&id);
+    GUID desktop;
+    if(foreground&&SUCCEEDED(CoCreateInstance(cls,nullptr,CLSCTX_ALL,id,(void**)manager.GetAddressOf()))&&
+       SUCCEEDED(manager->GetWindowDesktopId(foreground,&desktop)))manager->MoveWindowToDesktop(h,desktop);
+}
+static Shelf *shelf=nullptr,*workspace=nullptr;
+static Path captureWorkspace(Path dir);
+
+struct Shelf:ToolView{
+    // Keep just the visible thumbnails. Resolve them on one short-lived COM worker.
+    map<Path,Pic> tiles;
+    thread tileWorker;
+    atomic<bool> stopTiles{false};
+    vector<pair<Path,HBITMAP>> results;
+    ~Shelf(){stopTiles=true;if(tileWorker.joinable())tileWorker.join();for(auto& t:results)DeleteObject(t.second);}
+    void requestTiles(){
+        if(!h||tileWorker.joinable())return;
+        Items batch;
+        for(auto i=tiles.begin();i!=tiles.end();){
+            auto first=paths.begin()+min(int(paths.size()),top),end=paths.begin()+min(int(paths.size()),top+6);
+            if(find(first,end,i->first)==end)i=tiles.erase(i);else ++i;
+        }
+        for(int i=top;i<min(int(paths.size()),top+6);++i){
+            auto& f=paths[i];
+            if(!tiles.count(f)&&PathMatchSpecW(f.c_str(),L"*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.heic;*.tif;*.pdf;*.mp4;*.mov")){
+                tiles[f]={};batch.push_back(f);
+            }
+        }
+        if(batch.empty())return;
+        tileWorker=thread([this,batch]{
+            HRESULT hr=CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
+            if(SUCCEEDED(hr)){
+                for(auto& f:batch){
+                    if(stopTiles)break;
+                    ComPtr<IShellItemImageFactory> factory;HBITMAP bmp=nullptr;
+                    if(SUCCEEDED(SHCreateItemFromParsingName(f.c_str(),nullptr,IID_PPV_ARGS(&factory)))&&
+                        SUCCEEDED(factory->GetImage({96,96},SIIGBF_THUMBNAILONLY,&bmp)))results.emplace_back(f,bmp);
+                }
+                CoUninitialize();
+            }
+            PostMessageW(h,WM_APP+65,0,0);
+        });
+    }
+    Str toolName(int id)override{
+        if(id==1)return L"Add files";
+        if(id>=100000)return L"Remove from shelf";
+        if(id==4)return L"Rename files";
+        if(id==5)return L"Share Shield";
+        if(id==6)return L"Add from clipboard";
+        if(id==7)return L"Compare images";
+        if(id==2)return L"Copy all";
+        if(id==3)return L"Clear shelf";
+        return {};
+    }
+    static constexpr int shelfWidth=444;
+    bool temporary=false;set<Path> selection;unique_ptr<Temp> scratch;
+    Items chosen(){
+        if(selection.empty())return paths;
+        Items data;for(auto& f:paths)if(selection.count(f))data.push_back(f);return data;
+    }
+    int preferredHeight()const{return paths.empty()?174:76+min(6,int(paths.size()))*70;}
+    void resizeShelf(){
+        if(!h||H==preferredHeight())return;
+        RECT r;GetWindowRect(h,&r);
+        MONITORINFO mi{sizeof mi};GetMonitorInfoW(MonitorFromWindow(h,MONITOR_DEFAULTTONEAREST),&mi);
+        int height=r.bottom-r.top+preferredHeight()-H;
+        SetWindowPos(h,nullptr,r.left,max(int(mi.rcWork.top),min(int(r.top),int(mi.rcWork.bottom)-height)),r.right-r.left,height,SWP_NOZORDER|SWP_NOACTIVATE);
+    }
+    Items paths;Path save;int top=0,drag=-1;Point down;
+    void persist(){Str s;for(auto& p:paths)s+=p.wstring()+L"\n";if(!temporary)writeText(save,s);resizeShelf();repaint();}
+    void add(Items items){
+        for(auto& f:items)if(find(paths.begin(),paths.end(),f)==paths.end())paths.push_back(f);
+        if(!items.empty())persist();
+        SetForegroundWindow(h);repaint();
+    }
+    void draw(Graphics& g)override{
+        if(paths.empty()){
+            tiles.clear();
+            int x=W/2;
+            Rect area(x-70,23,140,112);hits.emplace_back(area,1);
+            auto state=g.Save();g.TranslateTransform(float(x),65.f);
+            Pen stroke(hover==1?tint:muted,2.1f);stroke.SetLineJoin(LineJoinRound);
+            stroke.SetStartCap(LineCapRound);stroke.SetEndCap(LineCapRound);
+            Point rim[]={{-26,1},{-20,-15},{-11,-15}};
+            Point rest[]={{11,-15},{20,-15},{26,1},{26,18},{-26,18},{-26,1},{-10,1},{-6,8},{6,8},{10,1},{26,1}};
+            g.DrawLines(&stroke,rim,3);g.DrawLines(&stroke,rest,11);
+            stroke.SetColor(tint);g.DrawLine(&stroke,-7,-13,7,-13);g.DrawLine(&stroke,0,-20,0,-6);
+            g.Restore(state);
+            text(g,L"Add files",{x-66,92,132,32},15,hover==1?tint:ink,true,true);
+            if(temporary)toolChip(*this,g,6,83,{W-50,H-50,32,34},false,3);
+            return;
+        }
+        top=clamp(top,0,max(0,int(paths.size())-6));
+        requestTiles();
+        for(int i=top;i<min(int(paths.size()),top+6);i++){
+            int y=8+(i-top)*70;
+            auto& f=paths[i];Rect r(10,y,W-20,68);
+            bool over=hover==100+i||hover==100000+i;
+            if(over||selection.count(f))roundBox(g,r,5,selection.count(f)?Color(55,100,186,255):Color(19,ink.GetR(),ink.GetG(),ink.GetB()));
+            if(i>top){Pen line(Color(25,255,255,255));g.DrawLine(&line,93,y-2,W-18,y-2);}
+            hits.emplace_back(r,100+i);
+            Str ext=f.extension().wstring();
+            if(!ext.empty())ext.erase(0,1);
+            if(ext.empty())ext=L"FILE";
+            ext=ext.substr(0,4);CharUpperBuffW(ext.data(),DWORD(ext.size()));
+            auto shade=light?tint:ext==L"PDF"?Color(255,255,155,144):ext==L"PNG"||ext==L"JPG"?Color(255,121,226,189):tint;
+            auto tile=tiles.find(f);
+            if(tile!=tiles.end()&&tile->second)fit(g,tile->second,{17,y+5,65,58});
+            else {
+                roundBox(g,{23,y+10,48,48},5,Color(25,shade.GetR(),shade.GetG(),shade.GetB()));
+                text(g,ext,{23,y+10,48,48},11,shade,true,true);
+            }
+            text(g,f.filename().wstring(),{94,y+10,W-155,24},15,ink,true);
+            text(g,f.parent_path().filename().empty()?f.parent_path().wstring():f.parent_path().filename().wstring(),{94,y+35,W-155,21},12,muted);
+            if(over)toolChip(*this,g,100000+i,44,{W-50,y+17,32,34},false,3);
+        }
+        if(paths.size()>6){
+            int track=6*70-4,length=max(12,int(track*6/paths.size()));
+            roundBox(g,{W-6,8+int((track-length)*top/(paths.size()-6)),3,length},1,muted);
+        }
+        Pen line(Color(255,55,56,62));g.DrawLine(&line,0,H-66,W,H-66);
+        toolChip(*this,g,1,86,{12,H-50,32,34},false,3);
+        auto picked=chosen();int x=W-126;
+        auto feature=[&](int action,int symbol){toolChip(*this,g,action,symbol,{x,H-50,32,34},false,3);x-=40;};
+        if(temporary)feature(6,83);
+        feature(4,Type);
+        auto is=[&](Str type){return !picked.empty()&&all_of(picked.begin(),picked.end(),[&](auto& f){return PathMatchSpecW(f.filename().c_str(),type==L"PDF"?L"*.pdf":L"*.png;*.jpg;*.jpeg;*.webp;*.heic;*.avif;*.bmp;*.tiff");});};
+        if(is(L"PDF")||is(L"Images"))feature(5,92);
+        if(picked.size()==2&&is(L"Images"))feature(7,96);
+        toolChip(*this,g,2,22,{W-86,H-50,32,34},false,3);
+        toolChip(*this,g,3,33,{W-48,H-50,32,34},false,3);
+    }
+    void click(int id)override{
+        if(id==1)add(pick());
+        if(id==2&&!paths.empty())copyFiles(h,chosen());
+        if(id==4){
+            auto old=chosen();auto renamed=Batch().start(old);
+            for(auto& p:paths)for(size_t i=0;i<old.size();i++)if(p==old[i]){p=renamed[i];break;}
+            selection.clear();persist();
+        }
+        if(id==5)ConvertPanel().start(chosen(),L"Shield");
+        if(id==6&&scratch)add({captureWorkspace(scratch->root)});
+        if(id==7)Compare().start(chosen());
+        if(id>=100&&id<100000&&id-100<int(paths.size())&&GetKeyState(VK_CONTROL)<0){
+            auto p=paths[id-100];if(!selection.erase(p))selection.insert(p);repaint();
+        }
+        if(id==3){selection.clear();paths.clear();persist();}
+        if(id>=100000&&id-100000<int(paths.size())){selection.erase(paths[id-100000]);paths.erase(paths.begin()+id-100000);persist();}
+    }
+    LRESULT message(UINT m,WPARAM w,LPARAM l)override{
+        track(m,l,w);
+        if(m==WM_APP+65&&tileWorker.joinable()){
+            tileWorker.join();
+            for(auto& t:results){
+                auto b=Bitmap::FromHBITMAP(t.second,nullptr);DeleteObject(t.second);
+                tiles[t.first]=Pic(b);
+            }
+            results.clear();repaint();return 0;
+        }
+        int x=GET_X_LPARAM(l),y=GET_Y_LPARAM(l);int id=hit(x,y);
+        if(m==WM_MOUSEWHEEL){top+=GET_WHEEL_DELTA_WPARAM(w)>0?-1:1;repaint();return 0;}
+        if(m==WM_LBUTTONDOWN&&id>=100&&id<100000){drag=id-100;down={x,y};}
+        if(m==WM_LBUTTONUP)drag=-1;
+        if(m==WM_MOUSEMOVE&&drag>=0&&drag<int(paths.size())&&(w&MK_LBUTTON)&&hypot(x-down.X,y-down.Y)>5){auto f=paths[drag];drag=-1;dragPath(f);return 0;}
+        if(m==WM_LBUTTONDBLCLK&&id>=100&&id-100<int(paths.size())){Look().start(paths[id-100]);return 0;}
+        if(m==WM_DROPFILES){
+            Items files;auto d=(HDROP)w;int n=DragQueryFileW(d,-1,nullptr,0);
+            for(int i=0;i<n;i++){Str f(DragQueryFileW(d,i,nullptr,0)+1,0);DragQueryFileW(d,i,f.data(),UINT(f.size()));f.pop_back();files.emplace_back(f);}
+            DragFinish(d);add(files);return 0;
+        }
+        return View::message(m,w,l);
+    }
+    void start(Items items,bool session=false){
+        temporary=session;
+        if(temporary){
+            scratch=make_unique<Temp>();create(L"Oryn Workspace",shelfWidth,preferredHeight());DragAcceptFiles(h,TRUE);
+            add(items);workspace=this;loop();workspace=nullptr;return;
+        }
+        wchar_t local[MAX_PATH];SHGetFolderPathW(nullptr,CSIDL_LOCAL_APPDATA,nullptr,0,local);save=Path(local)/L"Orbit"/L"shelf.txt";
+        fs::create_directories(save.parent_path());
+        if(fs::exists(save))for(auto s:split(readText(save),'\n')){if(!s.empty()&&s.back()=='\r')s.pop_back();if(!s.empty())paths.emplace_back(s);}
+        create(L"Oryn Shelf",shelfWidth,preferredHeight());DragAcceptFiles(h,TRUE);add(items);shelf=this;loop();shelf=nullptr;
+    }
+};
+static void park(Items paths){if(shelf){followDesktop(shelf->h,GetForegroundWindow());shelf->add(paths);}else Shelf().start(paths);}
+

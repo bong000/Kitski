@@ -1,0 +1,4 @@
+U-2-Net (U2NETP), Xuebin Qin et al. https://github.com/xuebinqin/U-2-Net
+Apache 2.0 license: U2Net.txt
+ONNX weights: https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx
+SHA256 309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8

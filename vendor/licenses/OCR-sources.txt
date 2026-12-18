@@ -1,0 +1,12 @@
+PaddleOCR PP-OCRv5 mobile (Apache-2.0, see PaddleOCR.txt)
+https://github.com/PaddlePaddle/PaddleOCR
+ONNX conversions: https://huggingface.co/OllmOne/PP-OCRv5
+English and Arabic vocabularies from PostProcess.character_dict in inference.yml:
+https://huggingface.co/PaddlePaddle/en_PP-OCRv5_mobile_rec
+https://huggingface.co/PaddlePaddle/arabic_PP-OCRv5_mobile_rec
+ONNX Runtime CPU 1.23.2 Windows x64 from Microsoft.ML.OnnxRuntime (NuGet).
+See LICENSE and ThirdPartyNotices.txt for ONNX Runtime.
+Model SHA-256:
+2768206D9A0CE48EBA45B59619184E18161DDE8F44115F029920CA17A9DC0384 arabic_pp-ocrv5_mobile_rec.onnx
+8307465D3C9EF2BA4055C3BD0BE55AAFE11F518630212B7598B70CCB376028AC en_pp-ocrv5_mobile_rec.onnx
+1EB7B4F7AB657EBD1C66D5F79BCA7497F29768A2E3C15E52DAECBBA1A8E4A039 pp-ocrv5_mobile_det.onnx
