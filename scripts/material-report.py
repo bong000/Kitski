@@ -1,7 +1,7 @@
 """Summarize native benchmark runs, without mixing first opens into warm percentiles."""
 import csv, statistics, math
 from pathlib import Path
-root=Path(__file__).resolve().parent
+root=Path(__file__).resolve().parents[1]
 rows=[]
 for n in range(1,4):
     for style in range(5):
