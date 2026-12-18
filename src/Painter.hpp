@@ -52,6 +52,12 @@ struct Painter {
         opaque=systemOpaque||look.reduced||look.style==Appearance::Solid||!look.transparency;
         alpha=opaque?1.f:1-look.transparency*.01f;
         if(!opaque&&look.style==Appearance::Liquid)alpha*=.76f;
+        // Roll off transparency uniformly rather than masking the middle of the ring.
+        if(!opaque&&look.adaptive){
+            float knee=light?.69f:look.style==Appearance::Frost?.92f:look.style==Appearance::Smoke?.74f:.81f;
+            float floor=light?.55f:look.style==Appearance::Frost?.83f:look.style==Appearance::Smoke?.62f:.66f;
+            if(alpha<knee)alpha=floor+(knee-floor)*(knee-floor)/(2*knee-floor-alpha);
+        }
         BOOL animations=TRUE;SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION,0,&animations,0);motion=animations;
         accent=ColorF(look.accent(light));
         base=ColorF(light?0xf7f7f8:0x222225);ink=ColorF(light?0x191919:0xfafafa);
@@ -168,7 +174,11 @@ struct Painter {
     void item(int i,int count,const wstring& key,const wstring& title,float v){
         float angle=i*6.2831853f/count,r=count<6?110:116;
         float x=180+r*sinf(angle),y=180-r*cosf(angle);
-        if(v>0)rt->FillRoundedRectangle(RoundedRect(RectF(x-43,y-33,x+43,y+33),18,18),color(ink,v*(light?.065f:.095f)));
+        if(v>0&&(look.highlight||contrast)){
+            auto box=RoundedRect(RectF(x-43,y-33,x+43,y+33),18,18);
+            if(contrast)rt->DrawRoundedRectangle(box,color(ink,v),2);
+            else rt->FillRoundedRectangle(box,color(ink,v*(light?.065f:.095f)));
+        }
         ColorF c(ink.r+(accent.r-ink.r)*v,ink.g+(accent.g-ink.g)*v,ink.b+(accent.b-ink.b)*v);
         symbol(outline(key),x,y-10,.92f,c);
         label(title,x,y+15,c);

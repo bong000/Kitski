@@ -25,14 +25,13 @@ static HMENU build(int page){
         break;
     case Tools:
         add(Protocol::LiveInk,L"Live Ink");add(NOTES,L"Notes");add(Protocol::Music,L"Music player");add(Protocol::Mixer,L"Audio mixer");
-        add(Protocol::Workspace,L"Workspace");add(Protocol::Ruler,L"Ruler");
         divider();
         toggle(COUNTDOWN,L"Timer",Countdown::clock.state==Countdown::Clock::Running);
         toggle(AWAKE,L"Keep awake",awake);
         break;
     case Files:
         add(SHELF,L"File shelf");add(LOOK,L"Quick Look");add(Protocol::Convert,L"Convert files\u2026");
-        add(Protocol::Compress,L"Compress");add(Protocol::Portal,L"File Portal");add(BROWSE,L"Choose files\u2026");
+        add(Protocol::Compress,L"Compress");add(BROWSE,L"Choose files\u2026");
         break;
     case Clipboard:
         add(Protocol::Clipboard,L"Open clipboard");add(Protocol::Smart,L"Smart Paste");divider();

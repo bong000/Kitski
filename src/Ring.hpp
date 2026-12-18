@@ -48,6 +48,7 @@ static const wchar_t* caption(const wstring& id){
     if(id==L"OCR")return L"Copy text";
     if(id==L"Pixels")return L"Copy image";
     if(id==L"Contact")return L"Page grid";
+    if(id==L"Crop"&&kind==L"Video")return L"Crop + trim";
     if(id==L"Level")return L"Level audio";
     if(id==L"Plain")return L"Plain text";
     if(id==L"Count")return L"Word count";
@@ -94,19 +95,19 @@ static void menu(const wstring& name){
     }
     bool multi=files.size()>1;
     const wchar_t* keys=
-        page==L"Images"?(multi?(files.size()==2?L"Universal Compress Resize Compare Edit Collage Cutout Files":L"Universal Compress Resize Rotate Edit Collage Cutout Files"):L"Universal Compress Cutout Rotate Edit Pixels Preview Files"):
+        page==L"Images"?(multi?(files.size()==2?L"Universal Compress Resize Compare Edit Collage Cutout Files":L"Universal Compress Resize Rotate Edit Collage Cutout Files"):L"Universal Compress Cutout Crop Edit Pixels Preview Files"):
         page==L"PDF"?(multi?L"Universal Split Pages Sign Rotate Contact Merge Files":L"Universal Split Pages Sign Rotate Contact Preview Files"):
-        page==L"Video"?L"Universal Compress Trim Speed Silent Rotate Edit Files":
-        page==L"Edit"?(kind==L"Images"?(multi?(files.size()==2?L"Square Mirror Mono Shield Rotate":L"Square Mirror Mono Shield"):L"Resize Square Mirror Mono Shield OCR Scan Pin"):L"Square Mirror Reverse"):
+        page==L"Video"?L"Universal Compress Crop Speed Silent Preview Edit Files":
+        page==L"Edit"?(kind==L"Images"?(multi?(files.size()==2?L"Crop Mirror Mono Rotate":L"Crop Mirror Mono"):L"Resize Rotate Mirror Mono OCR Scan Pin"):L"Rotate Mirror Reverse"):
         page==L"Audio"?L"Universal Compress Trim Speed Level Preview Files":
         page==L"Files"?L"Shelf Preview ZIP Rename Path Copy More Reveal":
         page==L"Folders"?L"PasteFile Shelf Preview Terminal Rename Path Name Reveal":
         page==L"Code"?(std::all_of(files.begin(),files.end(),[](auto& p){return ext(p,L"*.json");})?
            L"Preview Shelf Terminal Format Minify Path SHA256 Files":L"Preview Shelf Terminal Stats Contents Path SHA256 Files"):
         page==L"Office"?L"Universal Sign Preview Shelf ZIP Files":
-        page==L"More"?(kind==L"PDF"?L"Duplicate Name SHA256 Collect Info Workspace Shield":L"Duplicate Name SHA256 Collect Info Workspace"):
-        page==L"Tools"?L"Smart PreviewFile Universal Timer Ruler Compress Workspace Pick:Sign":
-        L"Notes Capture Annotate Shelf Clipboard Colour Translate Tools";
+        page==L"More"?L"Duplicate Name SHA256 Collect Info":
+        page==L"Tools"?L"Smart PreviewFile Universal Timer Colour Compress Pick:Crop Pick:Sign":
+        L"Notes Capture Annotate Shelf Clipboard Music Translate Tools";
     std::wistringstream stream(keys);
     actions.fill(L"");slots=0;
     for(wstring k;slots<8&&stream>>k;){
@@ -257,8 +258,8 @@ static void execute(wstring op){
         Flow::publish(host,pt);
         // Do not leave any ring pixels in screen samples or focus-sensitive commands.
         if(paint.motion&&!palette.active&&(op==L"Notes"||op==L"Timer"||op==L"Annotate"||op==L"Shelf"||op==L"Clipboard"||op==L"Appearance"||op==L"Customize"||
-            op==L"Packs"||op==L"Workspace"||op==L"Signature"||op==L"Preview"||op==L"Universal"||op==L"Compress"||
-            op==L"Pick:Sign"||op==L"Pick:Rename"||op==L"Rename"||op==L"Sign"||op==L"Compare"||op==L"Shield"||op==L"Cutout"||op==L"CutClipboard"||op==L"MakeQR"))
+            op==L"Packs"||op==L"Signature"||op==L"Preview"||op==L"Universal"||op==L"Compress"||
+            op==L"Pick:Sign"||op==L"Pick:Rename"||op==L"Rename"||op==L"Sign"||op==L"Compare"||op==L"Crop"||op==L"Cutout"||op==L"CutClipboard"||op==L"MakeQR"))
             departing=nowMs();
     }
     if(op==L"Translate"){auto source=previous;dismiss();if(IsWindow(source)){SetForegroundWindow(source);standalone(Protocol::Translate,source);}return;}
@@ -692,7 +693,7 @@ static int testRing(HINSTANCE inst,bool bench,bool verify){
     for(auto example:std::initializer_list<std::pair<wstring,wstring>>{
         {L"remove background",L"Pick:Cutout"},{L"saved signature",L"Signature"},{L"spotify",L"Music"},{L"clean spotify link",L"Clean"},{L"customize",L"Customize"},{L"smoked glass",L"Appearance"},{L"make this smaller",L"Compress"},{L"grab words",L"ReadScreen"},
         {L"transalte",L"Translate"},{L"screnshot",L"Capture"},{L"compres",L"Compress"},{L"qr",L"ReadQR"},
-        {L"combine pdf",L"Pick:Merge"},{L"remove metadata",L"Pick:Shield"},{L"prsentation",L"Present"},
+        {L"combine pdf",L"Pick:Merge"},{L"crop",L"Pick:Crop"},{L"prsentation",L"Present"},
         {L"png to jpg",L"Pick:As:JPG"},{L"extract audio",L"Pick:As:MP3"},{L"clpbrd",L"Clipboard"},{L"stop sleeping",L"Awake"},{L"measure pixels",L"Ruler"}}){
         palette.query=example.first;palette.collect();searches++;
         if(palette.rows.empty()||palette.rows.front().op!=example.second){

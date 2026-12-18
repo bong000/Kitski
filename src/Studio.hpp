@@ -469,7 +469,7 @@ struct View {
         RegisterClassW(&c);
         DWORD style=popup?WS_POPUP:Flow::frameStyle|WS_CLIPCHILDREN;
         if(resizable)style|=WS_MAXIMIZEBOX;
-        scaled=sheet||title==L"Oryn Portal"||title==L"Oryn Recording";
+        scaled=sheet||title==L"Oryn Recording";
         POINT point{x,y};if(!popup)GetCursorPos(&point);
         auto display=MonitorFromPoint(point,MONITOR_DEFAULTTONEAREST);
         if(scaled){

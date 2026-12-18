@@ -137,7 +137,7 @@ static int checks(bool office){
         log<<"capture, coaching toolbar passed"<<endl;
         if(fs::exists(dir/L"sample.heic"))log<<"HEIC width "<<load(dir/L"sample.heic")->GetWidth()<<endl;
         auto original=hashFile(src);require(original.size()==64,L"SHA256");
-        for(Str op:{L"PNG",L"JPG",L"TIFF",L"BMP",L"WebP",L"AVIF",L"Resize",L"Square",L"Rotate",L"Mirror",L"Mono",L"Compress",L"Collage",L"Shield",L"PDF"}){
+        for(Str op:{L"PNG",L"JPG",L"TIFF",L"BMP",L"WebP",L"AVIF",L"Resize",L"Rotate",L"Mirror",L"Mono",L"Compress",L"Collage",L"PDF"}){
             Conversion job;job.op=op;job.arg=op==L"Resize"?L"480":L"0.013";job.files={src};if(op==L"PDF"||op==L"Collage")job.files.push_back(src);
             job.process();auto file=job.outputs.front().temp;
             if(op==L"PDF"){
@@ -150,7 +150,7 @@ static int checks(bool office){
                     require((preview.hit(133,400)==3)==(pages>1),L"PDF navigation");
                     savePic(out,dir/(pages==1?L"Look.png":L"LookPages.png"));
                 }
-                for(Str action:{L"Merge",L"Pages",L"Sign",L"Text",L"Split",L"Images",L"PNG",L"JPG",L"Contact",L"Rotate",L"Shield"}){
+                for(Str action:{L"Merge",L"Pages",L"Sign",L"Text",L"Split",L"Images",L"PNG",L"JPG",L"Contact",L"Rotate"}){
                     Conversion pdf;pdf.op=action;pdf.files={file};if(action==L"Merge")pdf.files.push_back(file);
                     pdf.arg=L"2,1";pdf.signature=pic;pdf.process();
                     if(action==L"Contact")require(load(pdf.outputs[0].temp)->GetWidth()==1040,L"Page grid");
@@ -162,7 +162,6 @@ static int checks(bool office){
                         savePic(image,dir/L"Conversion.png");
                         require(review.hit(600,310)==1&&review.hit(645,310)==2&&review.hit(555,310)==7,L"Review controls");
                     }
-                    if(action==L"Shield")require(PDF::Doc(pdf.outputs.front().temp).count()==2,L"Flattened PDF");
                     if(action==L"Merge")require(PDF::Doc(pdf.outputs.front().temp).count()==4,L"Merge count");
                     log<<utf8(action)<<" passed"<<endl;
                 }
@@ -181,7 +180,17 @@ static int checks(bool office){
         log<<"SVG, ZIP, JSON passed"<<endl;
         auto clip=folder/L"clip.mp4";
         require(!run(L"ffmpeg",{L"-v",L"error",L"-f",L"lavfi",L"-i",L"testsrc2=s=640x480:d=3",L"-f",L"lavfi",L"-i",L"sine=duration=3",clip}),L"Generate test clip");
-        for(Str op:{L"MP4",L"Frame",L"GIF",L"MP3",L"WAV",L"M4A",L"Compress",L"Speed",L"Trim",L"Square",L"Silent"}){
+        {
+            CropEditor video;video.source=clip;
+            video.plan.probe(clip,video.scratch.root);
+            require(bool(video.decode(1)),L"Video preview");
+            auto& p=video.plan;p.box={32,24,320,240};p.start=.5;p.end=1.7;
+            auto out=folder/L"cropped.mp4";
+            media(clip,out,true,L"Crop",L"",&p);
+            CropPlan check;check.probe(out,video.scratch.root);
+            require(check.width==320&&check.height==240&&abs(check.duration-1.2)<.1,L"Crop and trim");
+        }
+        for(Str op:{L"MP4",L"Frame",L"GIF",L"MP3",L"WAV",L"M4A",L"Compress",L"Speed",L"Trim",L"Silent"}){
             Conversion job;job.op=op;job.files={clip};job.arg=op==L"Compress"?L"0.10":op==L"Trim"?L"0,1":L"1.25";job.process();
             if(op==L"Compress")require(fs::file_size(job.outputs.front().temp)<=100000,L"Video limit");
             if(op==L"WAV"){Conversion level;level.files={job.outputs[0].temp};level.op=L"Level";level.process();log<<"Level passed"<<endl;Conversion a;a.files={job.outputs[0].temp};a.op=L"Compress";a.arg=L"0.022";a.process();require(fs::file_size(a.outputs[0].temp)<=22000,L"Audio limit");}

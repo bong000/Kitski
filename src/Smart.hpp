@@ -160,6 +160,14 @@ static bool translateOnline(const Str& input){
     return true;
 }
 #include "Translation.hpp"
+static Path importShelfClip(HWND owner,Path dir){
+    ClipEntry item;require(item.read(owner),L"Copy a screenshot or text first.");
+    return saveClip(item,dir,item.thumb?L".png":L".txt");
+}
+static void cropClip(const ClipEntry& item){
+    Temp temp;auto path=temp.root/L"Clipboard.png";savePic(item.decode(),path);
+    ConvertPanel panel;panel.clipSource=true;panel.start({path},L"Crop");
+}
 static void smartPaste(HWND h,HWND target,Path directory={}){
     auto files=clipboardFiles(h);
     Choices menu;
@@ -181,8 +189,9 @@ static void smartPaste(HWND h,HWND target,Path directory={}){
     };
     if(!directory.empty()){save(item.thumb?L".png":L".txt");return;}
     if(item.thumb){
-        int id=menu.choose(L"Smart Paste",item.value,{{L"Compress and paste",96},{L"Save PNG",21},{L"Paste recognized text",90},{L"Resize and paste",96},{L"Compress to JPEG",21},{L"Pin reference",20},{L"Copy QR contents",91},{L"Translate",99}});
+        int id=menu.choose(L"Smart Paste",item.value,{{L"Compress and paste",96},{L"Save PNG",21},{L"Paste recognized text",90},{L"Resize and paste",96},{L"Compress to JPEG",21},{L"Pin reference",20},{L"Copy QR contents",91},{L"Translate",99},{L"Crop",96}});
         if(id<0)return;
+        if(id==8){cropClip(item);return;}
         if(id==0){compressScreenshot(h,target,item,true);return;}
         --id;
         if(id==0){save(L".png");return;}

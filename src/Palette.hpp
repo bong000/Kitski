@@ -113,8 +113,6 @@ struct Palette {
         add(L"Laser",L"Laser pointer",L"Annotate",L"Live Ink");
         add(L"Board",L"Whiteboard",L"Annotate",L"Live Ink");
         add(L"FadeInk",L"Fading ink",L"Annotate",L"Live Ink",L"temporary");
-        add(L"Workspace",L"Workspace",L"Workspace",L"Files",L"temporary project shelf");
-        add(L"Portal",L"File Portal",L"Portal",L"Files",L"drag transfer");
         add(L"Browse",L"Browse files",L"Browse",L"Files",L"choose open");
         add(L"Keys",L"Shortcuts",L"Keys",L"Oryn",L"hotkeys keyboard bindings remap shortcut change ring enable");
         add(L"Mixer",L"Audio mixer",L"Mixer",Keys::hint(Protocol::Mixer),L"sound app session mute volume speaker headphones output device");
@@ -137,8 +135,8 @@ struct Palette {
             if(wstring(op)==L"Rename"&&kind==L"Folders"&&files.size()>1)use=false;
             add(use?wstring(op):L"Pick:"+wstring(op),label,op,use?L"Selection":L"Choose files",keywords+L" "+type);
         };
-        file(L"Shield",L"Share Shield",L"Images PDF",L"metadata strip privacy remove exif location gps clean photos");
         file(L"Cutout",L"Remove background",L"Images",L"cutout isolate subject transparent background remover");
+        add(L"CropClipboard",L"Crop clipboard image",L"Crop",L"Clipboard",L"crop screenshot");
         add(L"CutClipboard",L"Remove clipboard background",L"Cutout",L"Clipboard",L"cutout paste screenshot transparent image");
         add(L"Signature",L"Saved signature",L"Sign",L"Oryn",L"handwriting draw save reuse copy signature");
         file(L"Compare",L"Compare images",L"Images",L"slider difference");
@@ -149,7 +147,7 @@ struct Palette {
         file(L"Mono",L"Grayscale",L"Images",L"greyscale monochrome");
         file(L"Rotate",L"Rotate",L"Images PDF Video");
         file(L"Mirror",L"Mirror",L"Images Video",L"flip");
-        file(L"Square",L"Square crop",L"Images Video");
+        file(L"Crop",L"Crop",L"Images Video",L"square aspect ratio trim video cut crop and trim");
         file(L"Pin",L"Pin image",L"Images",L"reference floating");
         file(L"OCR",L"Extract image text",L"Images",L"ocr");
         file(L"Scan",L"Read QR from image",L"Images",L"scan");

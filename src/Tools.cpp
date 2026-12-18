@@ -5,7 +5,6 @@
 using Files=vector<Str>;
 #include "Explorer.hpp"
 #include "Smart.hpp"
-#include "Portal.hpp"
 #include "Selected.hpp"
 static HWND host,receiver;
 static int active=0;
@@ -30,22 +29,34 @@ static void dispatch(int command,Str payload){
         if(!SignPad::supported(paths))paths.clear();
         computing=true;safe([&]{ConvertPanel().start(paths,L"Sign");});computing=false;return;
     }
-    if(op==L"CutClipboard"){
+    if(op==L"CropClipboard"||op==L"CutClipboard"){
         require(!computing,L"Another conversion is in progress.");
         ClipEntry image;require(image.read(receiver)&&image.thumb,L"Copy an image first.");
         Temp tmp;auto path=tmp.root/L"Clipboard.png";savePic(image.decode(),path);
-        computing=true;safe([&]{ConvertPanel panel;panel.clipSource=true;panel.start({path},L"Cutout");});computing=false;return;
+        computing=true;safe([&]{ConvertPanel panel;panel.clipSource=true;panel.start({path},op==L"CropClipboard"?L"Crop":L"Cutout");});computing=false;return;
     }
     if(op==L"Compress"&&paths.empty()){require(!computing,L"Another conversion is in progress.");standaloneCompress(receiver,target);return;}
+    if(op==L"Pick:Crop"){
+        require(!computing,L"Another conversion is in progress.");
+        int from=CompressSource().choose(L"Crop",L"Image or video",{{L"From clipboard    Ctrl+V",22},{L"Choose files",82}});
+        if(from<0)return;
+        if(!from){
+            paths=clipboardFiles(receiver);
+            if(paths.empty()){
+                ClipEntry item;require(item.read(receiver)&&item.thumb,L"Copy an image or media files first.");
+                cropClip(item);return;
+            }
+            op=L"Crop";
+        }
+    }
     if(op.rfind(L"Pick:",0)==0){
         op.erase(0,5);paths=pick();if(paths.empty())return;
         auto type=matchesType(paths.front());
         auto is=[&](const Str& options){return (L" "+options+L" ").find(L" "+op+L" ")!=Str::npos;};
-        if(is(L"Cutout Shield Compare Resize Collage Mono Rotate Mirror Square Pin OCR Scan Pixels Merge Split Pages Contact Text Trim Speed Silent Reverse Level")){
+        if(is(L"Cutout Compare Resize Collage Mono Rotate Mirror Crop Pin OCR Scan Pixels Merge Split Pages Contact Text Trim Speed Silent Reverse Level")){
             for(auto& p:paths)require(matchesType(p)==type,L"Choose files of the same kind.");
-            if(op==L"Shield")require(type==L"PDF"||type==L"Images",L"Choose images or PDFs.");
-            else if(op==L"Rotate")require(type==L"PDF"||type==L"Images"||type==L"Video",L"Choose images, video or PDFs.");
-            else if(is(L"Mirror Square"))require(type==L"Images"||type==L"Video",L"Choose images or video.");
+            if(op==L"Rotate")require(type==L"PDF"||type==L"Images"||type==L"Video",L"Choose images, video or PDFs.");
+            else if(is(L"Mirror Crop"))require(type==L"Images"||type==L"Video",L"Choose images or video.");
             else if(is(L"Merge Split Pages Contact Text"))require(type==L"PDF",L"Choose PDF files.");
             else if(is(L"Trim Speed"))require(type==L"Video"||type==L"Audio",L"Choose audio or video.");
             else if(is(L"Silent Reverse"))require(type==L"Video",L"Choose video files.");
@@ -68,8 +79,6 @@ static void dispatch(int command,Str payload){
         copyText(receiver,cleanURL(item.value));return;
     }
     if(op==L"Smart"){smartPaste(receiver,target);return;}
-    if(op==L"Portal"){Portal::open(paths,target);return;}
-    if(op==L"Workspace"){if(workspace){followDesktop(workspace->h,target);workspace->add(paths);}else Shelf().start(paths,true);return;}
     if(op==L"Shelf"){park(paths);return;}
     if(op==L"Clipboard"){if(Clips::activeWindow)SetForegroundWindow(Clips::activeWindow);else Clips().start();return;}
     if(op==L"Universal"){

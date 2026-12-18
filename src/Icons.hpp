@@ -9,8 +9,6 @@ static const char* outline(const std::wstring& k){
     if(k==L"Music")return "M9 17V5L21 2V14 M9 8L21 5 M9 17A3.5 2.8 0 1 1 2 17 A3.5 2.8 0 1 1 9 17 M21 14A3.5 2.8 0 1 1 14 14 A3.5 2.8 0 1 1 21 14";
     if(k==L"Smart"||k==L"PasteFile")return "M7 4H4V21H19V14 M8 2H15V6H8Z M8 11H13 M8 15H12 M18 7V13 M15 10H21";
     if(k==L"Translate")return "M2 5H15 M8.5 2V5 M12.5 5Q11 13 3 17 M5 8Q7 12 11 14 M12 22L17 10L22 22 M14 18H20";
-    if(k==L"Portal")return "M8 3H3V21H8 M16 3H21V21H16 M6 12H17L13 8 M17 12L13 16";
-    if(k==L"Workspace")return "M2 8L12 3L22 8L12 13Z M2 12L12 17L22 12 M2 16L12 21L22 16";
     if(k==L"Ruler")return "M2 16L16 2L22 8L8 22Z M6 12L9 15 M10 8L13 11 M14 4L17 7";
     if(k==L"Shield")return "M12 2L21 6L20 14Q18 19 12 22Q6 19 4 14L3 6Z M8 12L11 15L16 9";
     if(k==L"Compare")return "M12 2V22 M9 5H3V19H9 M15 5H21V19H15";
@@ -49,7 +47,7 @@ static const char* outline(const std::wstring& k){
     if(k==L"Convert")return "M3 8H21L16.5 3.5 M21 16H3L7.5 20.5";
     if(k==L"Minify"||k==L"Compress")return "M3 3L10 10 M4 10H10V4 M21 21L14 14 M14 20V14H20 M15 4H20V9 M4 15V20H9";
     if(k==L"Resize")return "M3 13V19Q3 21 5 21H11 M21 11V5Q21 3 19 3H13 M4 20L20 4";
-    if(k==L"Square")return "M6 2V16Q6 18 8 18H22 M2 6H16Q18 6 18 8V22";
+    if(k==L"Crop")return "M6 2V16Q6 18 8 18H22 M2 6H16Q18 6 18 8V22";
     if(k==L"Reopen"||k==L"Rotate")return "M20 10A8.25 8.25 0 1 0 16 19 M20 4V10H14";
     if(k==L"Mirror")return "M12 2V22 M8 5L2 18H8Z M16 5L22 18H16Z";
     if(k==L"Mono")return "M12 3A9 9 0 1 0 12 21A9 9 0 1 0 12 3Z M12 3V21 M15 5V19 M18 7V17";

@@ -17,6 +17,48 @@ static int checksHidden(){
     catch(const Str& e){if(e.find(L"external resources")==Str::npos)throw;}
     std::cout<<"Office relationship filtering OK\n";
     ToolTypography type;
+    {
+        CropEditor edit;edit.W=820;edit.H=548;
+        edit.plan.width=640;edit.plan.height=480;edit.plan.reset();
+        edit.preview=canvas(640,480);
+        auto view=canvas(edit.W,edit.H);Graphics g(view.get());
+        edit.draw(g);edit.ratio=2;edit.resetBox();
+        require(edit.plan.box.Equals(Rect(80,0,480,480)),L"Square crop");
+        edit.click(3);edit.click(4);edit.plan.validate();
+        require(edit.plan.box.Equals(Rect(0,80,480,480)),L"Crop orientation");
+        edit.click(5);
+        for(int i=0;i<7;++i){
+            edit.ratio=i;edit.resetBox();
+            for(int edge:{1,2,4,8,5,6,9,10,16}){
+                edit.drag=edge;edit.initial=edit.plan.box;edit.origin={200,200};
+                for(int x:{-300,20,175,229,460,990}){
+                    edit.move(x,400-x);edit.plan.validate();
+                }
+                edit.resetBox();
+            }
+        }
+        edit.plan.box={80,60,320,240};
+        Temp samples;
+        auto image=samples.root/L"fixture.png";
+        savePic(canvas(2048,1024),image);
+        CropPlan dims;
+        auto small=wicLoad(image,&dims);
+        require(small&&small->GetWidth()==1024&&dims.width==2048&&dims.height==1024,L"Scaled crop preview");
+        auto result=edit.plan.image(canvas(320,240));
+        require(result->GetWidth()==160&&result->GetHeight()==120,L"Relative batch crop");
+        auto rejects=[](CropPlan bad){
+            try{bad.validate();}catch(const Str&){return true;}return false;
+        };
+        auto invalid=edit.plan;invalid.box.X=INT_MAX;
+        require(rejects(invalid),L"Crop overflow");
+        invalid=edit.plan;invalid.duration=5;invalid.start=4;invalid.end=3;
+        require(rejects(invalid),L"Reversed trim");
+        invalid.end=NAN;require(rejects(invalid),L"Nonfinite trim");
+        Shelf collection;collection.paths={L"persistent"};collection.switchShelf();
+        collection.paths={L"temporary"};collection.switchShelf();
+        require(collection.paths[0]==L"persistent"&&collection.other[0]==L"temporary",L"Shelf isolation");
+        std::cout<<"Crop geometry, batch scaling, invalid ranges and shelf isolation OK\n";
+    }
     Probe v;v.create(L"Oryn probe",280,124);
     v.animating=true;
     for(int dpi:{96,120,144,192,96}){

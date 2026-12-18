@@ -7,16 +7,17 @@ struct Appearance {
     bool adaptive=true,follow=false,reduced=false;
     int hue=0;
     DWORD custom=0x91d5ff;
+    bool highlight=false;
     static constexpr unsigned colors[2][8]={
         {0x91d5ff,0xb8afff,0xfca6d7,0xffa28f,0xffcf76,0x9be69a,0x6ce4cf,0xe3e5eb},
         {0x00579e,0x5f40af,0x9a2066,0xab3926,0x835000,0x23632b,0x00665b,0x414650}
     };
     unsigned accent(bool light)const{return hue==8?custom:colors[light][hue];}
     static constexpr LPCWSTR key=AppPaths::key;
-    DWORD encode()const{return style|(transparency<<8)|(adaptive<<16)|(follow<<17)|(reduced<<18)|(hue<<19);}
+    DWORD encode()const{return style|(transparency<<8)|(adaptive<<16)|(follow<<17)|(reduced<<18)|(hue<<19)|(highlight<<23);}
     static Appearance decode(DWORD d){
-        if((d&255)>Solid||((d>>8)&255)>100||(d>>19)>8)return {};
-        return {int(d&255),int((d>>8)&255),bool(d&65536),bool(d&131072),bool(d&262144),int(d>>19)};
+        if((d&255)>Solid||((d>>8)&255)>100||((d>>19)&15)>8||(d>>24))return {};
+        return {int(d&255),int((d>>8)&255),bool(d&65536),bool(d&131072),bool(d&262144),int((d>>19)&15),0x91d5ff,bool(d&(1u<<23))};
     }
     static Appearance read(){
         DWORD d,size=sizeof d;

@@ -181,11 +181,12 @@ struct AppearancePanel {
             rt->DrawEllipse(Ellipse(Point2F(380,317),15,15),canvas.color(muted),1.4f);
         if(picking){drawColor(fg,muted);canvas.end();return;}
         line(30,394,354,ColorF(preview.light?0xd4d6df:0x373942),1);
-        const wchar_t* options[]={L"Adaptive contrast",L"Follow system appearance",L"Reduce transparency"};
-        bool on[]={prefs.adaptive,prefs.follow,prefs.reduced};
-        for(int i=0;i<3;i++){
-            float y=384+47*i;
-            bool over=hot==6+i||focusId==6+i;
+        const wchar_t* options[]={L"Adaptive contrast",L"Follow system appearance",L"Reduce transparency",L"Highlight background"};
+        bool on[]={prefs.adaptive,prefs.follow,prefs.reduced,prefs.highlight};
+        for(int i=0;i<4;i++){
+            float y=376+37*i;
+            int id=i==3?19:6+i;
+            bool over=hot==id||focusId==id;
             text(options[i],30,y,fg);
             line(362,383,y,on[i]?accent:over?dim:ColorF(0x636570),20);
             disc(on[i]?383:362,y,over?8:7,on[i]?ColorF(preview.light?0xffffff:0x19222d):ColorF(0xfafafa));
@@ -205,7 +206,7 @@ struct AppearancePanel {
             if(y<=457)return 71;
             return x<151?72:x<192?73:x<312?-1:x<356?74:75;
         }
-        if(y>=361&&y<502)return 6+int((y-361)/47);
+        if(y>=358&&y<506)return y>=469?19:6+int((y-358)/37);
         return -1;
     }
     void commit(){
@@ -251,6 +252,7 @@ struct AppearancePanel {
         if(id==6)prefs.adaptive=!prefs.adaptive;
         if(id==7)prefs.follow=!prefs.follow;
         if(id==8)prefs.reduced=!prefs.reduced;
+        if(id==19)prefs.highlight=!prefs.highlight;
         update(id==7);commit();
     }
     void slide(int value){
@@ -356,7 +358,9 @@ struct AppearancePanel {
             auto& f=p->focusId;
             if(wParam==VK_ESCAPE){p->transition(true);return 0;}
             if(wParam==VK_TAB){
-                f=f<0?0:(f+(GetKeyState(VK_SHIFT)<0?18:1))%19;
+                constexpr int order[]={0,1,2,3,4,5,10,11,12,13,14,15,16,17,18,6,7,8,19,9};
+                auto pos=std::find(std::begin(order),std::end(order),f)-std::begin(order);
+                f=order[(pos+(GetKeyState(VK_SHIFT)<0?19:pos==20?0:1))%20];
                 InvalidateRect(hwnd,nullptr,FALSE);
             }
             if(wParam==VK_RETURN||wParam==VK_SPACE)p->activate(f);
@@ -432,7 +436,7 @@ static int testAppearance(){
     {std::ofstream f("checks/accent.bgra",std::ios::binary);
     for(int y=0;y<p.h;y++)f.write((char*)p.canvas.bits+y*p.canvas.side*4,p.w*4);}
     p.endColor(false);if(p.prefs.hue!=7)return 20;
-    if(p.hit(64,107)!=0||p.hit(360,107)!=4||p.hit(375,478)!=8)return 2;
+    if(p.hit(64,107)!=0||p.hit(360,107)!=4||p.hit(375,450)!=8||p.hit(375,487)!=19)return 2;
     for(int i=0;i<=4;i++){
         p.prefs=Appearance{};p.prefs.style=i;
         if(Appearance::decode(p.prefs.encode()).encode()!=p.prefs.encode())return 3;
@@ -442,15 +446,21 @@ static int testAppearance(){
         for(int y=0;y<p.h;y++)f.write((char*)p.canvas.bits+y*p.canvas.side*4,p.w*4);
         if(!f)return 5;
         if((i==0||i==4)&&p.preview.finish)return 6;
-        for(int percent:{0,33,100})for(int flags=0;flags<8;flags++){
+        for(int percent:{0,33,100})for(int flags=0;flags<16;flags++){
             Appearance choice{i,percent,bool(flags&1),bool(flags&2),bool(flags&4)};
+            choice.highlight=bool(flags&8);
             auto decoded=Appearance::decode(choice.encode());
             if(decoded.encode()!=choice.encode())return 7;
             p.preview.theme(decoded);p.preview.prepare(p.wave.data());
             bool solid=p.preview.systemOpaque||i==4||!percent||choice.reduced;
             if(p.preview.opaque!=solid||(solid&&p.preview.finish))return 8;
+            if(i==Appearance::Smoke&&p.preview.finish)return 21;
             p.preview.begin(!solid);p.preview.center(L"",L"");GdiFlush();
             auto bits=(DWORD*)p.preview.bits;
+            if(!solid&&choice.adaptive&&i==Appearance::Liquid){
+                int inner=bits[180*360+236]>>24,outer=bits[180*360+296]>>24;
+                if(abs(inner-outer)>4)return 22;
+            }
             if(bits[0]||bits[359]||bits[359*360]||bits[360*360-1])return 9;
             if(solid&&(bits[180*360+180]>>24)!=255)return 10;
         }

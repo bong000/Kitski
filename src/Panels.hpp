@@ -17,19 +17,9 @@ static Pic sampleImage(Path file,int page=0){
     return {};
 }
 #include "Convenience.hpp"
+#include "CropEditor.hpp"
 struct ConvertPanel:ToolView{
     int lastProgress=-1;
-    void shieldPreview(Graphics& g){
-        const auto& out=job.outputs[index];
-        if(after)fit(g,after,{0,50,W,H-108});
-        else text(g,L"Preview unavailable",{0,50,W,H-108},15,Color::White,false,true);
-        text(g,(out.pages?L"Image-only PDF    ":L"Clean PNG    ")+sizeText(destSize),{16,H-48,240,36},14,muted);
-        if(out.pages>1){
-            toolChip(*this,g,10,80,{W/2-85,H-47,32,34},false,3);
-            text(g,to_wstring(out.page+1)+L" of "+to_wstring(out.pages),{W/2-53,H-47,106,34},13,ink,false,true);
-            toolChip(*this,g,11,81,{W/2+53,H-47,32,34},false,3);
-        }
-    }
     float divider=.5f;
     bool sliding=false,original=false;
     bool compare()const{return done&&!saving&&before&&after&&job.op==L"Compress"&&job.error.empty();}
@@ -62,7 +52,10 @@ struct ConvertPanel:ToolView{
     void preview(){
         original=false;leftSample.reset();rightSample.reset();before.reset();after.reset();auto& pair=job.outputs[index];
         sourceSize=fs::file_size(pair.src);destSize=fs::file_size(pair.temp);
-        try{if(job.op!=L"Shield")before=sampleImage(job.prepared.count(pair.src)?job.prepared[pair.src]:pair.src,pair.page);after=sampleImage(pair.temp,pair.page);}catch(...){}
+        try{
+            if(job.op!=L"Crop")before=sampleImage(job.prepared.count(pair.src)?job.prepared[pair.src]:pair.src,pair.page);
+            after=sampleImage(pair.temp,pair.page);
+        }catch(...){}
         if(compare()&&before&&after&&before->GetWidth()&&after->GetWidth()&&before->GetHeight()&&after->GetHeight()){
             auto sample=[&](Pic image){
                 float scale=min(float(W)/image->GetWidth(),float(H-108)/image->GetHeight());
@@ -114,8 +107,11 @@ struct ConvertPanel:ToolView{
         }
         int bottom=H-58;
         SolidBrush surface(Color(255,18,19,22));g.FillRectangle(&surface,0,50,W,bottom-50);
-        if(job.op==L"Shield")shieldPreview(g);
-        else if(compare()||(job.op==L"Cutout"&&before&&after)){
+        if(job.op==L"Crop"){
+            if(after)fit(g,after,{0,50,W,bottom-50});
+            else text(g,L"Preview unavailable",{0,50,W,bottom-50},15,Color::White,false,true);
+            text(g,sizeText(destSize),{18,bottom+10,180,38},14,muted);
+        }else if(compare()||(job.op==L"Cutout"&&before&&after)){
             Rect area(0,50,W,bottom-50);
             if(compare()){
                 comparison(g,area);
@@ -152,13 +148,6 @@ struct ConvertPanel:ToolView{
     void click(int id)override{
         if(id==1){close();return;}
         if(!done||job.outputs.empty()||!job.error.empty())return;
-        if(job.op==L"Shield"&&!saving){
-            if(id==10||id==11){
-                auto& out=job.outputs[index];int n=out.pages;
-                if(n>1){out.page=(out.page+n+(id==10?-1:1))%n;preview();}
-                return;
-            }
-        }
         if(id==8){original=!original;repaint();return;}
         if(id==7&&!success){
             auto& pair=job.outputs[index];
@@ -188,8 +177,7 @@ struct ConvertPanel:ToolView{
             if(w=='C'&&GetKeyState(VK_CONTROL)<0){click(7);return 0;}
             if(w=='S'&&GetKeyState(VK_CONTROL)<0){click(2);return 0;}
             if(w==VK_LEFT||w==VK_RIGHT){
-                bool pages=job.op==L"Shield"&&job.outputs[index].pages>1&&GetKeyState(VK_CONTROL)>=0;
-                click((pages?10:3)+(w==VK_RIGHT));return 0;
+                click(3+(w==VK_RIGHT));return 0;
             }
         }
         if(m==WM_TIMER){if(w==1&&lastProgress!=job.current.load())repaint();return 0;}
@@ -205,6 +193,8 @@ struct ConvertPanel:ToolView{
         return View::message(m,w,l);
     }
     void start(Items files,Str op){
+        if((op==L"Trim"&&!files.empty()&&matchesType(files.front())==L"Video"))op=L"Crop";
+        if(op==L"Crop"&&!CropEditor().edit(files,job.framing))return;
         job.files=files;job.op=op;
         if(op==L"Sign"){
             cancelled=false;
@@ -225,7 +215,7 @@ struct ConvertPanel:ToolView{
         if(op==L"Pages")job.arg=Prompt().ask(L"Page order (1, 4-6, 3)",L"1");
         if(op==L"Speed")job.arg=Prompt().ask(L"Speed (0.5 to 2)",L"1.5");
         if(op==L"Trim")job.arg=Prompt().ask(L"Start and duration in seconds",L"0,10");
-        create(op==L"Shield"?(matchesType(files.front())==L"PDF"?L"Oryn Share Shield (image-only PDF)":L"Oryn Share Shield (clean PNG)"):L"Oryn Conversion",688,op==L"Shield"?512:(op==L"Compress"||op==L"Cutout")?446:342);run(false);loop();
+        create(L"Oryn Conversion",688,(op==L"Compress"||op==L"Cutout"||op==L"Crop")?446:342);run(false);loop();
     }
 };
 struct FormatChoice:View{
@@ -481,8 +471,8 @@ static void followDesktop(HWND h,HWND foreground){
     if(foreground&&SUCCEEDED(CoCreateInstance(cls,nullptr,CLSCTX_ALL,id,(void**)manager.GetAddressOf()))&&
        SUCCEEDED(manager->GetWindowDesktopId(foreground,&desktop)))manager->MoveWindowToDesktop(h,desktop);
 }
-static Shelf *shelf=nullptr,*workspace=nullptr;
-static Path captureWorkspace(Path dir);
+static Shelf *shelf=nullptr;
+static Path importShelfClip(HWND owner,Path dir);
 
 struct Shelf:ToolView{
     // Keep just the visible thumbnails. Resolve them on one short-lived COM worker.
@@ -523,7 +513,7 @@ struct Shelf:ToolView{
         if(id==1)return L"Add files";
         if(id>=100000)return L"Remove from shelf";
         if(id==4)return L"Rename files";
-        if(id==5)return L"Share Shield";
+        if(id==5)return temporary?L"Return to saved shelf":L"Temporary shelf";
         if(id==6)return L"Add from clipboard";
         if(id==7)return L"Compare images";
         if(id==2)return L"Copy all";
@@ -531,6 +521,7 @@ struct Shelf:ToolView{
         return {};
     }
     static constexpr int shelfWidth=444;
+    Items other;
     bool temporary=false;set<Path> selection;unique_ptr<Temp> scratch;
     Items chosen(){
         if(selection.empty())return paths;
@@ -565,7 +556,8 @@ struct Shelf:ToolView{
             stroke.SetColor(tint);g.DrawLine(&stroke,-7,-13,7,-13);g.DrawLine(&stroke,0,-20,0,-6);
             g.Restore(state);
             text(g,L"Add files",{x-66,92,132,32},15,hover==1?tint:ink,true,true);
-            if(temporary)toolChip(*this,g,6,83,{W-50,H-50,32,34},false,3);
+            toolChip(*this,g,5,98,{12,H-50,32,34},temporary,3);
+            toolChip(*this,g,6,83,{W-50,H-50,32,34},false,3);
             return;
         }
         top=clamp(top,0,max(0,int(paths.size())-6));
@@ -600,10 +592,10 @@ struct Shelf:ToolView{
         toolChip(*this,g,1,86,{12,H-50,32,34},false,3);
         auto picked=chosen();int x=W-126;
         auto feature=[&](int action,int symbol){toolChip(*this,g,action,symbol,{x,H-50,32,34},false,3);x-=40;};
-        if(temporary)feature(6,83);
+        toolChip(*this,g,5,98,{52,H-50,32,34},temporary,3);
+        feature(6,83);
         feature(4,Type);
         auto is=[&](Str type){return !picked.empty()&&all_of(picked.begin(),picked.end(),[&](auto& f){return PathMatchSpecW(f.filename().c_str(),type==L"PDF"?L"*.pdf":L"*.png;*.jpg;*.jpeg;*.webp;*.heic;*.avif;*.bmp;*.tiff");});};
-        if(is(L"PDF")||is(L"Images"))feature(5,92);
         if(picked.size()==2&&is(L"Images"))feature(7,96);
         toolChip(*this,g,2,22,{W-86,H-50,32,34},false,3);
         toolChip(*this,g,3,33,{W-48,H-50,32,34},false,3);
@@ -616,8 +608,13 @@ struct Shelf:ToolView{
             for(auto& p:paths)for(size_t i=0;i<old.size();i++)if(p==old[i]){p=renamed[i];break;}
             selection.clear();persist();
         }
-        if(id==5)ConvertPanel().start(chosen(),L"Shield");
-        if(id==6&&scratch)add({captureWorkspace(scratch->root)});
+        if(id==5)switchShelf();
+        if(id==6){
+            if(!scratch)scratch=make_unique<Temp>();
+            auto imported=importShelfClip(h,scratch->root);
+            if(!temporary)switchShelf();
+            add({imported});
+        }
         if(id==7)Compare().start(chosen());
         if(id>=100&&id<100000&&id-100<int(paths.size())&&GetKeyState(VK_CONTROL)<0){
             auto p=paths[id-100];if(!selection.erase(p))selection.insert(p);repaint();
@@ -648,12 +645,11 @@ struct Shelf:ToolView{
         }
         return View::message(m,w,l);
     }
-    void start(Items items,bool session=false){
-        temporary=session;
-        if(temporary){
-            scratch=make_unique<Temp>();create(L"Oryn Workspace",shelfWidth,preferredHeight());DragAcceptFiles(h,TRUE);
-            add(items);workspace=this;loop();workspace=nullptr;return;
-        }
+    void switchShelf(){
+        temporary=!temporary;paths.swap(other);selection.clear();top=0;drag=-1;
+        resizeShelf();repaint();
+    }
+    void start(Items items){
         wchar_t local[MAX_PATH];SHGetFolderPathW(nullptr,CSIDL_LOCAL_APPDATA,nullptr,0,local);save=Path(local)/L"Oryn"/L"shelf.txt";
         fs::create_directories(save.parent_path());
         if(fs::exists(save))for(auto s:split(readText(save),'\n')){if(!s.empty()&&s.back()=='\r')s.pop_back();if(!s.empty())paths.emplace_back(s);}

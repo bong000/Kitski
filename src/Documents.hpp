@@ -118,17 +118,6 @@ struct Doc{
         Str s(n*2+2,0);if(n)lib.FPDFText_GetText(body,0,n,s.data());s.resize(wcslen(s.c_str()));
         lib.FPDFText_ClosePage(body);lib.FPDF_ClosePage(page);return s;
     }
-    void flatCopy(Path dest){
-        Doc output;
-        for(int i=0;i<count();i++){
-            checkpoint();auto page=api().FPDF_LoadPage(doc,i);require(page,L"Invalid page.");
-            double w=api().FPDF_GetPageWidth(page),h=api().FPDF_GetPageHeight(page);
-            api().FPDF_ClosePage(page);
-            auto pixels=render(i,2200);
-            output.insert(pixels,false,w,h);
-        }
-        output.save(dest);
-    }
     void rotate(){
         for(int i=0;i<count();i++){
             auto page=api().FPDF_LoadPage(doc,i);require(page,L"Invalid page.");

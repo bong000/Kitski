@@ -35,7 +35,7 @@ static Path binary(Str name){
     }
     throw Str(L"Cannot find ")+name+L".exe. Install it on PATH or place it beside Oryn.";
 }
-static int run(const Str& program,const Args& args,Path output={},Path dir={}){
+static int run(const Str& program,const Args& args,Path output={},Path dir={},DWORD timeout=0){
     checkpoint();auto exe=binary(program);Str cmd=quote(exe);
     for(auto& arg:args)cmd+=L" "+quote(arg);
     STARTUPINFOW si{sizeof si};PROCESS_INFORMATION pi{};HANDLE sink=nullptr;
@@ -50,38 +50,66 @@ static int run(const Str& program,const Args& args,Path output={},Path dir={}){
         CreateProcessW(exe.c_str(),cmd.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,cwd,&si,&pi);
     if(sink)CloseHandle(sink);require(ok,L"Could not start "+program);
     CloseHandle(pi.hThread);
-    while(WaitForSingleObject(pi.hProcess,60)==WAIT_TIMEOUT)if(cancelled){TerminateProcess(pi.hProcess,1);WaitForSingleObject(pi.hProcess,3000);break;}
+    auto started=GetTickCount64();
+    while(WaitForSingleObject(pi.hProcess,60)==WAIT_TIMEOUT){
+        if(cancelled||(timeout&&GetTickCount64()-started>=timeout)){
+            TerminateProcess(pi.hProcess,1);WaitForSingleObject(pi.hProcess,3000);break;
+        }
+    }
     DWORD exit=1;GetExitCodeProcess(pi.hProcess,&exit);CloseHandle(pi.hProcess);checkpoint();return int(exit);
 }
 static int ff(Path in,Args flags,Path out){
     Args args={L"-nostdin",L"-v",L"error",L"-y",L"-protocol_whitelist",L"file,pipe",L"-i",in};
     args.insert(args.end(),flags.begin(),flags.end());args.push_back(out);return run(L"ffmpeg",args);
 }
-static Pic wicLoad(const Path& p){
+static double number(Str,double,double);
+#include "CropPlan.hpp"
+static Pic wicLoad(const Path& p,CropPlan* geometry=nullptr){
     ComPtr<IWICImagingFactory> factory;ComPtr<IWICBitmapDecoder> decoder;ComPtr<IWICBitmapFrameDecode> frame;ComPtr<IWICFormatConverter> conv;
     if(FAILED(CoCreateInstance(CLSID_WICImagingFactory,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&factory)))||
        FAILED(factory->CreateDecoderFromFilename(p.c_str(),nullptr,GENERIC_READ,WICDecodeMetadataCacheOnDemand,&decoder))||
        FAILED(decoder->GetFrame(0,&frame))||FAILED(factory->CreateFormatConverter(&conv))||
        FAILED(conv->Initialize(frame.Get(),GUID_WICPixelFormat32bppBGRA,WICBitmapDitherTypeNone,nullptr,0,WICBitmapPaletteTypeCustom)))return {};
-    UINT w,h;conv->GetSize(&w,&h);auto b=canvas(w,h);BitmapData d;Rect r(0,0,w,h);
+    UINT w=0,h=0;
+    if(FAILED(conv->GetSize(&w,&h)))return {};
+    ComPtr<IWICBitmapScaler> scaler;
+    IWICBitmapSource* pixels=conv.Get();
+    if(geometry){
+        geometry->width=w;geometry->height=h;geometry->reset();geometry->validate();
+        double scale=min(1024./w,768./h);
+        if(scale<1){
+            w=max(1u,UINT(w*scale));h=max(1u,UINT(h*scale));
+            if(FAILED(factory->CreateBitmapScaler(&scaler))||
+               FAILED(scaler->Initialize(conv.Get(),w,h,WICBitmapInterpolationModeLinear)))return {};
+            pixels=scaler.Get();
+        }
+    }
+    auto b=canvas(w,h);BitmapData d;Rect r(0,0,w,h);
     if(b->LockBits(&r,ImageLockModeWrite,PixelFormat32bppARGB,&d)!=Ok)return {};
-    auto hr=conv->CopyPixels(nullptr,d.Stride,h*d.Stride,(BYTE*)d.Scan0);b->UnlockBits(&d);
+    auto hr=pixels->CopyPixels(nullptr,d.Stride,h*d.Stride,(BYTE*)d.Scan0);b->UnlockBits(&d);
     if(FAILED(hr))return {};
     ComPtr<IWICMetadataQueryReader> reader;
     if(SUCCEEDED(frame->GetMetadataQueryReader(&reader))){
         PROPVARIANT v={};
         if(SUCCEEDED(reader->GetMetadataByName(L"/app1/ifd/{ushort=274}",&v))&&v.vt==VT_UI2&&v.uiVal>=1&&v.uiVal<=8){
+            if(geometry&&v.uiVal>=5){swap(geometry->width,geometry->height);geometry->reset();}
             int orient[]={0,0,4,2,6,5,1,7,3};b->RotateFlip((RotateFlipType)orient[v.uiVal]);
         }
         PropVariantClear(&v);
     }
     return b;
 }
-static Pic load(Path p){
+static Pic load(Path p,bool restrictImage=false){
     auto e=lower(p.extension().wstring());
     if(e!=L".svg"){auto pic=wicLoad(p);if(pic)return pic;}
     Temp t;auto png=t.root/L"input.png";
-    bool ok=e==L".svg"?run(L"resvg",{p,png})==0:ff(p,{L"-frames:v",L"1",L"-threads",L"1"},png)==0;
+    bool ok=false;
+    if(e==L".svg")ok=run(L"resvg",{p,png})==0;
+    else if(restrictImage){
+        ok=!run(L"ffmpeg",{L"-nostdin",L"-v",L"error",L"-protocol_whitelist",L"file",L"-format_whitelist",
+            L"png_pipe,jpeg_pipe,webp_pipe,bmp_pipe,tiff_pipe,gif,ico,mov",L"-max_alloc",L"268435456",
+            L"-i",p,L"-frames:v",L"1",L"-threads",L"1",png});
+    }else ok=!ff(p,{L"-frames:v",L"1",L"-threads",L"1"},png);
     auto b=ok?wicLoad(png):Pic{};
     require(bool(b),L"Cannot decode "+p.filename().wstring()+L". Check the file or its codec.");return b;
 }
@@ -117,7 +145,6 @@ static void picture(const Path& src,const Path& dst,Str op,Str arg,const Items& 
     if(op==L"Rotate")pic->RotateFlip(Rotate90FlipNone);
     if(op==L"Mirror")pic->RotateFlip(RotateNoneFlipX);
     if(op==L"Resize"){int nw=int(number(arg,1,16384));pic=resizePic(pic,nw,max(1,int(round(double(h)*nw/w))));}
-    if(op==L"Square"){int n=min(w,h);pic=crop(pic,{(w-n)/2,(h-n)/2,n,n});}
     if(op==L"Mono"){
         Rect r(0,0,w,h);BitmapData data;pic->LockBits(&r,ImageLockModeRead|ImageLockModeWrite,PixelFormat32bppARGB,&data);
         for(int y=0;y<h;y++){BYTE* b=(BYTE*)data.Scan0+y*data.Stride;for(int x=0;x<w;x++,b+=4)b[0]=b[1]=b[2]=BYTE((b[0]*29+b[1]*150+b[2]*77)/256);}
@@ -138,16 +165,20 @@ static void picture(const Path& src,const Path& dst,Str op,Str arg,const Items& 
     savePic(pic,dst);
 }
 static Str codecUsed;
-static void media(Path src,Path out,bool video,Str op,Str arg){
+static void media(Path src,Path out,bool video,Str op,Str arg,const CropPlan* edit=nullptr){
     bool movie=out.extension()==L".mp4"||out.extension()==L".mov";
     Args base={L"-map_metadata",L"-1"};
     auto add=[&](Args a){base.insert(base.end(),a.begin(),a.end());};
+    if(edit){
+        require(video&&movie&&edit->duration>0,L"Expected video.");
+        add({L"-map",L"0:V:0",L"-map",L"0:a:0?",L"-map_chapters",L"-1",L"-vf",edit->filter(),
+             L"-t",to_wstring(edit->end-edit->start),L"-movflags",L"+faststart"});
+    }
     if(op==L"Trim"){auto parts=split(arg,',');require(parts.size()==2,L"Use start,duration in seconds.");number(parts[0],0,1e7);number(parts[1],.01,1e7);add({L"-ss",parts[0],L"-t",parts[1]});}
     if(op==L"Speed"){number(arg,.5,2);if(video)add({L"-vf",L"setpts=PTS/"+arg});add({L"-af",L"atempo="+arg});}
     if(op==L"Level")add({L"-af",L"loudnorm=I=-16:TP=-1.5:LRA=11",L"-ar",L"48000"});
     if(op==L"Silent")add({L"-an"});
     if(op==L"Mirror")add({L"-vf",L"hflip"});
-    if(op==L"Square")add({L"-vf",L"crop=min(iw\\,ih):min(iw\\,ih)"});
     if(op==L"Rotate")add({L"-vf",L"transpose=clock"});
     if(op==L"Reverse")add({L"-vf",L"reverse",L"-af",L"areverse"});
     if(op==L"Frame")add({L"-frames:v",L"1"});
@@ -178,7 +209,14 @@ static void media(Path src,Path out,bool video,Str op,Str arg){
             for(Str codec:{L"h264_nvenc",L"h264_qsv",L"h264_amf",L"libx264"}){
                 auto cfg=flags;cfg.insert(cfg.end(),{L"-c:v",codec,L"-pix_fmt",L"yuv420p",L"-c:a",L"aac"});
                 if(!target&&codec!=L"libx264")cfg.insert(cfg.end(),{L"-b:v",L"8M"});
-                if(!ff(src,cfg,out)){codecUsed=codec;ok=true;break;}
+                auto encode=[&]{
+                    if(!edit)return ff(src,cfg,out);
+                    auto a=CropPlan::input(src,edit->start);
+                    a.insert(a.begin(),{L"-nostdin",L"-y"});
+                    a.insert(a.end(),cfg.begin(),cfg.end());a.push_back(out);
+                    return run(L"ffmpeg",a);
+                };
+                if(!encode()){codecUsed=codec;ok=true;break;}
             }
         }else ok=ff(src,flags,out)==0;
         require(ok,L"FFmpeg could not encode "+src.filename().wstring()+L". Check its audio and video streams.");
@@ -214,6 +252,7 @@ static Str suffix(Str type,Str op){
 #include "Cutout.hpp"
 struct Conversion{
     map<Path,PDF::Stamp> stamps;map<Path,Path> prepared;
+    CropPlan framing;
     Temp work;Items files;Str op,arg;Pic signature;
     atomic<int> current{0};vector<Product> outputs;
     Str error;
@@ -224,10 +263,6 @@ struct Conversion{
     }
     void processPDF(Path f){
         PDF::Doc doc(prepared.count(f)?prepared[f]:f);
-        if(op==L"Shield"){
-            doc.flatCopy(stage(f,L".pdf",L"Flattened"));
-            outputs.back().pages=doc.count();return;
-        }
         if(op==L"Contact"){
             // Limit a sheet to twelve pages so even large PDFs use bounded memory.
             for(int start=0;start<doc.count();start+=12){
@@ -272,9 +307,12 @@ struct Conversion{
     void process(){
         for(auto& f:files){
             checkpoint();Str type=matchesType(f);
-            if(op==L"Shield"&&type==L"Images"){
-                // The decoder copies only pixels into a new canvas. Avoid a second resampling pass.
-                savePic(load(f),stage(f,L".png",L"Shield"));
+            if(op==L"Crop"){
+                if(type==L"Images")savePic(framing.image(load(f,true)),stage(f,L".png"));
+                else{
+                    require(type==L"Video"&&files.size()==1,L"Edit one video at a time.");
+                    media(f,stage(f,L".mp4"),true,op,arg,&framing);
+                }
                 current++;continue;
             }
             if(op==L"Cutout"){

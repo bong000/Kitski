@@ -13,10 +13,10 @@ constexpr Tool catalog[]={
     {L"Present",L"Present",L"Annotate"},{L"Magnify",L"Magnifier",L"Reveal"},
     {L"Spotlight",L"Spotlight",L"Focus"},{L"Laser",L"Laser",L"Annotate"},
     {L"Board",L"Whiteboard",L"Annotate"},{L"FadeInk",L"Fading ink",L"Annotate"},
-    {L"Ruler",L"Ruler",L"Ruler"},{L"Workspace",L"Workspace",L"Workspace"},
+    {L"Ruler",L"Ruler",L"Ruler"},{L"Pick:Crop",L"Crop",L"Crop"},
     {L"Plain",L"Plain text",L"Plain"},{L"Count",L"Word count",L"Count"},
     {L"Timer",L"Timer",L"Focus"},{L"Awake",L"Stay awake",L"Awake"},
-    {L"Browse",L"Browse",L"Browse"},{L"Portal",L"Portal",L"Portal"},
+    {L"Browse",L"Browse",L"Browse"},{L"QuickRecord",L"Record",L"Capture"},
     {L"Appearance",L"Appearance",L"Colour"},{L"Packs",L"Languages",L"Tools"},
     {L"Music",L"Music",L"Music"},{L"Pick:Cutout",L"Cutout",L"Cutout"},
     {L"Pick:Sign",L"Sign",L"Sign"},{L"Signature",L"Signature",L"Sign"},
@@ -24,7 +24,7 @@ constexpr Tool catalog[]={
     {L"Peek",L"Peek",L"Peek"},{L"Keys",L"Shortcuts",L"Keys"}
 };
 using Layout=std::array<BYTE,8>;
-constexpr Layout defaults={36,1,2,3,4,5,6,7};
+constexpr Layout defaults={36,1,2,3,4,32,6,7};
 static Layout current=defaults;
 static bool valid(Layout a){
     for(int i=0;i<8;i++)if(a[i]>=_countof(catalog)||std::find(a.begin(),a.begin()+i,a[i])!=a.begin()+i)return false;

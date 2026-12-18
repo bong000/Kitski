@@ -1,23 +1,17 @@
-﻿// Painter extension. Generate only the selected material, independent of monitor DPI.
+// Painter extension. Generate only the selected material, independent of monitor DPI.
 // No readbacks for contrast: bound the brightest/darkest possible composite behind text.
 void prepare(const DWORD* source=nullptr,float tilt=.54f){
     if(opaque||finish)return;
     bool lens=look.style==Appearance::Liquid;
     bool grain=look.style==Appearance::Acrylic||look.style==Appearance::Frost;
-    float floor=light?.56f:(look.style==Appearance::Smoke?.665f:look.style==Appearance::Frost?.85f:.73f);
-    float guard=look.adaptive&&alpha<floor?(floor-alpha)/(1-alpha):0;
-    if(!lens&&!grain&&!guard)return;
+    if(!lens&&!grain)return;
     std::vector<DWORD> pixels(360*360);
     unsigned seed=763;
     float up=sqrtf(1-tilt*tilt);
     for(int y=8;y<352;y++)for(int x=8;x<352;x++){
         float dx=x-179.5f,dy=y-179.5f,r=sqrtf(dx*dx+dy*dy);
         if(r>171.5f)continue;
-        float fade=std::clamp((168-r)/24,0.f,1.f);
-        // Protect both the central action and the outer arc, leave clear space between.
-        float band=std::clamp((fabsf(r-56)-2)/32,0.f,1.f);
-        float a=guard*fade*fade*(3-2*fade)*(.36f+.64f*band*band*(3-2*band));
-        float red=base.r*a,green=base.g*a,blue=base.b*a;
+        float a=0,red=0,green=0,blue=0;
         auto over=[&](float rr,float gg,float bb,float opacity){
             red+=(rr-red)*opacity;green+=(gg-green)*opacity;blue+=(bb-blue)*opacity;
             a+=(1-a)*opacity;

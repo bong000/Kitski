@@ -116,9 +116,9 @@ static void action(int id){
     case Protocol::Mixer:case Protocol::Shortcuts:dismiss();QuickPanel::open(id==Protocol::Shortcuts);break;
     case Protocol::Customize:dismiss();appearanceWindow(true);break;
     case Protocol::Appearance:dismiss();appearanceWindow();break;
-    case Protocol::Smart:case Protocol::Portal:case Protocol::Workspace:case Protocol::Compress:{
+    case Protocol::Smart:case Protocol::Compress:{
         auto target=GetForegroundWindow();dismiss();
-        pending=wstring(id==Protocol::Smart?L"Smart\n":id==Protocol::Compress?L"Compress\n":id==Protocol::Portal?L"Portal\n":L"Workspace\n")+std::to_wstring((uintptr_t)target);launch(Protocol::Dispatch);break;
+        pending=wstring(id==Protocol::Smart?L"Smart\n":L"Compress\n")+std::to_wstring((uintptr_t)target);launch(Protocol::Dispatch);break;
     }
     case Protocol::Ruler:case Protocol::Capture:case Protocol::LiveInk:dismiss();standalone(id);break;
     case Protocol::SelectionHints:{
@@ -172,7 +172,7 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
     case WM_HOTKEY:
         if(QuickPanel::captureHotkey(int(w)))return 0;
         if(w>=51&&w<=53){action(int(w));return 0;}
-        if((w>=RING&&w<=LOOK)||w==Protocol::Capture||w==Protocol::LiveInk||(w>=Protocol::Ruler&&w<=Protocol::Workspace)||w==Protocol::Compress||w==Protocol::Translate)action((int)w);return 0;
+        if((w>=RING&&w<=LOOK)||w==Protocol::Capture||w==Protocol::LiveInk||(w==Protocol::Ruler||w==Protocol::Smart)||w==Protocol::Compress||w==Protocol::Translate)action((int)w);return 0;
     case WM_TIMER:
         if(w==Peek::motionId){Peek::tick();return 0;}
         if(w==Peek::releaseId){Peek::poll();return 0;}
