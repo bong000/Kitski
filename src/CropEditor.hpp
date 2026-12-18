@@ -10,7 +10,7 @@ struct CropEditor:ToolView{
     mutex guard;
     condition_variable changed;
     atomic<bool> stopping{false};
-    bool wanted=false,ready=false;
+    bool wanted=false,ready=false,precise=false,resolved=false;
     Pic latest;
     Rect frame{},initial{};
     Point origin;
@@ -60,22 +60,24 @@ struct CropEditor:ToolView{
             unique_lock<mutex> lock(guard);
             changed.wait(lock,[&]{return wanted||stopping;});
             if(stopping)return;
-            double at=requested;wanted=false;lock.unlock();
+            double at=requested;bool exact=precise;wanted=false;lock.unlock();
             Pic frame;
             try{
-                if(native)frame=reader.frame(min(at,max(0.,plan.duration-.04)),stopping);
+                if(native&&!exact)frame=reader.frame(min(at,max(0.,plan.duration-.04)),stopping);
                 if(!frame&&!stopping)frame=decode(at);
             }catch(...){}
             lock.lock();
             if(stopping)return;
-            latest=std::move(frame);
+            latest=std::move(frame);resolved=exact;
             if(!ready)ready=PostMessageW(h,Protocol::ScrubReady,0,0)!=FALSE;
         }
     }
     void seek(){
         if(!worker.joinable())worker=thread([this]{scrubbing();});
         lock_guard<mutex> lock(guard);
-        requested=cursor;wanted=true;changed.notify_one();
+        // Fast scrubs may have a codec-specific timestamp offset. Resolve the
+        // final position with the same input seek used for export.
+        requested=cursor;precise=drag==0;wanted=true;changed.notify_one();
     }
     void stopSeeking(){
         if(!worker.joinable())return;
@@ -263,7 +265,12 @@ struct CropEditor:ToolView{
             }
         }
         if(m==WM_CAPTURECHANGED){drag=0;repaint();}
-        if(m==WM_LBUTTONUP&&drag){move(x,y);drag=0;ReleaseCapture();repaint();return 0;}
+        if(m==WM_LBUTTONUP&&drag){
+            bool timeline=drag>=20;
+            move(x,y);drag=0;ReleaseCapture();
+            if(timeline&&plan.nativePreview)seek();
+            repaint();return 0;
+        }
         if(m==WM_MOUSEMOVE){
             if(drag)move(x,y);
             int a=drag?drag:handle(x,y);

@@ -183,7 +183,22 @@ static int checks(bool office){
         {
             CropEditor video;video.source=clip;
             video.plan.probe(clip,video.scratch.root);
-            require(bool(video.decode(1)),L"Video preview");
+            auto expected=video.decode(1);
+            require(bool(expected),L"Video preview");
+            video.drag=22;video.cursor=.5;video.seek();
+            video.drag=0;video.cursor=1;video.seek();
+            auto until=GetTickCount64()+10000;
+            Pic settled;
+            while(GetTickCount64()<until){
+                {lock_guard<mutex> lock(video.guard);
+                    if(video.ready&&!video.wanted&&video.resolved){settled=video.latest;break;}}
+                Sleep(10);
+            }
+            require(bool(settled),L"Video scrub timeout");
+            auto a=folder/L"expected.png",b=folder/L"settled.png";
+            savePic(expected,a);savePic(settled,b);
+            require(hashFile(a)==hashFile(b),L"Settled video frame mismatch");
+            log<<"Scrub and final seek passed"<<endl;
             auto& p=video.plan;p.box={32,24,320,240};p.start=.5;p.end=1.7;
             auto out=folder/L"cropped.mp4";
             media(clip,out,true,L"Crop",L"",&p);

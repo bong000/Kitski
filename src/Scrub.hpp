@@ -17,7 +17,7 @@ struct ScrubReader{
         if(lib)FreeLibrary(lib);
     }
     bool open(const Path& path,const CropPlan& plan){
-        if(!plan.nativePreview||int64_t(plan.width)*plan.height>2073600)return false;
+        if(!plan.nativePreview)return false;
         lib=LoadLibraryExW(L"mfreadwrite.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
         if(!lib||FAILED(MFStartup(MF_VERSION,MFSTARTUP_NOSOCKET)))return false;
         started=true;

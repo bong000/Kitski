@@ -50,7 +50,7 @@ struct CropPlan {
         require(!j.is_discarded()&&j.contains("streams")&&!j["streams"].empty(),L"No video stream found.");
         auto& s=j["streams"].at(0);
         width=s.at("width").get<int>();height=s.at("height").get<int>();
-        nativePreview=s.value("codec_name","")=="h264"&&lower(file.extension().wstring())==L".mp4";
+        nativePreview=int64_t(width)*height<=2073600&&s.value("codec_name","")=="h264"&&lower(file.extension().wstring())==L".mp4";
         if(s.contains("side_data_list"))for(auto& item:s["side_data_list"]){
             auto rotation=item.value("rotation",0);
             if(rotation)nativePreview=false;
