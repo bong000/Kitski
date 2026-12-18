@@ -1,4 +1,6 @@
-# Compare ring materials
+# Historical ring measurements
+
+See [current measurements](Ring-materials.md). This test predates Bubble.
 
 [Oryn manual](../README.md) · [Change the appearance](setup.md#change-the-appearance)
 
@@ -48,6 +50,6 @@ the animation settled and 65 ms after the ring closed. Peak is the highest
 observed process value. It excludes memory that Windows or the GPU allocates
 outside the process.
 
-In the [raw measurements](Orbit-materials-benchmark.csv), memory values are
+In the [raw measurements](Previous-materials.csv), memory values are
 in bytes. Style numbers 0 through 4 follow the table order. Trial 0 is the
 first opening in each process.

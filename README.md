@@ -1,53 +1,84 @@
-<p align="center"><img src="assets/Oryn.svg" alt="Oryn Point Glacier logo" width="96" height="96"></p>
-
+<p align="center">
+  <img src="assets/Oryn.svg" width="82" height="82" alt="Oryn Point Glacier logo">
+</p>
 <h1 align="center">Oryn for Windows</h1>
 
-<!-- github-gallery -->
-<p align="center"><a href="https://github.com/bong000/Oryn/releases/latest/download/Oryn-Setup.exe"><strong>Download Oryn for Windows (x64)</strong></a> · <a href="https://github.com/bong000/Oryn/releases/latest">Release notes</a></p>
-<!-- /github-gallery -->
-
-Oryn puts desktop tools in a circular menu called the **ring**. Open the ring over
-a file to see actions for that file, or start typing to search all tools. For
-example, select a PDF and type `split` to create a separate PDF for each page.
+<p align="center">A native Windows launcher that puts tools around your cursor.<br>
+Select a file for relevant actions, or start typing to find a tool.</p>
 
 <!-- github-gallery -->
-![Oryn home ring with Capture highlighted and the Music player docked on the right](assets/screenshots/ring-and-music.png)
-<!-- /github-gallery -->
+<p align="center">
+  <a href="https://github.com/bong000/Oryn/releases/latest/download/Oryn-Setup.exe"><strong>Download Oryn for Windows x64</strong></a>
+  &nbsp; · &nbsp; <a href="CHANGELOG.md">What's new</a>
+  &nbsp; · &nbsp; <a href="docs/setup.md">Setup guide</a>
+</p>
 
-Oryn runs on 64-bit Windows. It uses native C++ and Windows graphics APIs.
+<p align="center">
+  <img src="assets/screenshots/oryn.webp" width="960" alt="Open the ring, select Search, type timer, start a five-minute timer, then minimize it and hover over the clock to see the time left.">
+</p>
+
+<p align="center"><a href="#get-started">Get started</a> &nbsp; · &nbsp; <a href="#find-a-tool">Tool guides</a> &nbsp; · &nbsp; <a href="#performance">Performance</a> &nbsp; · &nbsp; <a href="#privacy">Privacy</a></p>
+<!-- /github-gallery -->
 
 ## Get started
 
-1. **Install Oryn.** Run `Oryn-Setup.exe` and select **Install Oryn**. This preview
-   is unsigned, so Windows might show an unknown publisher warning.
-   You can also [build Oryn from source](docs/development.md).
-2. **Open the ring.** Right-click the Oryn icon in the Windows notification
-   area and select **Open Oryn**. If the icon is hidden, expand the tray.
-3. **Try a tool.** Type `timer`, press **Enter**, set the time, and press
-   **Space**. Switch to another window to dock the timer at the screen edge.
-4. **Set your shortcut.** In the tray menu, select **Settings > Shortcuts**.
-   Turn on **Oryn ring** to use **Ctrl+Alt+Space**, or assign your own shortcut.
+1. **Install Oryn.** Open `Oryn-Setup.exe` and select **Install Oryn**. Windows may show an unknown publisher warning because this preview is unsigned.
+2. **Open the ring.** Click the Oryn icon in the Windows notification area. If you don't see it, expand the tray.
+3. **Start a timer.** Type `timer`, press **Enter**, set a duration, and press **Space**. Select the minimize icon to dock the clock. Hover over it to check the time left.
 
-Global shortcuts are off on a new profile unless you enable them in setup.
-**Clipboard history is on by default.** To pause it, open the tray menu and
-turn off **Clipboard > Background clipboard history**.
+To open the ring from the keyboard, right-click the tray icon and select
+**Settings > Shortcuts**. Enable **Oryn ring** to use **Ctrl+Alt+Space** or
+choose your own shortcut. New profiles start with global shortcuts off unless
+you enable them during setup.
 
 <!-- github-gallery -->
-## Screenshots
+<details>
+<summary><strong>Choose optional components during setup</strong></summary>
+
+<p align="center"><img src="assets/screenshots/installer.png" alt="Oryn installer with Install Oryn and Customize installation options" width="390"></p>
+
+Select **Customize installation** to add languages, offline transcription,
+or FFmpeg for video recording and media conversion. You can also
+[add components later](docs/setup.md#add-or-remove-components).
+
+</details>
+<!-- /github-gallery -->
+
+## Use the ring with a selection
+
+Select files on the desktop or in File Explorer, then use your ring shortcut.
+
+| Select | Try |
+| --- | --- |
+| A PDF | Type `split` to save each page as a separate PDF. |
+| Multiple PDFs | Merge them into a single document. |
+| Two images | Compare them with a movable divider. |
+| A folder | Save clipboard content into it. |
+
+No file selected? Search for **Browse files**, open **Convert files**, or
+use **Smart Paste** to work with a screenshot on the clipboard.
+
+<!-- github-gallery -->
+## See Oryn in action
+
+![Oryn home ring and docked Music player](assets/screenshots/ring-and-music.png)
+
+Drag Music, Notes, or Timer to either edge of a display. Oryn remembers
+the monitor and position of each tab. [Learn about edge tabs](docs/desktop.md#use-edge-tabs).
+
+<details>
+<summary><strong>Search, Timer, Capture, and the home ring editor</strong></summary>
 
 <p align="center">
   <img src="assets/screenshots/search.png" width="49%" alt="Search results for screen, including Capture and Quick Record">
   <img src="assets/screenshots/timer.png" width="49%" alt="Timer with 18 minutes and 12 seconds remaining">
 </p>
 
-<details>
-<summary>View Capture and the home ring editor</summary>
-
 Select an area in **Capture**, then use the toolbar to mark up the screenshot.
 
 ![Capture selection with a circle and an arrow pointing to the sun](assets/screenshots/capture.png)
 
-In **Customize home ring**, select a slot to change the tool that appears there.
+In **Customize home ring**, select a slot to change its tool.
 
 ![Home ring editor with the Notes slot selected](assets/screenshots/home-editor.png)
 
@@ -71,24 +102,30 @@ The guides cover commands that don't appear on the default ring.
 | Control playback, follow Spotify, adjust app volume, or switch audio outputs | [Control music and audio](docs/audio.md) |
 | Check what Oryn saves, deletes, downloads, or sends to another service | [Understand data storage](docs/privacy.md) |
 
-## Use the ring with a selection
+## Performance
 
-Select one or more files on the desktop or in File Explorer, then open Oryn
-with your shortcut. For example:
+Oryn uses native C++ and Windows graphics APIs. On one Windows x64 PC,
+the tray used **42 MiB of RAM with Music open**. The default Smoked glass
+ring finished its opening animation in **135 ms** on a typical repeat open.
+These are separate measurements. Running tools, processing files, and
+loading offline models can use more memory.
 
-- Select **two images** to compare them with a movable divider.
-- Select **multiple PDFs** to merge them into one document.
-- Select **a folder** to save clipboard content into it.
+[See the measurements](docs/Oryn-Performance.md) · [Compare materials](docs/Ring-materials.md)
 
-If you haven't selected a file, search for **Browse files** or open a tool
-such as **Convert files** to choose an input. For screenshots, try **Smart Paste**
-before saving a file to disk.
+## Privacy
+
+**Clipboard history is on by default.** Recent items stay in memory until
+you clear them or quit Oryn. To pause collection, right-click the tray icon
+and turn off **Clipboard > Background clipboard history**.
+
+Oryn uses Windows data protection for starred clipboard items, saved
+signatures, notes, and voice clips. Installed translation models run locally.
+[Review data storage and online features](docs/privacy.md).
 
 ## Work with the source
 
-See [Build, test, and package Oryn](docs/development.md) for the repository
-layout, prerequisites, test commands, and release checks.
+[Build and test Oryn](docs/development.md) · [Reliability checks](docs/Reliability.md) · [Dependency review](docs/Dependencies.md) · [Native code review](docs/Native-audit.md)
 
-For measurements and known limits, see [Performance](docs/Oryn-Performance.md),
-[Ring materials](docs/Orbit-materials-benchmark.md),
-[Offline translation](docs/Benchmark.md), and [Reliability checks](docs/Reliability.md).
+<!-- github-gallery -->
+[Report a security issue](SECURITY.md) · [Release history](CHANGELOG.md)
+<!-- /github-gallery -->

@@ -7,6 +7,8 @@
 !/*.ps1
 !/*.py
 !/README.md
+!/CHANGELOG.md
+!/SECURITY.md
 # Generate local benchmark reports outside docs/.
 !/Oryn.ico
 !/Orbit.rc

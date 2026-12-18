@@ -20,6 +20,6 @@ installer includes English recognition. Select additional scripts during
 setup. Translation models, offline speech transcription, and FFmpeg are
 optional downloads, not part of the core installer.
 
-See [license notices](licenses) and the [JSON license](json-license.txt).
+See [license notices](licenses/) and the [JSON license](json-license.txt).
 The [component catalog](../src/Catalog.hpp) records download locations,
 sizes, and expected digests.

@@ -10,7 +10,7 @@ for n in range(1,4):
         assert [int(r['trial']) for r in batch]==list(range(11))
         assert all(int(r['style'])==style for r in batch)
         rows.extend(dict(round=n,**r) for r in batch)
-with (root/'Orbit-materials-benchmark.csv').open('w',newline='') as f:
+with (root/'checks/Ring-materials.csv').open('w',newline='') as f:
     writer=csv.DictWriter(f,fieldnames=rows[0].keys())
     writer.writeheader()
     writer.writerows(rows)

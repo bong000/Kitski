@@ -71,8 +71,9 @@ afterward. It verifies the signatures and timestamps. Don't commit private keys.
 | `build.ps1`, `installer.ps1`, `test.ps1` | Build, packaging, and test entry points. |
 
 Git excludes local builds, installer output, optional downloaded packs, user
-profiles, generated fixtures, and promotional media. Bundled third-party
-dependencies are an exception: a clean checkout needs them to build.
+profiles, and generated fixtures. The README loop, screenshots, and social
+preview live in `assets/`. The repository includes the third-party files needed
+to build from a clean checkout.
 
 ## Review native code
 
@@ -81,7 +82,7 @@ See the [native code review](Native-audit.md) for findings, fixes, and remaining
 ## Interpret measurements
 
 Start with [performance results](Oryn-Performance.md). Use the
-[material comparison](Orbit-materials-benchmark.md) and
+[material comparison](Ring-materials.md) and
 [translation measurements](Benchmark.md) for specific workloads.
 These reports describe individual runs, not performance guarantees.
-Older reports use the project's previous name, Orbit.
+See the [dependency review](Dependencies.md) for version pins and update checks.

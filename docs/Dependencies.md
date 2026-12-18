@@ -50,6 +50,18 @@ distributions independently of the local lock.
 | OCR and cutout | Three OCR model hashes matched the [pinned model conversion](https://huggingface.co/OllmOne/PP-OCRv5/tree/7f1ea9170f68d4f88bf8cb457399dedc9b2acd11). U2NetP matched the local source notice, not a separately authenticated upstream digest. |
 | Optional downloads | Checked 31 Hugging Face hashes against revision metadata or file bytes. Both GitHub archive hashes matched release metadata. Setup checks file sizes and SHA-256 before use. The review didn't run all language combinations. |
 
+## Weekly checks
+
+The dependency workflow compares six release channels and two QR source
+revisions every Monday. Open the run summary to compare the pinned and latest
+versions with the review status. A warning means a publisher has changed since review.
+The workflow never downloads new binaries or changes pins. Dependabot checks
+GitHub Actions separately. Model revisions still require manual review.
+
+The current ONNX Runtime pin predates v1.32.0. Whisper uses a build tag
+rather than a stable release tag. Validate compatibility before changing either.
+Run `scripts/Watch-Dependencies.ps1` with the GitHub CLI to check locally.
+
 ## Build controls
 
 The build and installer check the dependency lock offline. It covers vendor
