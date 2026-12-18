@@ -6,6 +6,10 @@ Oryn puts desktop tools in a circular menu called the **ring**. Open the ring ov
 a file to see actions for that file, or start typing to search all tools. For
 example, select a PDF and type `split` to create a separate PDF for each page.
 
+<!-- github-gallery -->
+![Oryn home ring with Capture highlighted and the Music player docked on the right](assets/screenshots/ring-and-music.png)
+<!-- /github-gallery -->
+
 Oryn runs on 64-bit Windows. It uses native C++ and Windows graphics APIs.
 You don't need Electron, Python, or .NET to run the app.
 
@@ -24,6 +28,28 @@ You don't need Electron, Python, or .NET to run the app.
 Global shortcuts are off on a new profile unless you enable them in setup.
 **Clipboard history is on by default.** To pause it, open the tray menu and
 turn off **Clipboard > Background clipboard history**.
+
+<!-- github-gallery -->
+## Screenshots
+
+<p align="center">
+  <img src="assets/screenshots/search.png" width="49%" alt="Search results for screen, including Capture and Quick Record">
+  <img src="assets/screenshots/timer.png" width="49%" alt="Timer with 18 minutes and 12 seconds remaining">
+</p>
+
+<details>
+<summary>View Capture and the home ring editor</summary>
+
+Select an area in **Capture**, then use the toolbar to mark up the screenshot.
+
+![Capture selection with a circle and an arrow pointing to the sun](assets/screenshots/capture.png)
+
+In **Customize home ring**, select a slot to change the tool that appears there.
+
+![Home ring editor with the Notes slot selected](assets/screenshots/home-editor.png)
+
+</details>
+<!-- /github-gallery -->
 
 ## Find a tool
 
