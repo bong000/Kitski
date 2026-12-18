@@ -24,10 +24,8 @@ foreach($binary in 'Oryn.exe','Oryn.UI.exe','Oryn.OCR.exe','Oryn.Translate.exe',
 $stage=New-Item -Type Directory -Path ("checks\payload-"+[Guid]::NewGuid())
 try {
 New-Item -Type Directory -Path "$stage\ocr" |Out-Null
-Copy-Item release\Oryn.exe,release\Oryn.UI.exe,release\Oryn.OCR.exe,release\Oryn.Translate.exe,release\Oryn.Packs.exe,release\pdfium.dll,release\resvg.exe,README.md,vendor\licenses -Destination $stage -Recurse
-New-Item -ItemType Directory -Path "$stage\docs","$stage\assets" | Out-Null
-Copy-Item docs\*.md,docs\*.csv -Destination "$stage\docs" -Force
-Copy-Item assets\Oryn.svg -Destination "$stage\assets" -Force
+Copy-Item release\Oryn.exe,release\Oryn.UI.exe,release\Oryn.OCR.exe,release\Oryn.Translate.exe,release\Oryn.Packs.exe,release\pdfium.dll,release\resvg.exe,vendor\licenses -Destination $stage -Recurse
+& .\scripts\Copy-Manual.ps1 -Destination $stage.FullName
 Copy-Item vendor\ocr\*.txt,vendor\ocr\u2netp.onnx,vendor\ocr\onnxruntime.dll,vendor\ocr\en_pp-ocrv5_mobile_rec.onnx,vendor\ocr\pp-ocrv5_mobile_det.onnx -Destination "$stage\ocr"
 Compress-Archive -Path "$stage\*" -DestinationPath release\core.zip -Force
  } finally {

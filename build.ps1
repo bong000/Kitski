@@ -4,11 +4,9 @@ Set-Location $PSScriptRoot
 $warningFlags = @()
 if ($Warnings) {$warningFlags = '-Wall','-Wextra','-Wno-missing-field-initializers','-Wno-cast-function-type'}
 New-Item -Path release -ItemType Directory -Force | Out-Null
-Copy-Item vendor\native\pdfium.dll,vendor\native\resvg.exe,README.md -Destination release
+Copy-Item vendor\native\pdfium.dll,vendor\native\resvg.exe -Destination release
 # Preserve the offline manual's relative links.
-New-Item -Path release\docs,release\assets -ItemType Directory -Force | Out-Null
-Copy-Item docs\*.md,docs\*.csv -Destination release\docs -Force
-Copy-Item assets\Oryn.svg -Destination release\assets -Force
+& .\scripts\Copy-Manual.ps1 -Destination release
 Copy-Item vendor\licenses -Destination release -Recurse -Force
 New-Item -Path release\ocr -ItemType Directory -Force | Out-Null
 Copy-Item vendor\ocr\*.dll,vendor\ocr\*.onnx,vendor\ocr\*.txt -Destination release\ocr
