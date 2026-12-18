@@ -11,7 +11,26 @@ static void exercise(){
     fs::create_directories(link.parent_path());
     Setup first;first.init();
     for(auto chord:first.keys)require(chord&Keys::disabled,L"Unexpected opt-in.");
-    first.keys[0]^=Keys::disabled;first.start=true;first.apply();
+    first.W=464;first.H=528;
+    Bitmap image(first.W,first.H,PixelFormat32bppPARGB);
+    Graphics graphics(&image);
+    auto render=[&]{first.hits.clear();first.draw(graphics);};
+    render();
+    require(first.hit(232,398)==24&&first.hit(232,452)==26,L"Welcome actions");
+    first.message(WM_KEYDOWN,VK_TAB,0);
+    first.message(WM_KEYDOWN,VK_TAB,0);
+    first.message(WM_KEYDOWN,VK_RETURN,0);
+    render();
+    require(first.customizing&&first.hit(35,38)==27,L"Customize navigation");
+    first.click(first.hit(392,104));render();
+    require(first.page==3&&first.hit(180,160)==200,L"Shortcut controls");
+    first.click(200);first.click(12);render();
+    first.click(first.hit(410,250));
+    first.message(WM_KEYDOWN,VK_ESCAPE,0);render();
+    require(!first.customizing&&first.start&&!(first.keys[0]&Keys::disabled),L"Lost custom settings");
+    first.apply();
+    first.done=true;render();
+    require(first.hit(232,430)==24&&first.hits.size()==1,L"Open Oryn action");
     require(startup()&&fs::exists(link)&&fs::exists(manifest()),L"First install failed.");
     for(auto path:{L"README.md",L"assets/Oryn.svg",L"docs/setup.md",L"docs/convert.md"})
         require(fs::is_regular_file(dest/path),L"Offline documentation missing.");
@@ -27,6 +46,8 @@ static void exercise(){
 }
 int main(){
     OleInitialize(nullptr);int status=1;
+    GdiplusStartupInput gd;ULONG_PTR token;
+    if(GdiplusStartup(&token,&gd,nullptr)!=Ok)return 1;
     try{
         Temp t;testProfile=t.root;
         auto name=L"Software\\OrynInstallFixture-"+t.root.filename().wstring();
@@ -38,5 +59,5 @@ int main(){
         RegOverridePredefKey(HKEY_CURRENT_USER,nullptr);RegCloseKey(key);RegDeleteTreeW(HKEY_CURRENT_USER,name.c_str());
     }catch(...){}
     if(!status)std::cout<<"Fresh install, shortcut opt-in, upgrade, uninstall and preserved preferences OK\n";
-    OleUninitialize();return status;
+    GdiplusShutdown(token);OleUninitialize();return status;
 }

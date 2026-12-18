@@ -155,6 +155,18 @@ static void toggle(Graphics& g,int x,int y,bool on){
 }
 struct Setup:View{
     Pic logo;
+    bool customizing=false;
+    int focusId=-1,lastPack=-2;
+    float entrance=1,fill=0;
+    ULONGLONG entered=0,lastTick=0;
+    void enter(){
+        focusId=hover=-1;
+        entered=lastTick=GetTickCount64();
+        entrance=1;
+        if(h&&motion&&(!customizing||done||!failure.empty())&&SetTimer(h,2,15,nullptr))entrance=0;
+        else if(h)KillTimer(h,2);
+        repaint();
+    }
     vector<bool> selected=vector<bool>(catalog.size()),prior=selected;bool start=false,working=false,done=false;
     atomic<int> progress{0},current{-1};thread job;Str failure;int page=0;
     DWORD keys[_countof(Keys::list)]{},original[_countof(Keys::list)]{};
@@ -186,7 +198,8 @@ struct Setup:View{
             if(!selected[i]){for(auto& f:filesOf(catalog[i]))remove.push_back(f);continue;}
             current=i;
             for(auto& f:catalog[i].files){
-                checkpoint();getAsset(f,stage,{},[&](uint64_t n){progress=int(95*(completed+n)/total);});completed+=f.bytes;progress=int(95*completed/total);
+                checkpoint();getAsset(f,stage,{},[&](uint64_t n){progress=int(95*(completed+n)/total);});
+                completed+=f.bytes;progress=int(95*completed/total);
             }
         }
         checkpoint();current=-1;progress=97;
@@ -207,13 +220,115 @@ struct Setup:View{
     }
     ~Setup(){cancelled=true;if(job.joinable())job.join();}
     void close()override{if(working){cancelled=true;return;}View::close();}
+    // Two opposing ribbons from assets/Symbol.svg, drawn at the monitor's DPI.
+    void symbol(Graphics& g,float size,float y,float t){
+        auto state=g.Save();
+        g.TranslateTransform(W*.5f,y);
+        g.RotateTransform(-30.f-65.f*(1-t));
+        float scale=size*(.76f+.24f*t)/100;
+        g.ScaleTransform(scale,scale);
+        GraphicsPath ribbon;
+        ribbon.AddArc(-45.f,-45.f,90.f,90.f,0.f,-155.f);
+        ribbon.AddBezier(-40.79f,-19.f,-26.f,-37.f,4.f,-37.f,17.f,-19.f);
+        ribbon.AddBezier(17,-19,29,-3,18,21,-2,26);
+        ribbon.AddBezier(-2,26,22,29,45,18,45,0);
+        ribbon.CloseFigure();
+        for(int side=0;side<2;++side){
+            LinearGradientBrush paint(Point(-45,-36),Point(45,26),
+                side?Color(255,64,59,190):Color(255,86,78,226),
+                side?Color(255,134,202,255):Color(255,207,235,255));
+            g.FillPath(&paint,&ribbon);
+            g.RotateTransform(180);
+        }
+        g.Restore(state);
+    }
+    void welcome(Graphics& g){
+        float t=1-powf(1-entrance,3);
+        const int mid=W/2;
+        const bool failed=!working&&!failure.empty();
+        // The decorative orbits move only during the entrance.
+        auto saved=g.Save();
+        g.TranslateTransform(float(mid),125.f);
+        g.RotateTransform(-19-14*(1-t));
+        for(int n=0;n<3;n++){
+            float r=(90+32*n)*(.85f+.15f*t);
+            Pen orbit(Color(int((45-11*n)*t),121,140,247),1.f);
+            g.DrawEllipse(&orbit,-r,-r*.6f,r*2,r*1.2f);
+        }
+        g.Restore(saved);
+        symbol(g,88,125,t);
+        auto center=[&](Str s,int y,int height,float size,Color color,bool strong=false){
+            text(g,s,{18,y,W-36,height},size,color,strong,true);
+        };
+        auto action=[&](int id,Str label,int y,bool primary){
+            Rect r(mid-146,y,292,primary?46:38);
+            hits.emplace_back(r,id);
+            if(primary||hover==id)roundBox(g,r,10,primary?(hover==id?(light?Color(255,65,73,188):Color(255,184,197,255)):tint):Color(22,134,152,246));
+            text(g,label,r,15,primary?bg:hover==id?ink:muted,true,true);
+        };
+        int top=222+int(10*(1-t));
+        center(failed?L"Setup paused":done?L"Oryn is ready":working?L"Installing Oryn":L"Welcome to Oryn",top,48,32,ink,true);
+        if(working){
+            int i=current.load();
+            center(cancelled?L"Cancelling…":i>=0?L"Downloading "+catalog[i].title:
+                progress>=97?L"Finishing setup":L"Unpacking files",284,30,15,muted);
+            Rect bar(mid-146,346,292,6);
+            roundBox(g,bar,3,panel);
+            if(i<0&&progress<97){
+                float phase=motion?float((GetTickCount64()-entered)%1400)/1400.f:0.5f;
+                roundBox(g,{bar.X+int(107*(1-cosf(phase*6.283185f))),bar.Y,78,6},3,tint);
+            }else{
+                int width=int(fill*bar.Width/100);
+                if(width>=6)roundBox(g,{bar.X,bar.Y,width,6},3,tint);
+                if(i>=0)center(to_wstring(int(fill))+L"%",360,24,13,muted);
+            }
+            if(!cancelled&&progress<97)action(25,L"Cancel",426,false);
+        }else if(failed){
+            text(g,failure,{38,287,W-76,110},15,muted,false,true,true);
+            action(24,L"Back",411,true);
+        }else if(done){
+            bool off=keys[0]&Keys::disabled;
+            center(off?L"Open the ring from the Oryn tray icon.":L"Open the ring from anywhere.",top+57,28,16,muted);
+            center(Keys::label(keys[0]),top+96,30,18,ink,true);
+            center(off?L"Turn on this shortcut in Settings > Shortcuts.":L"Start typing to find a tool.",top+132,24,14,muted);
+            action(24,L"Open Oryn",411,true);
+        }else{
+            center(L"Capture your screen, take notes, and work",top+56,25,16,muted);
+            center(L"with files from one ring.",top+80,25,16,muted);
+            uint64_t bytes=0;
+            int removed=0;
+            for(size_t i=0;i<catalog.size();i++){
+                if(selected[i]&&!prior[i])for(auto& file:catalog[i].files)bytes+=file.bytes;
+                if(!selected[i]&&prior[i])++removed;
+            }
+            Str summary=bytes?sizeText(bytes)+L" download":L"";
+            if(removed)summary+=(bytes?Str(L"   "):Str())+L"Remove "+to_wstring(removed)+(removed==1?L" pack":L" packs");
+            center(summary,337,24,13,muted);
+            action(24,L"Install Oryn",376,true);
+            action(26,L"Customize installation",434,false);
+        }
+    }
     void draw(Graphics& g)override{
-        if(!logo){
+        if(setup)tint=light?Color(255,53,61,161):Color(255,164,180,255);
+        if(setup&&(!customizing||working||done||!failure.empty()))welcome(g);
+        else options(g);
+        for(auto& item:hits)if(item.second==focusId){
+            auto r=item.first;
+            Pen outline(tint,1.5f);
+            g.DrawRectangle(&outline,r.X-2,r.Y-2,r.Width+4,r.Height+4);
+        }
+    }
+    void options(Graphics& g){
+        if(!setup&&!logo){
             HICON icon=(HICON)LoadImageW(instance,MAKEINTRESOURCEW(101),IMAGE_ICON,48,48,LR_SHARED);
             if(icon)logo.reset(Bitmap::FromHICON(icon));
         }
-        if(logo)g.DrawImage(logo.get(),22,20,36,36);
-        text(g,removing?L"Remove Oryn":setup?L"Install Oryn":L"Languages and components",{69,16,W-85,44},21,ink,true);
+        if(setup){
+            hits.emplace_back(Rect(14,17,42,42),27);
+            Pen back(hover==27?tint:ink,1.8f);
+            g.DrawLine(&back,39,31,32,38);g.DrawLine(&back,32,38,39,45);
+        }else if(logo)g.DrawImage(logo.get(),22,20,36,36);
+        text(g,removing?L"Remove Oryn":setup?L"Customize installation":L"Languages and components",{setup?60:69,16,W-85,44},21,ink,true);
         Pen edge(Color(255,52,55,62));g.DrawLine(&edge,22,75,W-22,75);
         if(done||working||!failure.empty()||removing){
             int i=current.load();
@@ -225,7 +340,7 @@ struct Setup:View{
                 roundBox(g,{24,201,W-48,5},2,panel);roundBox(g,{24,201,int((W-48)*progress/100.),5},2,tint);
             }
             if(working||(!done&&failure.empty()))btn(g,25,L"Cancel",{W-224,H-54,90,34});
-            if(!working)btn(g,24,!failure.empty()?L"Back":!done?L"Uninstall":setup?L"Open Oryn":L"Done",{W-124,H-54,101,34},true);
+            if(!working)btn(g,24,!failure.empty()?L"Back":!done?L"Uninstall":L"Done",{W-124,H-54,101,34},true);
             return;
         }
         Str tabs[]={L"Recognition",L"Translation",L"General",L"Shortcuts"};
@@ -265,15 +380,26 @@ struct Setup:View{
         Str label=add?sizeText(total)+L" download":setup?L"Core included":L"No downloads";
         if(del)label+=L"    Remove "+to_wstring(del);
         text(g,label,{22,H-61,W-164,44},13,muted);
-        btn(g,24,setup?L"Install":L"Apply",{W-124,H-55,101,36},true);
+        btn(g,24,setup?L"Install Oryn":L"Apply",{W-132,H-55,110,36},true);
     }
     void click(int id)override{
         if(id==25){close();return;}
         if(working)return;
+        if(setup&&(id==26||id==27)){customizing=id==26;enter();return;}
         if(id==24){
-            if(!failure.empty()){failure.clear();init();repaint();return;}
-            if(done){if(setup)ShellExecuteW(nullptr,L"open",(dest/L"Oryn.exe").c_str(),nullptr,nullptr,SW_SHOWNORMAL);close();return;}
-            cancelled=false;progress=0;current=-1;working=true;SetTimer(h,1,120,nullptr);
+            if(!failure.empty()){failure.clear();focusId=-1;repaint();return;}
+            if(done){
+                if(setup&&(INT_PTR)ShellExecuteW(nullptr,L"open",(dest/L"Oryn.exe").c_str(),nullptr,nullptr,SW_SHOWNORMAL)<=32){
+                    report(L"Could not open Oryn. Try opening it from the Start menu.");
+                    return;
+                }
+                close();return;
+            }
+            KillTimer(h,2);entrance=1;hover=-1;
+            cancelled=false;progress=0;current=-1;working=true;fill=0;focusId=-1;
+            entered=lastTick=GetTickCount64();
+            lastPack=-2;
+            SetTimer(h,1,setup&&motion?15:120,nullptr);
             job=thread([this]{
                 CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
                 try{apply();}catch(const Str& e){failure=e;}catch(...){failure=L"Could not change files. Close Oryn and check disk space.";}
@@ -286,10 +412,41 @@ struct Setup:View{
         repaint();
     }
     LRESULT message(UINT m,WPARAM w,LPARAM l)override{
-        if(m==WM_TIMER&&w==1){repaint();return 0;}
+        if(m==WM_TIMER&&w==2){
+            entrance=min(1.f,(GetTickCount64()-entered)/430.f);
+            if(entrance>=1)KillTimer(h,2);
+            repaint();return 0;
+        }
+        if(m==WM_TIMER&&w==1){
+            auto now=GetTickCount64();
+            int pack=current.load();
+            float target=float(progress.load()),previous=fill;
+            if(setup&&pack>=0)target=min(100.f,target*100.f/95);
+            fill=motion&&abs(target-fill)>.1f?fill+(target-fill)*(1-expf(-float(now-lastTick)/85.f)):target;
+            lastTick=now;
+            bool moving=motion&&pack<0&&target<97;
+            if(setup&&!moving&&previous==fill&&pack==lastPack&&!cancelled)return 0;
+            lastPack=pack;
+            if(!IsIconic(h))repaint();
+            return 0;
+        }
+        if(m==WM_KEYDOWN&&setup){
+            if(w==VK_ESCAPE&&customizing&&!working&&!done&&failure.empty()){click(27);return 0;}
+            if(w==VK_TAB&&!hits.empty()){
+                int count=int(hits.size()),step=GetKeyState(VK_SHIFT)<0?-1:1;
+                int at=step==1?-1:0;
+                for(int i=0;i<count;i++)if(hits[i].second==focusId)at=i;
+                focusId=hits[(at+step+count)%count].second;repaint();return 0;
+            }
+            if(w==VK_RETURN||w==VK_SPACE){
+                if(!(l&(1L<<30)))click(focusId<0?24:focusId);
+                return 0;
+            }
+        }
+        if(m==WM_LBUTTONDOWN&&focusId!=-1){focusId=-1;repaint();}
         if(m==Protocol::SetupDone){
             KillTimer(h,1);job.join();working=false;done=failure.empty();
-            if(cancelled)View::close();else repaint();return 0;
+            if(cancelled)View::close();else if(setup)enter();else repaint();return 0;
         }
         return View::message(m,w,l);
     }
@@ -316,7 +473,8 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR cmd,int){
             Temp t;dest=t.root/L"app";fs::create_directory(dest);
             auto checks=home/L"checks";fs::create_directories(checks);ofstream log(checks/L"setup.log");
             ui.init();ui.W=464;ui.H=528;
-            for(int i=0;i<3;i++){
+            ui.customizing=setup;
+            for(int i=0;i<(setup?4:3);i++){
                 ui.hits.clear();ui.page=i;ui.selected[0]=ui.selected[6]=true;
                 auto pic=canvas(ui.W,ui.H);
                 {Graphics g(pic.get());g.Clear(bg);g.SetSmoothingMode(SmoothingModeAntiAlias);g.SetTextRenderingHint(TextRenderingHintClearTypeGridFit);ui.draw(g);}
@@ -368,7 +526,10 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR cmd,int){
         }else
 #endif
         {
-            ui.init();if(string(cmd)=="--translation")ui.page=1;ui.create(removing?L"Oryn Uninstall":setup?L"Oryn Setup":L"Oryn Languages",464,removing?300:528);ui.loop();
+            ui.init();if(string(cmd)=="--translation"){ui.page=1;ui.customizing=true;}
+            ui.create(removing?L"Oryn Uninstall":setup?L"Oryn Setup":L"Oryn Languages",464,removing?300:528);
+            if(setup){ui.entrance=0;ui.show();ui.enter();}
+            ui.loop();
         }
     }catch(const Str& e){if(!test)report(e);else ofstream(home/L"checks/setup-error.log")<<utf8(e);result=1;}
     catch(const exception& e){if(!test)report(L"Setup could not open.");else ofstream(home/L"checks/setup-error.log")<<e.what();result=1;}
