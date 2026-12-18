@@ -125,7 +125,7 @@ struct Palette {
         add(L"Timer",L"Timer",L"Focus",L"Countdown",L"focus pomodoro clock minutes seconds alarm");
         add(awake?L"Rest":L"Awake",awake?L"Allow sleep":L"Stay awake",awake?L"Rest":L"Awake",L"Power",L"caffeine coffee keep awake prevent sleep stop sleeping screen on computer dont turn off");
         add(L"Customize",L"Customize home ring",L"Tools",L"Oryn",L"customise layout edit reorder pins tools slots customize shortcuts");
-        add(L"Appearance",L"Appearance",L"Colour",L"Oryn",L"settings theme material transparency blur glass acrylic contrast smoked liquid frosted solid");
+        add(L"Appearance",L"Appearance",L"Colour",L"Oryn",L"settings theme material transparency blur glass acrylic contrast smoked bubble liquid frosted solid");
         add(L"Packs",L"Language packs",L"Tools",L"Oryn",L"settings packs download ocr ffmpeg translation");
         auto file=[&](const wchar_t* op,const wchar_t* label,wstring type,wstring keywords=L""){
             bool use=!files.empty()&&(type==L"Files"||type.find(kind)!=wstring::npos);

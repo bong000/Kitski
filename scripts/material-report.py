@@ -15,7 +15,7 @@ with (root/'Orbit-materials-benchmark.csv').open('w',newline='') as f:
     writer.writeheader()
     writer.writerows(rows)
 print('material | warm submit | flush | flush p95 | settled | idle WS | open WS | idle commit | open commit | peak WS | first flush')
-for style,title in enumerate(['Smoked glass','Liquid glass','Frosted glass','Acrylic','Solid']):
+for style,title in enumerate(['Smoked glass','Bubble','Frosted glass','Acrylic','Solid']):
     data=[r for r in rows if int(r['style'])==style]
     warm=[r for r in data if int(r['trial'])]
     first=[r for r in data if not int(r['trial'])]

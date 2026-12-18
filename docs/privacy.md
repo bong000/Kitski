@@ -42,7 +42,7 @@ separate from history. Turn it off as well if a URL must remain unchanged.
   and privacy settings.
 
 OCR, background removal, speech transcription, command search, and link
-cleaning run locally. Liquid glass samples the area under the ring when it
+cleaning run locally. Bubble samples the area under the ring when it
 opens. Oryn doesn't save that sample to disk.
 
 ## Upgrade from Orbit

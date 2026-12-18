@@ -151,7 +151,7 @@ struct AppearancePanel {
             float x=64+74*i;
             rt->DrawBitmap(examples[i].Get(),RectF(x-27,80,x+27,134));
             if(i==prefs.style||hot==i||focusId==i)rt->DrawEllipse(Ellipse(Point2F(x,107),30,30),canvas.color(i==prefs.style?accent:muted),2);
-            const wchar_t* labels[]={L"Smoke",L"Liquid",L"Frost",L"Acrylic",L"Solid"};
+            const wchar_t* labels[]={L"Smoke",L"Bubble",L"Frost",L"Acrylic",L"Solid"};
             canvas.label(labels[i],x,155,prefs.style==i?accent:muted,62);
         }
         text(L"Transparency",30,204,disabled?dim:fg);

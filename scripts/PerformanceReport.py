@@ -32,7 +32,7 @@ put('# Oryn performance on this PC',
 put('## How quickly the ring appears',
     'Each material ran in its own isolated instance at 96 DPI, with empty clipboard history. The table uses ten warm opens after one initial open per material. “Visible” measures from dispatch until Windows has completed a compositor synchronization, not physical key-to-photon latency. “Finished” includes the intentional animation. RAM is sampled with the ring open; it is not added to the live tray number.')
 rows=[]
-for i,style in enumerate(['Smoke','Liquid','Frost','Acrylic','Solid']):
+for i,style in enumerate(['Smoke','Bubble','Frost','Acrylic','Solid']):
     data=read(base/f'material-{i}.csv')[1:]
     rows.append([style,num(med(data,'submit_ms')),num(med(data,'flush_ms')),num(max(vals(data,'flush_ms'))),num(med(data,'settled_ms')),num(med(data,'open_ws')/2**20)])
 table(['Material','Submitted ms','Visible ms','Slowest visible ms','Finished ms','Resident MiB'],rows)
