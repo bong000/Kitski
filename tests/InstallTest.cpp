@@ -39,7 +39,7 @@ static void exercise(){
     first.done=true;render();
     require(first.hit(232,430)==24&&first.hits.size()==1,L"Open Oryn action");
     require(startup()&&fs::exists(link)&&fs::exists(manifest()),L"First install failed.");
-    for(auto path:{L"README.md",L"assets/Oryn.svg",L"docs/setup.md",L"docs/convert.md"})
+    for(auto path:{L"LICENSE",L"README.md",L"assets/Oryn.svg",L"docs/setup.md",L"docs/convert.md"})
         require(fs::is_regular_file(dest/path),L"Offline documentation missing.");
     auto exe=dest/L"Oryn.exe";auto size=fs::file_size(exe);
     require(size>100000,L"Missing binary.");

@@ -7,6 +7,7 @@
 !/*.ps1
 !/*.py
 !/README.md
+!/LICENSE
 !/CHANGELOG.md
 !/SECURITY.md
 # Generate local benchmark reports outside docs/.

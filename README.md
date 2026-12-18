@@ -126,3 +126,8 @@ signatures, notes, and voice clips. Installed translation models run locally.
 [See what changed in each release](CHANGELOG.md). To report a vulnerability,
 follow the [security reporting instructions](SECURITY.md).
 <!-- /github-gallery -->
+
+## License
+
+Oryn is available under the [MIT License](LICENSE). Third-party libraries,
+tools, and models retain their own licenses.

@@ -2,7 +2,7 @@
 
 ## Compare rendering times
 
-The baseline was commit `740a822`. Both versions used the same RenderBench
+The baseline was the first commit in this repository. Both versions used the same RenderBench
 test. Each process warmed up, then measured 400 draws or searches, or 200
 player draws. The test alternated the order of the two versions.
 
