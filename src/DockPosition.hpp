@@ -1,6 +1,5 @@
 #pragma once
-// Use the monitor interface path rather than DISPLAY1, which Windows can
-// renumber when displays are unplugged. Never store the virtual desktop origin.
+// Identify monitors by interface path because Windows can reassign display numbers.
 namespace DockMotion {
 struct Position {
     DWORD version=1,side=0;

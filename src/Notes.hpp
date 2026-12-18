@@ -155,7 +155,7 @@ struct Editor {
     ~Editor(){if(font)DeleteObject(font);}
     #include "VoiceEditor.hpp"
     void solidSurface(){
-        // Keep color scheme and native corners, but never request backdrop sampling.
+        // Use an opaque background with the theme colors and native corners.
         int dark=!p.light,corner=2;DWORD border=0xfffffffe;
         DwmSetWindowAttribute(h,20,&dark,sizeof dark);
         DwmSetWindowAttribute(h,33,&corner,sizeof corner);

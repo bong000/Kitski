@@ -2,7 +2,7 @@
 #include <mfreadwrite.h>
 #include <condition_variable>
 
-// Keep one local decoder on the scrub worker, never in the tray. Use FFmpeg
+// The scrub worker owns one decoder. Use FFmpeg
 // for large, rotated or unsupported sources and for the final export.
 struct ScrubReader{
     ComPtr<IMFSourceReader> reader;

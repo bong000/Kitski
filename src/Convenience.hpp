@@ -106,7 +106,7 @@ struct Batch:ToolView{
         if(editFont)DeleteObject(editFont);
 
     }
-    // One edit per visible row, never one HWND per file.
+    // Reuse one edit control per visible row.
     map<int,Str> overrides;
     int rows=0;
     bool syncing=false;

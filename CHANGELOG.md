@@ -4,11 +4,11 @@
 
 ## [0.2.9](https://github.com/bong000/Oryn/releases/tag/v0.2.9)
 
-- A brief ripple spreads from the pointer tip when setup opens. It replaces the permanent rings and respects reduced motion.
+- Setup shows a ripple around the pointer when Windows animations are enabled.
 
 ## [0.2.8](https://github.com/bong000/Oryn/releases/tag/v0.2.8)
 
-- Point Glacier replaces the old icon in the app, tray, and installer.
+- Oryn has a new icon in the app, system tray, and installer.
 - Setup offers FFmpeg 9.1. [Refresh an existing media pack](docs/Dependencies.md#update-the-optional-media-tools).
 - Build and packaging scripts verify third-party files against a local dependency lock.
 

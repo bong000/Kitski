@@ -1,14 +1,11 @@
 # Report a security issue
 
-Report security concerns privately to the repository owner. If **Security >
-Report a vulnerability** is available, use it. Otherwise, contact the owner
-through the private channel you use to collaborate on Oryn. Don't post
-sensitive details in issues, pull requests, or release comments.
+Use **Security > Report a vulnerability** on GitHub to send a private report.
+If that option is unavailable, contact the repository owner privately.
 
-Include the Oryn version, Windows version, affected tool, what you expected,
-and what happened. Use a synthetic example. Remove account names, file paths,
-clipboard contents, signatures, voice recordings, and credentials from logs
-or screenshots. Don't attach personal documents.
+Include your Oryn and Windows versions, the affected tool, steps to reproduce
+the issue, and the expected and actual results. Use sample files and remove
+personal information and credentials from logs and screenshots.
 
 ## Check your installation
 
@@ -21,7 +18,6 @@ from the download folder:
 Get-FileHash -Algorithm SHA256 -LiteralPath .\Oryn-Setup.exe
 ```
 
-If the values differ, don't run the file. A matching hash checks the download
-against the release, not the identity of the publisher.
+If the hashes differ, discard the download.
 
 [Data storage](docs/privacy.md) · [Dependency review](docs/Dependencies.md) · [Native code review](docs/Native-audit.md)

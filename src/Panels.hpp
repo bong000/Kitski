@@ -242,8 +242,7 @@ struct FormatChoice:View{
                 Pic image;
                 if(type==L"PDF")image=PDF::Doc(files[0]).render(0,414);
                 else {
-                    // Ask the shell for a bounded thumbnail rather than decoding a full
-                    // camera original or starting FFmpeg just to choose a format.
+                    // Use the shell thumbnail for the format picker.
                     ComPtr<IShellItemImageFactory> factory;HBITMAP bitmap=nullptr;
                     if(SUCCEEDED(SHCreateItemFromParsingName(files[0].c_str(),nullptr,IID_PPV_ARGS(&factory)))&&
                        SUCCEEDED(factory->GetImage({414,414},SIIGBF_THUMBNAILONLY,&bitmap))){

@@ -32,7 +32,7 @@
         if(frosted&&opening&&p.look.style==Appearance::Liquid){
             RECT b{};GetWindowRect(opening,&b);
             p.refract({b.left,b.top},.54f);
-            p.clearLens(); // The timer never morphs into Search.
+            p.clearLens();
         }else p.prepare();
     }
     void draw(){

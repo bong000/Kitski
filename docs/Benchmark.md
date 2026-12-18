@@ -6,9 +6,8 @@ This historical test compared two translation settings on the same PC.
 The test used Windows x64 and an Intel Core i5-11400F with three CPU threads.
 ONNX Runtime 1.23.2 ran quantized MarianMT with extended graph optimizations.
 
-Each new process loaded the model, translated a short sentence, and exited.
-The times exclude screenshot recognition. The test didn't clear the file
-system cache between runs. These results don't measure translation accuracy.
+Each run started a new process, loaded the model, translated a short sentence,
+and exited. The operating system retained its file cache between runs.
 
 | Direction | One sentence, fresh process (3 trials) | Median | Six lines, one worker | Peak worker working set |
 | --- | --- | --- | --- | --- |
@@ -21,7 +20,7 @@ A second configuration (basic graph optimizations, disabled CPU arena and prepac
 
 Numbers and time were retained in these examples. The Arabic phrase about changing an appointment came back as “change my date”, and the greeting was more informal than the original. Check context before pasting.
 
-| Original | Actual output | Inference only |
+| Original | Translation | Inference only |
 | --- | --- | --- |
 | Hello, how are you? | مرحباً، كيف حالك؟ | 172 ms |
 | Please send me the file before the meeting. | رجاءً أرسل لي الملف قبل الاجتماع | 172 ms |

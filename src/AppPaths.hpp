@@ -6,8 +6,7 @@ namespace AppPaths {
 inline constexpr wchar_t key[]=L"Software\\Oryn";
 inline constexpr wchar_t notes[]=L"Software\\Oryn\\Notes";
 inline constexpr wchar_t legacy[]=L"Software\\Orbit";
-// Never delete legacy user data or replace new preferences. Runs before the first
-// tray starts, not on each window creation. An interrupted copy can be retried.
+// Migration fills missing values at startup. Retrying preserves both profiles.
 static bool mergeValues(HKEY src,HKEY dest){
     DWORD chars=0,bytes=0;
     if(RegQueryInfoKeyW(src,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,&chars,&bytes,nullptr,nullptr))return false;

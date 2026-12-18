@@ -1,4 +1,4 @@
-// Inside Music::Player. Keep the dock monitor, not the mouse monitor, authoritative.
+// Check fullscreen windows on the display where the player is docked.
 bool autoHide=pref(L"HideFullscreen",1)!=0,covered=false,menuOpen=false,refreshing=false;
 float visibility=1,fadeFrom=1;
 double fadeStart=0;

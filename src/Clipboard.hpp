@@ -18,8 +18,7 @@ struct ClipEntry{
         fit(g,image,{0,0,72,44});
     }
     void previewPng(){
-        // Keep the stream alive only until the thumbnail is rendered. No
-        // second full-size ARGB canvas is needed for the history list.
+        // Render the thumbnail directly from the stream.
         ComPtr<IStream> stream;stream.Attach(SHCreateMemStream(png.data(),UINT(png.size())));
         require(stream.Get()!=nullptr,L"Image stream unavailable.");
         preview(make_shared<Bitmap>(stream.Get()));

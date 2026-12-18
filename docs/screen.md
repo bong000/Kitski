@@ -37,9 +37,9 @@ and scroll to adjust opacity.
 Press **C** to copy, **S** to save, or **H** to request exclusion from
 compatible capture apps. Right-click to dismiss the reference.
 
-**Important:** Capture exclusion doesn't guarantee privacy. Some apps can
-still capture the reference. Protected video and secure desktops might not
-appear in screenshots.
+Close pinned references before sharing your screen if they contain private
+information. Some recording apps can capture them. Protected video and secure
+desktops can appear blank.
 
 ## Record a video
 
@@ -55,9 +55,8 @@ Keep enough free space on the temporary drive for the video and uncompressed aud
 5. Select **Stop** or use your enabled stop shortcut (**Ctrl+Alt+R** by default
    when enabled). Oryn saves an MP4 in the `Oryn` folder under **Videos**.
 
-**Important:** Window mode records a fixed rectangle. If you move the window
-or cover it, the recording includes whatever occupies that area. Marks from
-the screenshot editor don't carry over into the live recording.
+Window mode records a fixed area of the screen. Keep the window in place and
+visible throughout the recording.
 
 In the review window, play the recording, copy it, save another MP4, or open
 its folder. You can also trim, compress, export a GIF, or select
@@ -81,7 +80,7 @@ or **Colour and stroke** to change the appearance of your marks.
 | Number steps | Select the number tool and mark steps in order. |
 | Eraser and clear | Press **E** to erase individual marks. Select **Clear** to remove all marks. |
 | Spotlight | Press **S** to emphasize one area. Scroll to resize it. |
-| Presentation mode | Press **K** to highlight the pointer and show keys while Live Ink has focus. It doesn't display typing from other apps. |
+| Presentation mode | Press **K** to highlight the pointer and show keys while Live Ink has focus. |
 | Freeze and magnifier | Press **D** to freeze or release the screen. Press **M** for a magnified frozen view and scroll to adjust it. |
 | Fading ink | Press **F** for marks that disappear automatically. |
 | Whiteboard | Press **B** to draw on a blank surface. |
@@ -96,4 +95,4 @@ or **Colour and stroke** to change the appearance of your marks.
   **Copy dimensions** to put the numbers on the clipboard.
 - **Pick colour:** Select **Tools > Pick colour**. Move the magnifier over
   a pixel, then click or press **Enter** or **Ctrl+C** to copy its `#RRGGBB`
-  value. Press **Esc** to cancel. The magnifier runs separately from Capture.
+  value. Press **Esc** to cancel.

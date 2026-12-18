@@ -127,7 +127,7 @@ struct CropEditor:ToolView{
         frame={(W-w)/2,(area-hgt)/2+4,w,hgt};
         SolidBrush surface(Color(255,15,16,20)),shade(Color(156,0,0,0));
         g.FillRectangle(&surface,0,0,W,area+8);
-        // Resample once per decoded frame or DPI change, not once per drag event.
+        // Reuse the scaled frame until the frame or DPI changes.
         int pw=px(w),ph=px(hgt);
         if(!scaled||scaledWidth!=pw||scaledHeight!=ph){
             scaled=canvas(pw,ph);

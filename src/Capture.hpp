@@ -451,7 +451,7 @@ struct Capture:DesktopView{
         float k=stripScale(width);width=int(round(width*k));
         return {monitor.X+(monitor.Width-width)/2,monitor.Y+int(30*k),width,int(round(50*k))};
     }
-    // Only tint the toolbar on the frozen desktop, never the capture or its export.
+    // Apply the tint to the toolbar layer.
     Color barSurface()const{
         return Color((DWORD(look.surfaceAlpha(light,glass)*90+165)<<24)|look.surfaceRGB(light));
     }

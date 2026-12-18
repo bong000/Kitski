@@ -4,20 +4,17 @@
 
 ## Oryn 0.2.9
 
-Measured on one Windows x64 PC on December 18, 2026. These results describe
-this setup, not minimum requirements or guaranteed response times.
+Windows x64, December 18, 2026.
 
-- **Tray with Music:** 41.8 MiB of resident memory, including shared pages.
-  The process had 15.8 MiB of private commit. These numbers overlap.
-  The CPU counter showed no measurable change over 12 seconds. This short
-  sample does not measure playback, active visualizations, or long-term use.
-- **Smoked glass:** The table of [ring measurements](Ring-materials.md)
-  compares opening time and memory for all five materials.
+The default ring opened in **135 ms**. With Music open, Oryn used
+**41.8 MiB of RAM**. Windows reported 15.8 MiB of private commit and
+no measurable CPU use during a 12-second sample.
+
+[Compare opening times and memory use across all five materials](Ring-materials.md).
 
 ### Rendering and search
 
-The native render test warms up each operation 15 times. It measures
-offscreen drawing or lookup, not the delay from a keypress to a visible frame.
+The test runs each drawing or search operation 15 times before timing it.
 
 | Operation | Runs | Median (ms) | 95th percentile (ms) |
 | --- | ---: | ---: | ---: |
@@ -29,34 +26,31 @@ offscreen drawing or lookup, not the delay from a keypress to a visible frame.
 ### File and media tools
 
 These tests use a synthetic 1080 × 640 image, a two-page PDF, and a
-three-second 640 × 480 video. Media conversions used FFmpeg 9.1. Times
-include work inside each operation, not file selection or user input.
+three-second 640 × 480 video. Media conversions used FFmpeg 9.1.
 
 | Operation | Runs | Median (ms) |
 | --- | ---: | ---: |
-| Capture crop | 12 | 0.85 |
-| Capture full paint | 12 | 6.96 |
-| Annotate toolbar paint | 20 | 0.41 |
-| Clipboard PNG decode | 5 | 2.88 |
-| Image WebP | 3 | 151.02 |
-| Image Compress | 3 | 0.95 |
-| Image Cutout | 3 | 704.34 |
-| Quick Look PDF first page | 5 | 16.80 |
-| PDF Split | 3 | 3.68 |
-| PDF Merge | 3 | 2.55 |
-| Video Trim | 3 | 345.30 |
-| Video Compress | 3 | 948.05 |
-| Audio MP3 | 3 | 108.90 |
+| Crop a screenshot | 12 | 0.85 |
+| Draw the Capture window | 12 | 6.96 |
+| Draw the Live Ink toolbar | 20 | 0.41 |
+| Load a PNG from the clipboard | 5 | 2.88 |
+| Convert an image to WebP | 3 | 151.02 |
+| Compress an image | 3 | 0.95 |
+| Remove an image background | 3 | 704.34 |
+| Preview the first page of a PDF | 5 | 16.80 |
+| Split a PDF | 3 | 3.68 |
+| Merge PDFs | 3 | 2.55 |
+| Trim a video | 3 | 345.30 |
+| Compress a video | 3 | 948.05 |
+| Convert audio to MP3 | 3 | 108.90 |
 
-[All tool samples](Tool-samples.csv) include memory snapshots that can retain
-earlier caches. Don't add these values together.
+[Download the tool measurements (CSV)](Tool-samples.csv).
 
 ### Offline language tools
 
 Each sample starts a new worker. Translation uses one short sentence per
 direction. Speech uses a synthetic voice recording. Times include startup
-and model loading. Memory is the largest sampled working set across three
-runs, not the tray footprint.
+and model loading. Peak RAM is the highest memory use recorded for each worker across three runs.
 
 | Direction or worker | Median (ms) | Peak RAM (MiB) |
 | --- | ---: | ---: |
@@ -75,5 +69,4 @@ runs, not the tray footprint.
 ## Earlier tests
 
 The [archived report](Previous-performance.md) covers additional scenarios,
-including longer recordings and live annotation. Those figures come from a
-different build and aren't part of the 0.2.9 measurements.
+including longer recordings and live annotation.

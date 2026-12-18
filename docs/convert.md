@@ -27,10 +27,8 @@ Media conversions, WebP, and AVIF use FFmpeg. Install it in **General** or make
 decoders. Oryn renders SVG files with resvg and reads PDFs on demand with PDFium.
 Each input PDF must be smaller than 4 GiB.
 
-Office export runs in a separate process. If it times out after 90 seconds,
-check Office for a password request or another prompt. Oryn rejects linked
-external resources in DOCX, XLSX, and PPTX files. Embed the resources before
-retrying. Ordinary hyperlinks are allowed.
+If Office export times out after 90 seconds,
+check Office for a password request or another prompt. Embed linked images and other external resources in DOCX, XLSX, and PPTX files before exporting. You can keep ordinary hyperlinks.
 
 ## Compress a file or screenshot
 
@@ -41,12 +39,10 @@ retrying. Ordinary hyperlinks are allowed.
    **Paste image**, or **Save PNG**.
 
 Oryn skips files already under the target. Compression produces JPEG for image
-files, MP4 for videos, and MP3 for audio. A clipboard screenshot stays in
-memory. Oryn reduces its dimensions only if the PNG exceeds the target.
+files, MP4 for videos, and MP3 for audio. Oryn scales clipboard screenshots down when the PNG exceeds the target.
 
-If the target is too small for the duration or content, choose a larger value.
-A destination app might encode a pasted image again. To keep the measured file
-size, save the file and attach it instead.
+If compression fails, try a larger target. To preserve the compressed file
+size, save the file and send it as an attachment.
 
 ## Edit an image
 
@@ -59,7 +55,7 @@ Select the image and use **Edit** or search for a command.
 | **Rotate**, **Mirror**, or **Grayscale** | Turn clockwise by 90 degrees, flip horizontally, or remove color. |
 | **Compare images** | Select exactly two images. Drag the divider or use the left and right arrow keys. |
 | **Make collage** | Arrange multiple images on one canvas. |
-| **Copy image** | Copy the pixels, not a reference to the file. |
+| **Copy image** | Copy the image to the clipboard. |
 | **Pin image** | Keep a floating reference over your other windows. |
 | **Extract image text** or **Read QR from image** | Copy recognized text or decoded QR contents. |
 
@@ -90,8 +86,7 @@ the original. Copy the result or save a transparent PNG.
    to use it on an image, PDF, or Office document.
 2. Draw on the pad or select the folder icon to import an image. Use dark ink
    on a white or transparent background.
-3. Select **Save** if you want to reuse the signature. Otherwise, continue
-   without saving it.
+3. Select **Save** to reuse the signature later.
 4. Select the check mark. Choose a document if prompted, navigate to the page,
    and click or drag to place the signature. Scroll or press **+** or **-** to
    resize it.
@@ -102,8 +97,7 @@ the original. Copy the result or save a transparent PNG.
 restores the saved version after edits. The trash icon deletes the saved
 version. **Copy** puts a transparent image on the Windows clipboard.
 
-A handwritten signature is an image. It doesn't authenticate a document or
-create a certificate-based digital signature.
+Oryn embeds your handwritten signature as an image.
 
 ## Crop an image or trim a video
 

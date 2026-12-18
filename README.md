@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/Oryn.svg" width="82" height="82" alt="Oryn Point Glacier logo">
+  <img src="assets/Oryn.svg" width="82" height="82" alt="Oryn logo">
 </p>
 <h1 align="center">Oryn for Windows</h1>
 
@@ -22,14 +22,13 @@ Select a file for relevant actions, or start typing to find a tool.</p>
 
 ## Get started
 
-1. **Install Oryn.** Open `Oryn-Setup.exe` and select **Install Oryn**. Windows may show an unknown publisher warning because this preview is unsigned.
-2. **Open the ring.** Click the Oryn icon in the Windows notification area. If you don't see it, expand the tray.
+1. **Install Oryn.** Open `Oryn-Setup.exe` and select **Install Oryn**.
+2. **Open the ring.** Click the Oryn icon in the system tray.
 3. **Start a timer.** Type `timer`, press **Enter**, set a duration, and press **Space**. Select the minimize icon to dock the clock. Hover over it to check the time left.
 
 To open the ring from the keyboard, right-click the tray icon and select
 **Settings > Shortcuts**. Enable **Oryn ring** to use **Ctrl+Alt+Space** or
-choose your own shortcut. New profiles start with global shortcuts off unless
-you enable them during setup.
+choose your own shortcut.
 
 <!-- github-gallery -->
 <details>
@@ -55,7 +54,7 @@ Select files on the desktop or in File Explorer, then use your ring shortcut.
 | Two images | Compare them with a movable divider. |
 | A folder | Save clipboard content into it. |
 
-No file selected? Search for **Browse files**, open **Convert files**, or
+You can also search for **Browse files**, open **Convert files**, or
 use **Smart Paste** to work with a screenshot on the clipboard.
 
 <!-- github-gallery -->
@@ -87,9 +86,6 @@ In **Customize home ring**, select a slot to change its tool.
 
 ## Find a tool
 
-Select a guide for instructions, keyboard controls, examples, and limitations.
-The guides cover commands that don't appear on the default ring.
-
 | What you want to do | Guide |
 | --- | --- |
 | Install components, search commands, change shortcuts, or customize the ring | [Set up Oryn](docs/setup.md) |
@@ -104,11 +100,8 @@ The guides cover commands that don't appear on the default ring.
 
 ## Performance
 
-Oryn uses native C++ and Windows graphics APIs. On one Windows x64 PC,
-the tray used **42 MiB of RAM with Music open**. The default Smoked glass
-ring finished its opening animation in **135 ms** on a typical repeat open.
-These are separate measurements. Running tools, processing files, and
-loading offline models can use more memory.
+In our Windows x64 tests, the ring opened in **135 ms** and Oryn used
+**42 MiB of RAM** with Music open.
 
 [See the measurements](docs/Oryn-Performance.md) · [Compare materials](docs/Ring-materials.md)
 

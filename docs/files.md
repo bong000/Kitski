@@ -2,10 +2,9 @@
 
 [Oryn manual](../README.md) · [Convert files](convert.md) · [Smart Paste](clipboard.md)
 
-Select files on the desktop or in File Explorer before you open the ring.
-Oryn adjusts the actions to the file type and number of items. If you don't
-see an action on the ring, type its name. Use **Browse files** to open a
-picker instead.
+Select files on the desktop or in File Explorer. The ring shows actions for
+the type and number of files you selected. Type an action name to search or
+choose **Browse files** to pick files.
 
 ## Preview a file
 
@@ -21,8 +20,7 @@ double-click an item. Move the pointer over the preview to show the controls.
 
 ## Collect or move files between windows
 
-Open **Shelf** on the ring. The saved shelf remembers paths to the original
-files, not copies. Select **Temporary shelf** to switch to a separate list
+Open **Shelf** on the ring. The shelf stores links to the original files. Select **Temporary shelf** to switch to a separate list
 that lasts until you close the window. Select the same button to switch back.
 
 - Select **Add files** or drag files into the window.
@@ -74,4 +72,4 @@ folders that contain links or junctions.
   copies the contents. Both accept text files up to 4,000,000 bytes.
 - **Format JSON** creates an indented copy. **Minify JSON** removes formatting
   whitespace. Both parse the JSON first and accept files up to 32 MiB.
-- For copied text instead of a file, use [Smart Paste](clipboard.md).
+- For clipboard text, use [Smart Paste](clipboard.md).

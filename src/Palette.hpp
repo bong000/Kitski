@@ -173,7 +173,7 @@ struct Palette {
         file(L"Format",L"Format JSON",L"Code");file(L"Minify",L"Minify JSON",L"Code");
         file(L"Stats",L"File word count",L"Code");file(L"Contents",L"Copy text file",L"Code");
         if(kind==L"Folders"&&!files.empty())add(L"PasteFile",L"Paste as file",L"PasteFile",L"Selection");
-        // Resolve an output format, not merely the first extension in the phrase.
+        // Find the destination format in conversion queries such as "png to jpg".
         const auto last=q.substr(q.find_last_of(L' ')+1);
         auto format=[&](wstring type,wstring sources,wstring aliases){
             auto ext=fold(type);bool matches=!files.empty()&&sources.find(kind)!=wstring::npos;

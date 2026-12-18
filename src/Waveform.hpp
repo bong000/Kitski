@@ -1,4 +1,4 @@
-// Only repaint the tiny equalizer over a saved clean tile, not the artwork or text.
+// Redraw the equalizer over its cached background.
 // Ease real band levels at display cadence. The decorative fallback has no capture.
 struct Wave {
     RECT rect{};

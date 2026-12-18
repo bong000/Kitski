@@ -1,5 +1,4 @@
 #pragma once
-// Created only while the appearance window is open. Nothing ticks while idle.
 struct AppearancePanel {
     bool owned=false;
     static constexpr int w=880,h=514;
@@ -47,7 +46,7 @@ struct AppearancePanel {
     #include "AccentEditor.hpp"
     #include "HomeEditor.hpp"
     // Generate the full-resolution backdrop once per panel. The two waves share
-    // column and row factors; interpolate the falloff rather than calling exp per pixel.
+    // column and row factors so each pixel can interpolate the falloff.
     struct BackdropRows {
         float sx[456],cx[456],weights[1025];
         BackdropRows(){
@@ -471,7 +470,7 @@ static int testAppearance(){
         a.reduced=true;
         if(a.surfaceAlpha(light,true,true)!=1)return 26;
     }
-    // The backdrop should colour the bevel, not stamp a picture in the centre.
+    // Sample the backdrop for the bevel tint.
     auto& lens=p.preview;
     if(!lens.systemOpaque){
         std::vector<DWORD> scene(360*360);

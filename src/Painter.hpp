@@ -53,11 +53,11 @@ struct Painter {
         systemOpaque=contrast||!pref(L"EnableTransparency",1);
         opaque=systemOpaque||look.reduced||look.style==Appearance::Solid||!look.transparency;
         alpha=opaque?1.f:1-look.transparency*.01f;
-        // A clear lens, not the smoked material with an extra border.
+        // Bubble uses a cubic opacity curve.
         if(!opaque&&look.style==Appearance::Liquid){
             liquidTint=alpha=.06f+.94f*alpha*alpha*alpha;
         }
-        // Roll off transparency uniformly rather than masking the middle of the ring.
+        // Apply the contrast adjustment uniformly across the ring.
         if(!opaque&&look.adaptive&&look.style!=Appearance::Liquid){
             float knee=light?.69f:look.style==Appearance::Frost?.92f:look.style==Appearance::Smoke?.74f:.81f;
             float floor=light?.55f:look.style==Appearance::Frost?.83f:look.style==Appearance::Smoke?.62f:.66f;

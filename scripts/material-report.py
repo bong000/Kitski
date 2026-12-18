@@ -1,4 +1,4 @@
-"""Summarize native benchmark runs, without mixing first opens into warm percentiles."""
+"""Summarize the first and subsequent openings for each ring material."""
 import csv, statistics, math
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
@@ -14,7 +14,7 @@ with (root/'checks/Ring-materials.csv').open('w',newline='') as f:
     writer=csv.DictWriter(f,fieldnames=rows[0].keys())
     writer.writeheader()
     writer.writerows(rows)
-print('material | warm submit | flush | flush p95 | settled | idle WS | open WS | idle commit | open commit | peak WS | first flush')
+print('material | repeat submit | repeat sync | sync p95 | fully open | idle RAM | open RAM | idle commit | open commit | peak RAM | initial sync')
 for style,title in enumerate(['Smoked glass','Bubble','Frosted glass','Acrylic','Solid']):
     data=[r for r in rows if int(r['style'])==style]
     warm=[r for r in data if int(r['trial'])]

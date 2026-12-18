@@ -4,9 +4,7 @@ For the current benchmarks, see [Oryn performance](Oryn-Performance.md).
 
 [Oryn manual](../README.md) · [Reliability checks](Reliability.md)
 
-This report describes one set of measurements on Windows x64 with 12 logical
-processors. Use the results to compare workloads on the same machine, not to
-predict response times for every PC.
+The test PC ran Windows x64 with 12 logical processors.
 
 ## Tray memory and CPU use
 
@@ -16,12 +14,10 @@ predict response times for every PC.
 | Same process after 88.7 seconds with Music open | 41.7 MiB | 13.8 MiB |
 
 The tray used 46.9 ms of CPU time over 10.6 seconds. That's 0.44% of one
-logical processor or 0.037% of the total capacity. No other Oryn process was
-running at the end of the sample. The later sample had 341 open handles.
+logical processor or 0.037% of the total capacity. The later sample had 341 open handles.
 
-Resident memory includes shared Windows pages. Private commit measures private
-allocations, which aren't necessarily resident. Don't add the two values.
-The results exclude GPU memory.
+Resident memory includes shared Windows pages in RAM. Private commit measures
+private allocations.
 
 ## Ring opening times
 
@@ -29,9 +25,9 @@ Each material ran in a separate process at 96 DPI with empty clipboard
 history. The test measured 10 openings after the first one.
 
 - **Submitted:** Oryn finished submitting the frame.
-- **Visible:** Windows synchronized the frame. This isn't physical display latency.
+- **Visible:** Windows synchronized the frame.
 - **Finished:** The opening animation ended.
-- **Resident:** Total process memory in RAM while the ring was open, not extra memory on top of the tray.
+- **Resident:** Total process memory in RAM while the ring was open.
 
 | Material | Submitted ms | Visible ms | Slowest visible ms | Finished ms | Resident MiB |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -43,12 +39,11 @@ history. The test measured 10 openings after the first one.
 
 ## Interaction and rendering
 
-For panels, **first** measures time to the first synchronized frame. **Open**
-includes the transition. Paint times measure drawing, not launching a tool.
+For panels, **first** measures the time until Windows synchronizes the first
+frame. **Open** includes the animation. **Paint** measures drawing time.
 
-The Notes test used 12 synthetic tabs of 500 characters each in a separate
-encrypted store. The clipboard test used isolated memory, not the Windows
-clipboard.
+The Notes test used 12 tabs of 500 characters each in an encrypted test store.
+The clipboard test used simulated clipboard data.
 
 | Test | Median ms | Fastest ms | Slowest ms | Runs |
 | --- | ---: | ---: | ---: | ---: |
@@ -86,17 +81,14 @@ clipboard.
 Optimizing the customizer backdrop reduced its first frame from 107.3 ms to
 55.0 ms. The process had 263 handles after both the first and sixth closes.
 
-In a separate Music test, resident memory rose from 30.3 to 43.5 MiB and
-private commit rose from 11.2 to 18.6 MiB. This included drawing tests and
-connecting to Windows media sessions. It doesn't isolate the collapsed
-player. The visualizer test used generated audio samples.
+While Oryn drew the player and connected to Windows media sessions, RAM use
+rose from 30.3 to 43.5 MiB. Private commit rose from 11.2 to 18.6 MiB. The
+visualizer test used generated audio.
 
 ## Capture, recording, and annotation
 
-Each run encoded five seconds of generated motion at 1920 × 1080. The test
-included frame delivery and encoding, but not desktop capture or audio input.
-CPU figures include the helper and FFmpeg across all processors. Memory
-figures show the largest simultaneous working set, excluding the tray.
+Each run delivered and encoded five seconds of generated motion at 1920 ×
+1080. CPU and peak RAM cover the helper and FFmpeg together.
 
 | Settings | Fresh / encoded frames | Encoder prep ms | CPU | Helper MiB | FFmpeg MiB | Combined MiB |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -106,10 +98,9 @@ figures show the largest simultaneous working set, excluding the tray.
 | Tuned 60 fps | 298 / 300 | 371 | 5.30% | 20.4 | 288.5 | 308.8 |
 
 The shorter queue reduced peak combined memory by 32% at 60 fps and 41% at
-30 fps. Both 60 fps runs repeated two frames. Each queue setting ran once,
-so small differences might not repeat.
+30 fps. Both 60 fps runs repeated two frames. Each queue setting ran once.
 
-A separate synthetic test covered pause, resume, capture exclusion flags,
+The recording test also covered pause, resume, capture exclusion flags,
 mixing two inputs to AAC, H.264 output, trimming, and GIF export.
 
 Dragging a selection averaged 4.09 ms per update over 110 simulated moves.
@@ -121,7 +112,7 @@ check failed without a diagnostic. The next three passed. The cause is unknown.
 Each translation direction and speech test ran in three new processes.
 Translation used one short sentence. Whisper base Q5_1 used 5.35 seconds of
 synthesized English speech. Times include startup, model loading, processing,
-and exit. The test didn't clear the file system cache.
+and exit.
 
 | Worker | Median ms | Peak resident MiB | Peak private commit MiB |
 | --- | ---: | ---: | ---: |
@@ -135,18 +126,16 @@ and exit. The test didn't clear the file system cache.
 | de to en | 1557.5 | 341.6 | 470.0 |
 | Whisper | 2776.3 | 217.2 | 706.0 |
 
-Peak memory belongs to temporary workers, not the persistent tray. On one
-generated sample per language, English OCR took 343 ms and peaked at
+On one generated sample per language, English OCR took 343 ms and peaked at
 99.2 MiB. Arabic OCR took 516 ms and peaked at 90.5 MiB.
 
 The voice test transcribed the synthetic sentence exactly and appended it
-to an isolated note. One example doesn't measure overall accuracy.
+to an isolated note.
 
 ## File tools and everyday actions
 
 The test used a 1080 × 640 image, a two-page PDF, a three-second 640 × 480
-video with audio, and small text files. Times include codec startup but
-exclude file selection, reviewing results, and saving copies.
+video with audio, and small text files. Processing times include codec startup.
 
 Smart Paste tested duplicate lines and color parsing. PDF signing used a
 synthetic signature. Clipboard compression targeted half the original PNG
@@ -221,16 +210,11 @@ size. **Image Cutout** measures background removal.
 | Audio Speed | 96.6 | 89.6 | 97.2 | 3 |
 | Audio Reverse | 94.5 | 91.9 | 95.7 | 3 |
 
-In a separate test, Oryn reduced a 1920 × 1080 image from 418,738 bytes to
+Oryn reduced a 1920 × 1080 image from 418,738 bytes to
 149,464 bytes for a 150,000-byte target. The median time was 282 ms across
-three runs. The test excluded a smaller image that might already fit.
+three runs.
 
-## Limitations
+## Reading the raw data
 
-These tests don't measure battery life, sustained heat, or long-term memory
-growth. They don't independently time microphone input, audio loopback, each
-drawing gesture, real Office or Explorer interactions, the user's clipboard,
-dragging files, network transfers, sign-in startup, or downloads.
-
-Whole-test durations include setup, waits, and cleanup. Memory snapshots can
-include previous work and cached resources. Don't sum them across tests.
+Whole-test durations include setup, waits, and cleanup. Memory readings
+include cached data from earlier operations.

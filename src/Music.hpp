@@ -186,8 +186,7 @@ struct Player{
     #include "Vinyl.hpp"
     #include "Waveform.hpp"
     void draw(){
-        // The collapsed waveform uses the theme, not album pixels. Defer
-        // artwork and gradients until a record is actually visible.
+        // Load artwork and gradients when the record becomes visible.
         if(mode!=Tab&&albumDirty)album(false);
         drawOnce();
         if(p.recovered){
@@ -272,7 +271,7 @@ struct Player{
         }
         if(mode==Card||mode==Pill){
             float f=.07f+.93f*slide;
-            // Reveal only the anchored portion, never cross onto the neighbouring screen.
+            // Clip the reveal to the docked display.
             int clip=int(p.side*(1-f));size.cx-=clip;
             if(right)at.x+=clip;else zero.x+=clip;
             blend.SourceConstantAlpha=BYTE(255*(.58f+.42f*slide));

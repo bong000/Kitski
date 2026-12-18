@@ -30,10 +30,6 @@ Flush includes the wait for Windows to synchronize the frame. The 95th
 percentile (p95) shows the time that 95% of samples met or beat. Settled
 includes the opening and hover animations.
 
-The test excludes physical input, shortcut handling, focus changes, File
-Explorer queries, and process startup. It doesn't measure when pixels appear
-on the display.
-
 ## Memory use
 
 | Material | Hidden working set (MiB) | Open working set (MiB) | Hidden private commit (MiB) | Open private commit (MiB) | Peak working set (MiB) |
@@ -44,11 +40,9 @@ on the display.
 | Acrylic | 30.19 | 30.13 | 15.24 | 15.49 | 31.39 |
 | Solid | 27.51 | 27.47 | 15.03 | 15.18 | 28.00 |
 
-Working set includes shared Windows pages in RAM. Private commit measures
-private allocations. Don't add the two values. The table shows medians after
-the animation settled and 65 ms after the ring closed. Peak is the highest
-observed process value. It excludes memory that Windows or the GPU allocates
-outside the process.
+RAM includes shared Windows pages. Private commit measures private
+allocations. The table shows medians after the animation and 65 ms after
+closing. Peak is the highest recorded value for the process.
 
 In the [raw measurements](Previous-materials.csv), memory values are
 in bytes. Style numbers 0 through 4 follow the table order. Trial 0 is the

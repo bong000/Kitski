@@ -8,23 +8,23 @@ change the item currently on the Windows clipboard before you paste it.
 ## Find a previous copy
 
 1. Open **Clipboard** on the ring. Start typing or press **Ctrl+F** to filter.
+   Press **Ctrl+A** to select the search text.
 2. Select a row to copy it, or press **Enter** to copy the first visible match.
 3. Return to the destination app and paste.
 
-Oryn records text, screenshots, and copied images while it runs, even when the
-panel is closed. It doesn't import the clipboard from before startup. To add
-that item, select **+** or press **Ctrl+V** in the panel. You can also drop
-an image file onto the panel.
+History starts when you open Oryn and records text and images in the
+background. To add the current clipboard item manually, select **+** or press
+**Ctrl+V**. You can also drag an image file onto the panel.
 
 | To do this | Use this control |
 | --- | --- |
 | Keep an item after restarting | Select the star on its row. Select the footer star to switch between favorites and recent items. Unstar an item to remove it from favorites. |
 | Pause or resume history | Toggle **History** in the panel or **Clipboard > Background clipboard history** in the tray. |
-| Clear recent items | Select **Clipboard > Clear clipboard history** in the tray. This doesn't clear favorites or the current Windows clipboard. |
+| Clear recent items | Select **Clipboard > Clear clipboard history** in the tray. Oryn keeps your favorites and the current clipboard item. |
 
-History and favorites each hold up to 40 entries or 8 MiB. Oryn skips items
-that don't fit and evicts the oldest history items as the list fills. Quit
-Oryn to discard ordinary history. Pause history before copying secrets.
+History and favorites each hold up to 40 entries or 8 MiB. Oryn skips
+oversized items and removes the oldest history entries as the list fills.
+Quitting Oryn clears recent history.
 
 ## Transform a copy
 
@@ -55,17 +55,16 @@ For example, if you copy `https://open.spotify.com/track/123?si=abc`, use
   links that use a parameter to identify content, such as `watch?v=123`.
 - **Paste domain** pastes only the host, such as `open.spotify.com`.
 
-To clean new standalone HTTP or HTTPS links automatically, turn on
-**Clipboard > Auto-clean links** in the tray. It's off by default. It works
-even if you pause history. Changed links replace the clipboard as plain text.
-Turn it off when you need an exact URL or the original formatting.
+Turn on **Clipboard > Auto-clean links** in the tray to remove trackers from
+copied HTTP and HTTPS links. Oryn replaces each cleaned link on the clipboard
+with plain text. This setting works independently of clipboard history.
 
 ## Save a copy as a file
 
-For a screenshot, open the destination folder in File Explorer, then select
-**Smart Paste > Save PNG**. For text, select a text format instead. You can also
-select a folder, open its ring, and choose **Paste as file**. This creates a
-PNG or TXT file without overwriting an existing file.
+Open the destination folder in File Explorer and choose **Smart Paste > Save
+PNG** for a screenshot or select a text format for copied text. You can also
+select a folder and choose **Paste as file** on its ring. Oryn creates a new
+PNG or TXT file.
 
 To paste a smaller screenshot without creating a file, select **Compress and
 paste**. To choose the width yourself, select **Resize and paste** and enter a

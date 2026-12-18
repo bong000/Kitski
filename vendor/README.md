@@ -18,7 +18,7 @@ These files aren't Oryn release binaries.
 The source checkout includes English and Arabic recognition data. The core
 installer includes English recognition. Select additional scripts during
 setup. Translation models, offline speech transcription, and FFmpeg are
-optional downloads, not part of the core installer.
+optional downloads.
 
 See [license notices](licenses/) and the [JSON license](json-license.txt).
 The [component catalog](../src/Catalog.hpp) records download locations,

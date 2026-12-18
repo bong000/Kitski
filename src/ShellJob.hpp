@@ -87,7 +87,7 @@ struct Lookup{
     wstring type;
 };
 static bool runShell(Lookup& job){
-    // Reserve address space, not a resident 8 MiB buffer. Only result pages get touched.
+    // Reserve 8 MiB of address space. Touch pages as results arrive.
     DWORD bytes=job.task==Task::Thumbnail?65536:ShellData::limit;
     SECURITY_ATTRIBUTES sa={sizeof sa,nullptr,TRUE};
     HANDLE map=CreateFileMappingW(INVALID_HANDLE_VALUE,&sa,PAGE_READWRITE|SEC_RESERVE,0,sizeof(ShellData)+bytes,nullptr);

@@ -17,15 +17,15 @@ Setup installs Oryn for your account in `%LOCALAPPDATA%\Programs\Oryn` and
 adds a Start menu shortcut. To start the app when you sign in to Windows,
 select **Customize installation > General > Launch at sign-in** during setup.
 
-To run a portable build instead, open `Oryn.exe` in the build folder. Keep
-the executables, libraries, `ocr`, and `licenses` together. Don't run the
-installed copy and portable copy at the same time.
+For a portable installation, keep the executables, libraries, `ocr`, and
+`licenses` together. Quit any running copy of Oryn, then open `Oryn.exe` in
+that folder.
 
 ## Add or remove components
 
 Right-click the tray icon and select **Settings > Languages and components**.
 Turn each component on to download it or off to remove it, then select **Apply**.
-Setup shows download sizes, not the final space on disk.
+Setup lists the download size of each component.
 
 | Tab | What to select |
 | --- | --- |
@@ -48,16 +48,16 @@ Click the tray icon or use the ring shortcut. The default home ring starts with
 - Start typing to search. To browse all commands, select the center
   magnifying glass, scroll over it, or press **Ctrl+K**.
 - Try `grab words`, `png to jpg`, or `extract audio`. Oryn ranks actions
-  for the current selection. It doesn't index your files or save search history.
+  for the current selection.
 - Use **Up**, **Down**, **Tab**, **Shift+Tab**, or the scroll wheel to
   move through results. Press **Enter** to run a command.
-- Press **Backspace** to edit, **Ctrl+Backspace** to clear the query, or
-  **Esc** to return to the ring. In a submenu, select the center to go back.
+- Press **Ctrl+A** to select the search text or **Ctrl+Backspace** to clear it.
+  Press **Esc** to return to the ring. Select the center of a submenu to go back.
 - With files selected, press **Space** on the ring to preview the selection.
 
 **Tools** includes Smart Paste, Quick Look, Convert, Timer, Pick colour,
-Compress, Crop, and Sign. If an action already appears on the parent ring, Oryn
-omits it from the submenu. Search still finds it.
+Compress, Crop, and Sign. The submenu skips tools already on the main ring.
+You can find every tool in Search.
 
 ## Customize the home ring
 
@@ -66,8 +66,8 @@ omits it from the submenu. Search still finds it.
 3. To swap two tools, drag one onto the other. Selecting an already assigned
    tool also swaps the slots. Select **Reset** to restore the eight defaults.
 
-Changes save immediately. They affect the home and browser rings, not the
-actions for a file selection. Search always stays in the center.
+Oryn saves changes to your home and browser rings immediately. File actions
+depend on your selection. Search stays in the center.
 
 In the editor, press **1** through **8** to select a slot, **Tab** to switch
 groups, the arrow keys to highlight a tool, and **Enter** to assign it.
@@ -104,7 +104,7 @@ Select **Settings > Appearance** or search for `appearance`.
 
 | Setting | Effect |
 | --- | --- |
-| Material | Choose Smoked glass (default), Bubble, Frosted glass, Acrylic, or Solid. Bubble bends background colors around the edge and catches light when you hover over a tool. The blur stays live, but Oryn samples the desktop only once per opening for the edge effect. |
+| Material | Choose Smoked glass (default), Bubble, Frosted glass, Acrylic, or Solid. Bubble bends background colors around the edge and catches light when you hover over a tool. |
 | Transparency | Drag the slider. Oryn saves the value when you release it. The default is 33%. |
 | Accent | Select a preset or the rainbow swatch. Use the spectrum and brightness control or enter six hexadecimal digits, such as `#4CA6FF`. Press **Enter** to save or **Esc** to cancel. |
 | Adaptive contrast | Limits transparency evenly across the ring and adjusts the accent for readability. |
@@ -112,12 +112,10 @@ Select **Settings > Appearance** or search for `appearance`.
 | Reduce transparency | Removes transparency and blur without changing the selected material. |
 | Highlight background | Show a rounded background behind the hovered ring item. By default, only the icon and label change color. Windows High Contrast uses an outline. |
 
-The ring, Search, Timer, and Audio mixer use the selected material. Search keeps
-the live blur as the ring changes shape. Larger panels, menus, and notices use
-a stronger tint so you can read text over busy backgrounds. Capture applies
-the theme to the toolbar, not to the screenshot.
+The ring, Search, Timer, and Audio mixer use your chosen material. Larger
+panels, menus, and the Capture toolbar use a stronger tint for readability.
 
-Notes keeps a solid writing surface. Music uses colors from the album cover.
+Notes uses a solid background. Music uses colors from the album cover.
 Document pages, signature canvases, and media previews keep their own colors.
 Windows contrast and transparency settings take priority.
 
@@ -128,5 +126,5 @@ to resize the window. Both also support maximizing.
 
 Quit Oryn from the tray before you install a new version or remove the app.
 To uninstall it, open Windows **Settings > Apps > Installed apps**, find
-**Oryn**, and select **Uninstall**. Uninstalling doesn't delete your
+**Oryn**, and select **Uninstall**. Windows keeps your
 [saved settings and personal data](privacy.md).

@@ -1,5 +1,5 @@
 // Included in Voice. Audio stays in small, individually authenticated DPAPI blocks.
-// The index consists of file offsets only, never a full recording in memory.
+// Index recordings by file offset.
 static constexpr unsigned chunk=65536,limit=16000*2*7200+8192;
 struct Meta {char tag[4]={'O','V','C','1'};unsigned size=0;float bars[48]{};};
 std::vector<BYTE> pending;

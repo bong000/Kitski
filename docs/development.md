@@ -28,12 +28,12 @@ compiler diagnostics. Use `-ToolsOnly` to stop before rebuilding the tray.
 | --- | --- |
 | No options | Compile separate test binaries and run the regression suite. |
 | `-BuildOnly` | Compile tests without running them. |
-| `-SkipCompile` | Run previously compiled checks. Only use this if the source and test options still match. |
+| `-SkipCompile` | Run previously compiled checks. Use the same source and test options as the previous build. |
 | `-IncludeDesktop` | Check the desktop shell folder without changing the selection. |
 | `-Benchmark` | Measure offscreen rendering and command search. These times exclude keyboard input and presentation on the display. |
 
 The runner writes logs and fixtures to `checks`. Test builds define
-`ORYN_ENABLE_TESTS`. The normal build doesn't expose the test entry points.
+`ORYN_ENABLE_TESTS`.
 
 ## Package the app
 
@@ -55,7 +55,7 @@ Local builds are unsigned by default. For a signed build, pass
 `-SigningThumbprint` with the full thumbprint of an existing trusted
 code-signing certificate with a private key in a Windows personal store.
 The script signs the five Oryn executables before packaging and the installer
-afterward. It verifies the signatures and timestamps. Don't commit private keys.
+afterward. It verifies the signatures and timestamps. Keep the private key in the certificate store.
 
 ## Find the source
 
@@ -84,5 +84,5 @@ See the [native code review](Native-audit.md) for findings, fixes, and remaining
 Start with [performance results](Oryn-Performance.md). Use the
 [material comparison](Ring-materials.md) and
 [translation measurements](Benchmark.md) for specific workloads.
-These reports describe individual runs, not performance guarantees.
+
 See the [dependency review](Dependencies.md) for version pins and update checks.

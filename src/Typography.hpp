@@ -2,8 +2,7 @@
 #include <dwrite.h>
 #include <d2d1.h>
 
-// Transparent text needs coverage in alpha, not RGB subpixels. Keep one small
-// native-resolution scratch surface per UI thread, never a second window bitmap.
+// Store glyph coverage in alpha. Each UI thread reuses a small scratch surface.
 class Typography {
     ComPtr<IDWriteFactory> dw;
     ComPtr<ID2D1Factory> d2;
@@ -49,8 +48,7 @@ public:
         if(dc){if(old)SelectObject(dc,old);if(bmp)DeleteObject(bmp);DeleteDC(dc);}
     }
     static bool rightToLeft(const Str& s){
-        // Paragraph direction follows the first strong character, not the
-        // first number or punctuation mark. DirectWrite orders the inner runs.
+        // The first strong character sets the paragraph direction. DirectWrite orders the runs.
         WORD types[64];
         for(size_t offset=0;offset<s.size();offset+=64){
             int n=int(min<size_t>(64,s.size()-offset));

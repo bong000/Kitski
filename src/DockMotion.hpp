@@ -1,9 +1,8 @@
 #pragma once
 // One clock for short edge transitions, serviced by the tray message loop.
-// Never raise the system-wide timer resolution or tick a resting window.
+// The clock stops when the transition ends.
 namespace DockMotion {
-// Shared dimensions in DIPs. Store only three anchors, not window contents.
-// Reflow on docking or dragging, never on a hover or an audio frame.
+// The three tab anchors use DIPs. Reflow on docking or dragging.
 constexpr int tab=36, expanded=144, gap=6, disc=68;
 constexpr float center=tab*.5f;
 static float ease(float t){return t*t*(3-2*t);}

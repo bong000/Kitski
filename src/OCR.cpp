@@ -156,7 +156,7 @@ static void process(OCRData& d){
         auto& line=d.lines[d.count++];line={b.x,b.y,b.w,b.h};wcscpy(line.text,text.c_str());
     }
 }
-// Reuse the existing isolated ONNX worker. U2-Net-P expects RGB, not OCR's BGR.
+// U2-Net-P expects RGB input.
 static void segment(OCRData& d){
     if(d.width!=320||d.height!=320)throw 6;
     auto px=d.pixels();

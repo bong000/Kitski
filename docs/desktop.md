@@ -57,8 +57,7 @@ rim. Hover to see the remaining time. Drag the clock to either edge.
 
 Select the clock to reopen the timer. Right-click for start, pause, resume,
 restart, or hide options, depending on its state. **Close timer** stops the
-countdown. When you quit Oryn, it remembers the duration and dock position,
-not an active countdown.
+countdown. Quitting Oryn stops the timer and saves its duration and position.
 
 ## Keep the display awake
 
@@ -69,7 +68,7 @@ return to normal power settings.
 
 ## See through a window with Peek
 
-Peek changes the opacity of the foreground window without moving it.
+Peek makes the active window transparent.
 [Enable the Peek shortcut](setup.md#configure-global-shortcuts) before you use it.
 
 1. Focus the window you want to see through.
