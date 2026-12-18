@@ -1,6 +1,7 @@
 param([switch]$BuildOnly,[switch]$SkipCompile,[switch]$IncludeDesktop,[switch]$Benchmark)
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
+& .\tests\CheckManual.ps1
 New-Item -ItemType Directory -Path checks -Force |Out-Null
 function Assert-CompilerSuccess {if ($LASTEXITCODE) {throw "Compilation failed: $LASTEXITCODE"}}
 if(!$SkipCompile){
