@@ -115,7 +115,7 @@ static int checksHidden(){
 }
 int main(){
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    instance=GetModuleHandleW(nullptr);home=fs::current_path();OleInitialize(nullptr);
+    instance=GetModuleHandleW(nullptr);home=fs::absolute(L"checks");OleInitialize(nullptr);
     GdiplusStartupInput input;ULONG_PTR gd;GdiplusStartup(&gd,&input,nullptr);
     int code=90;
     try{code=checksHidden();}catch(const Str& e){std::wcerr<<e<<std::endl;}
