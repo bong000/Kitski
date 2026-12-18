@@ -1,15 +1,59 @@
-// Painter extension. Generate only the selected material, independent of monitor DPI.
-// No readbacks for contrast: bound the brightest/darkest possible composite behind text.
+// Optimize the one-shot pixel loop for speed, not binary size.
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC push_options
+#pragma GCC optimize("O3")
+#endif
+// Computed once on open. The Windows compositor supplies the live blur.
 void prepare(const DWORD* source=nullptr,float tilt=.54f){
     if(opaque||finish)return;
     bool lens=look.style==Appearance::Liquid;
     bool grain=look.style==Appearance::Acrylic||look.style==Appearance::Frost;
     if(!lens&&!grain)return;
+    // Prefilter to a 4-DIP grid. The rim should bend broad colours, not
+    // reproduce small desktop text or alias high-frequency content.
+    std::vector<DWORD> filtered;
+    if(lens){
+        alpha=liquidTint;
+        if(source){
+            filtered.resize(90*90);
+            unsigned histogram[16]={};
+            for(int y=0;y<90;y++)for(int x=0;x<90;x++){
+                DWORD rb=0,g=0;
+                for(int j=0;j<4;j++){
+                    auto row=source+(y*4+j)*360+x*4;
+                    for(int i=0;i<4;i++){rb+=row[i]&0xff00ff;g+=row[i]&0xff00;}
+                }
+                DWORD rgb=((rb>>4)&0xff00ff)|((g>>4)&0xff00);
+                filtered[y*90+x]=rgb;
+                int dx=x-45,dy=y-45;
+                if(dx*dx+dy*dy<36*36){
+                    int l=(54*(rgb>>16)+183*((rgb>>8)&255)+19*(rgb&255))>>8;
+                    histogram[(light?255-l:l)>>4]++;
+                }
+            }
+            if(look.adaptive){
+                // One tint for the whole interior. Ignore isolated bright pixels.
+                int bin=15;unsigned count=histogram[bin];
+                while(bin>0&&count<400)count+=histogram[--bin];
+                float l=(bin+1)/16.f;
+                float guard=std::clamp(1-(light?.52f:.45f)/l,0.f,.64f);
+                alpha+=guard*(1-alpha);
+            }
+        }else if(look.adaptive)alpha=std::max(alpha,.6f);
+        if(motion&&!glint){
+            D2D1_GRADIENT_STOP stops[]={{0,ColorF(0xffffff,.95f)},{.35f,ColorF(0xffffff,.5f)},{1,ColorF(0xffffff,0.f)}};
+            ComPtr<ID2D1GradientStopCollection> ramp;
+            if(SUCCEEDED(rt->CreateGradientStopCollection(stops,3,&ramp)))
+                rt->CreateRadialGradientBrush(RadialGradientBrushProperties(Point2F(),Point2F(),62,62),ramp.Get(),&glint);
+        }
+    }
     std::vector<DWORD> pixels(360*360);
     unsigned seed=763;
     float up=sqrtf(1-tilt*tilt);
     for(int y=8;y<352;y++)for(int x=8;x<352;x++){
-        float dx=x-179.5f,dy=y-179.5f,r=sqrtf(dx*dx+dy*dy);
+        float dx=x-179.5f,dy=y-179.5f,rr=dx*dx+dy*dy;
+        if(lens&&rr<132.f*132.f)continue;
+        float r=sqrtf(rr);
         if(r>171.5f)continue;
         float a=0,red=0,green=0,blue=0;
         auto over=[&](float rr,float gg,float bb,float opacity){
@@ -22,16 +66,42 @@ void prepare(const DWORD* source=nullptr,float tilt=.54f){
             over(noise,noise,noise,look.style==Appearance::Frost?.024f:.042f);
         }
         if(lens){
-            float nx=dx/172,ny=dy/172,d=172-r;
-            float lightDir=-(nx*tilt+ny*up),peak=lightDir*lightDir;peak*=peak;
-            float t=std::max(0.f,1-d/19);
+            float nx=dx/r,ny=dy/r,d=171.5f-r;
+            float lit=-(nx*tilt+ny*up);
+            float t=std::max(0.f,1-d/39.f);
+            float roll=t*t*(3-2*t);
+            // A rounded edge has an increasingly steep normal. Bend the ray
+            // into the glass at n=1.5 and sample the scene behind its base.
+            float sine=t*t;
+            float cosine=sqrtf(std::max(0.f,1-sine*sine));
+            float transmitted=sqrtf(1-sine*sine*(4.f/9));
+            float tanDelta=sine*(transmitted-cosine*(2.f/3))/(cosine*transmitted+sine*sine*(2.f/3));
+            float shift=148.f*tanDelta+91.f*sine*sine*sine*sine;
             if(source&&t>0){
-                float shift=5+46*t*t*t;
-                DWORD c=source[int(y+.5f-ny*shift)*360+int(x+.5f-nx*shift)];
-                over(((c>>16)&255)/255.f,((c>>8)&255)/255.f,(c&255)/255.f,t*t*(1-alpha));
+                auto channel=[&](int bits,float delta){
+                    float u=std::clamp(44.5f+nx*(r-shift+delta)*.25f,0.f,88.99f);
+                    float v=std::clamp(44.5f+ny*(r-shift+delta)*.25f,0.f,88.99f);
+                    int ix=int(u),iy=int(v);
+                    float fx=u-ix,fy=v-iy;
+                    auto p=filtered.data()+iy*90+ix;
+                    auto read=[&](int i){return float((p[i]>>bits)&255);};
+                    return ((read(0)*(1-fx)+read(1)*fx)*(1-fy)+(read(90)*(1-fx)+read(91)*fx)*fy)/255.f;
+                };
+                float dispersion=2.3f*sine*sine;
+                float transmission=std::min(1.f,(1-liquidTint)*1.55f);
+                float weight=roll*roll*roll*transmission*.95f;
+                over(channel(16,dispersion),channel(8,0),channel(0,-dispersion),weight);
             }
-            float shine=std::max(0.f,1-d/9),line=std::max(0.f,1-fabsf(d-1.9f)/1.2f);
-            over(1,1,1,.021f*(1+lightDir)*(1+lightDir)+shine*shine*(.09f+.32f*peak)+line*(.07f+.46f*peak*peak));
+            // Soft internal shadow, then two narrow opposing reflections.
+            float bevel=std::max(0.f,1-d/10.f);
+            float edge=std::max(0.f,1-fabsf(d-1.25f)/1.5f);
+            float highlight=lit*lit;highlight*=highlight;
+            float key=highlight*(lit>0?1.f:.78f);
+            over(.015f,.02f,.055f,bevel*(1-bevel)*.37f);
+            over(.91f,.97f,1.f,bevel*bevel*(.065f+.26f*key));
+            over(1,1,1,edge*(.09f+.83f*key*highlight));
+            float coverage=std::clamp(d-.1f,0.f,1.f);
+            a*=coverage;red*=coverage;green*=coverage;blue*=coverage;
         }
         auto byte=[](float v){return DWORD(std::clamp(v,0.f,1.f)*255+.5f);};
         pixels[y*360+x]=(byte(a)<<24)|(byte(red)<<16)|(byte(green)<<8)|byte(blue);
@@ -39,6 +109,9 @@ void prepare(const DWORD* source=nullptr,float tilt=.54f){
     auto props=BitmapProperties(PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,D2D1_ALPHA_MODE_PREMULTIPLIED));
     rt->CreateBitmap(SizeU(360,360),pixels.data(),1440,props,&finish);
 }
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC pop_options
+#endif
 // Liquid only: sample once before showing, retain just the refracted edge until dismissal.
 void refract(POINT at,float tilt){
     BITMAPINFO info={};auto& h=info.bmiHeader;

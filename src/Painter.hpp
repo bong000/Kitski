@@ -16,6 +16,8 @@ using namespace D2D1;
 struct Painter {
     Appearance look;
     ComPtr<ID2D1Bitmap> finish;
+    ComPtr<ID2D1RadialGradientBrush> glint;
+    float liquidTint=1;
     bool systemOpaque=false;
     float alpha=1;
     ComPtr<ID2D1Factory> factory;
@@ -40,7 +42,7 @@ struct Painter {
     ~Painter(){if(dc){SelectObject(dc,prev);DeleteObject(bmp);DeleteDC(dc);}}
     static ColorF rgb(COLORREF c){return ColorF(GetRValue(c)/255.f,GetGValue(c)/255.f,GetBValue(c)/255.f);}
     void theme(Appearance setting=Appearance::read()){
-        look=setting;finish.Reset();
+        look=setting;finish.Reset();glint.Reset();
         auto pref=[](LPCWSTR name,DWORD value){
             DWORD size=sizeof(value),v;
             return RegGetValueW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",name,RRF_RT_REG_DWORD,NULL,&v,&size)==0?v:value;
@@ -51,9 +53,12 @@ struct Painter {
         systemOpaque=contrast||!pref(L"EnableTransparency",1);
         opaque=systemOpaque||look.reduced||look.style==Appearance::Solid||!look.transparency;
         alpha=opaque?1.f:1-look.transparency*.01f;
-        if(!opaque&&look.style==Appearance::Liquid)alpha*=.76f;
+        // A clear lens, not the smoked material with an extra border.
+        if(!opaque&&look.style==Appearance::Liquid){
+            liquidTint=alpha=.06f+.94f*alpha*alpha*alpha;
+        }
         // Roll off transparency uniformly rather than masking the middle of the ring.
-        if(!opaque&&look.adaptive){
+        if(!opaque&&look.adaptive&&look.style!=Appearance::Liquid){
             float knee=light?.69f:look.style==Appearance::Frost?.92f:look.style==Appearance::Smoke?.74f:.81f;
             float floor=light?.55f:look.style==Appearance::Frost?.83f:look.style==Appearance::Smoke?.62f:.66f;
             if(alpha<knee)alpha=floor+(knee-floor)*(knee-floor)/(2*knee-floor-alpha);
@@ -77,7 +82,7 @@ struct Painter {
         if(FAILED(factory->CreateDCRenderTarget(&props,&fresh))||FAILED(fresh->BindDC(dc,&rect))||
            FAILED(fresh->CreateSolidColorBrush(ink,&pen)))return false;
         fresh->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
-        rt=fresh;brush=pen;finish.Reset();thumb.Reset();return true;
+        rt=fresh;brush=pen;finish.Reset();glint.Reset();thumb.Reset();return true;
     }
     HRESULT end(){
         HRESULT result=rt->EndDraw();
@@ -169,7 +174,9 @@ struct Painter {
         auto circle=Ellipse(Point2F(180,180),171.5f,171.5f);
         rt->FillEllipse(circle,color(base,glass?alpha:std::max(.86f,alpha)));
         if(finish&&glass)rt->DrawBitmap(finish.Get(),RectF(0,0,360,360));
-        rt->DrawEllipse(circle,color(ink,contrast?1:look.style==Appearance::Liquid&&!opaque?.32f:.16f),1);
+        if(glass&&look.style==Appearance::Liquid&&!opaque){
+            rt->DrawEllipse(circle,color(ColorF(0xffffff),.30f),.85f);
+        }else rt->DrawEllipse(circle,color(ink,contrast?1:.16f),1);
     }
     void item(int i,int count,const wstring& key,const wstring& title,float v){
         float angle=i*6.2831853f/count,r=count<6?110:116;
@@ -180,6 +187,17 @@ struct Painter {
             else rt->FillRoundedRectangle(box,color(ink,v*(light?.065f:.095f)));
         }
         ColorF c(ink.r+(accent.r-ink.r)*v,ink.g+(accent.g-ink.g)*v,ink.b+(accent.b-ink.b)*v);
+        if(v>0&&glint&&motion){
+            // A reflection travels with the existing hover curve. No new clock or readback.
+            auto spot=Point2F(180+170*sinf(angle),180-170*cosf(angle));
+            glint->SetCenter(spot);
+            rt->PushAxisAlignedClip(RectF(spot.x-63,spot.y-63,spot.x+63,spot.y+63),D2D1_ANTIALIAS_MODE_ALIASED);
+            glint->SetOpacity(v*opacity);
+            rt->DrawEllipse(Ellipse(Point2F(180,180),170.55f,170.55f),glint.Get(),1.55f);
+            glint->SetOpacity(v*opacity*.19f);
+            rt->DrawEllipse(Ellipse(Point2F(180,180),168.f,168.f),glint.Get(),4.f);
+            rt->PopAxisAlignedClip();
+        }
         symbol(outline(key),x,y-10,.92f,c);
         label(title,x,y+15,c);
     }

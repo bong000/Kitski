@@ -465,6 +465,25 @@ static int testAppearance(){
             if(solid&&(bits[180*360+180]>>24)!=255)return 10;
         }
     }
+    // The backdrop should colour the bevel, not stamp a picture in the centre.
+    auto& lens=p.preview;
+    if(!lens.systemOpaque){
+        std::vector<DWORD> scene(360*360);
+        auto sample=[&](DWORD rgb,bool adaptive){
+            std::fill(scene.begin(),scene.end(),rgb);
+            lens.theme(Appearance{Appearance::Liquid,100,adaptive});
+            lens.prepare(scene.data());lens.begin(true);lens.end();GdiFlush();
+            return (DWORD*)lens.bits;
+        };
+        auto pixels=sample(0,false);
+        DWORD middle=pixels[180*360+180],rim=pixels[180*360+344];
+        pixels=sample(0xffffff,false);
+        if(middle!=pixels[180*360+180]||(pixels[180*360+344]&255)<(rim&255)+80)return 23;
+        sample(0,true);
+        float dark=lens.alpha;
+        sample(0xffffff,true);
+        if(lens.alpha<dark+.3f)return 24;
+    }
     return 0;
 }
 

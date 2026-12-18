@@ -104,7 +104,7 @@ Select **Settings > Appearance** or search for `appearance`.
 
 | Setting | Effect |
 | --- | --- |
-| Material | Choose Smoked glass (default), Liquid glass, Frosted glass, Acrylic, or Solid. Liquid glass samples the desktop once per opening for its edge effect. |
+| Material | Choose Smoked glass (default), Liquid glass, Frosted glass, Acrylic, or Solid. Liquid glass bends background colors around the edge and catches light when you hover over a tool. The blur stays live, but Oryn samples the desktop only once per opening for the edge effect. |
 | Transparency | Drag the slider. Oryn saves the value when you release it. The default is 33%. |
 | Accent | Select a preset or the rainbow swatch. Use the spectrum and brightness control or enter six hexadecimal digits, such as `#4CA6FF`. Press **Enter** to save or **Esc** to cancel. |
 | Adaptive contrast | Limits transparency evenly across the ring and adjusts the accent for readability. |
