@@ -107,9 +107,9 @@ struct Panel {
             return 0;
         case WM_ACTIVATE:
             if(LOWORD(w)==WA_INACTIVE&&IsWindowVisible(h)&&clock.state==Clock::Running)
-                PostMessageW(h,WM_APP+81,0,0);
+                PostMessageW(h,Protocol::TimerUpdate,0,0);
             break;
-        case WM_APP+81:
+        case Protocol::TimerUpdate:
             if(GetForegroundWindow()!=h&&clock.state==Clock::Running)dock(h);
             return 0;
         case WM_DPICHANGED:{

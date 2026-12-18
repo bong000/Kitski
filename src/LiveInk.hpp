@@ -216,8 +216,8 @@ struct Lecture:ToolView {
     LRESULT input(HWND wnd,UINT msg,WPARAM wp,LPARAM lp){
         if(closing&&msg==WM_CLOSE)return 0;
         if(closing)return DefWindowProcW(wnd,msg,wp,lp);
-        if(section&&(msg==WM_LBUTTONDOWN||msg==WM_APP+25))switchStrip(0);
-        if(msg==WM_APP+25){interaction(!pass);return 0;}
+        if(section&&(msg==WM_LBUTTONDOWN||msg==Protocol::ToggleInk))switchStrip(0);
+        if(msg==Protocol::ToggleInk){interaction(!pass);return 0;}
         if(msg==WM_CLOSE){close();return 0;}
         if(msg==WM_MOUSEWHEEL&&lens){magnification=clamp(magnification+(GET_WHEEL_DELTA_WPARAM(wp)>0?.25f:-.25f),1.25f,6.f);schedule();return 0;}
         if(msg==WM_MOUSEWHEEL&&mode==12){radius=clamp(radius+(GET_WHEEL_DELTA_WPARAM(wp)>0?16:-16),44,640);schedule();return 0;}

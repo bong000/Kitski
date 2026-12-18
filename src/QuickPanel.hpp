@@ -25,7 +25,7 @@ static void start(){
             RegSetKeyValueW(HKEY_CURRENT_USER,Appearance::key,name(e.id).c_str(),REG_DWORD,&e.value,sizeof e.value);
         }
         if(e.value&disabled)continue;
-        e.active=e.id==40||bind(host,e.id,e.value);
+        e.active=e.id==Protocol::StopRecording||bind(host,e.id,e.value);
         if(!e.active)conflict=true;
     }
     updateTip();
@@ -41,12 +41,12 @@ static wstring change(Entry& e,DWORD value){
         UnregisterHotKey(host,88);
     }
     auto old=e.value;bool active=e.active;
-    if(e.id==51||e.id==53)Peek::reset();
+    if(e.id==Protocol::Peek||e.id==Protocol::PinPeek)Peek::reset();
     if(active&&e.id!=40)UnregisterHotKey(host,e.id);
-    bool bound=enable&&(e.id==40||bind(host,e.id,value));
+    bool bound=enable&&(e.id==Protocol::StopRecording||bind(host,e.id,value));
     if((enable&&!bound)||RegSetKeyValueW(HKEY_CURRENT_USER,Appearance::key,name(e.id).c_str(),REG_DWORD,&value,4)!=ERROR_SUCCESS){
         if(bound&&e.id!=40)UnregisterHotKey(host,e.id);
-        e.active=active&&(e.id==40||bind(host,e.id,old));
+        e.active=active&&(e.id==Protocol::StopRecording||bind(host,e.id,old));
         return enable&&!bound?L"Shortcut already in use":L"Could not save shortcut";
     }
     e.active=bound;e.value=value;updateTip();return {};

@@ -21,4 +21,4 @@
 *.obj
 *.pdb
 __pycache__/
-
+!/.github/

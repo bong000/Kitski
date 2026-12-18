@@ -81,10 +81,10 @@ struct Voice {
     }
     void clearJob(){
         if(job){
-            if(WaitForSingleObject(job,0)==WAIT_TIMEOUT){TerminateProcess(job,1);WaitForSingleObject(job,1000);}
+            if(work)SetEvent(work->stop);
             CloseHandle(job);job=nullptr;
         }
-        if(transcriptFile){CloseHandle(transcriptFile);transcriptFile=nullptr;}
+        transcriptFile=nullptr;work.reset();
     }
     ~Voice(){clearJob();resetPlay();}
 };

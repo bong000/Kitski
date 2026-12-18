@@ -173,7 +173,7 @@ static void dispatchWait(){
     DWORD i=MsgWaitForMultipleObjectsEx(n,handles,INFINITE,QS_ALLINPUT,MWMO_INPUTAVAILABLE)-WAIT_OBJECT_0;
     if(i>=n)return;
     if(handles[i]==DockMotion::timer)DockMotion::tick();
-    else if(handles[i]==playerTimer)SendMessageW(playerWindow,WM_APP+110,0,0);
+    else if(handles[i]==playerTimer)SendMessageW(playerWindow,Protocol::MediaPulse,0,0);
     else animate();
 }
 static void selectItem(int next){
@@ -208,7 +208,7 @@ static double departing=0;
 static void finishDeparture(){
     KillTimer(ring,4);departing=0;glass.hide();
     ShowWindow(ring,SW_HIDE);
-    if(!testing)PostMessageW(ring,WM_APP+7,kind==L"Browser",generation);
+    if(!testing)PostMessageW(ring,Protocol::PrimeRing,kind==L"Browser",generation);
 }
 static void depart(){
     if(!departing)return;
@@ -261,31 +261,31 @@ static void execute(wstring op){
             op==L"Pick:Sign"||op==L"Pick:Rename"||op==L"Rename"||op==L"Sign"||op==L"Compare"||op==L"Shield"||op==L"Cutout"||op==L"CutClipboard"||op==L"MakeQR"))
             departing=nowMs();
     }
-    if(op==L"Translate"){auto source=previous;dismiss();if(IsWindow(source)){SetForegroundWindow(source);standalone(26,source);}return;}
-    if(op==L"QuickRecord"){dismiss();standalone(39);return;}
+    if(op==L"Translate"){auto source=previous;dismiss();if(IsWindow(source)){SetForegroundWindow(source);standalone(Protocol::Translate,source);}return;}
+    if(op==L"QuickRecord"){dismiss();standalone(Protocol::Record);return;}
     if(op==L"Notes"){dismiss();action(NOTES);return;}
-    if(op==L"Music"){dismiss();action(49);return;}
-    if(op==L"Mixer"||op==L"Keys"){dismiss();action(op==L"Mixer"?52:54);return;}
+    if(op==L"Music"){dismiss();action(Protocol::Music);return;}
+    if(op==L"Mixer"||op==L"Keys"){dismiss();action(op==L"Mixer"?Protocol::Mixer:Protocol::Shortcuts);return;}
     if(op==L"Peek"){
         auto target=previous;dismiss();
-        if(!Keys::get(51).active&&!Keys::get(53).active){QuickPanel::open(true);return;}
+        if(!Keys::get(Protocol::Peek).active&&!Keys::get(Protocol::PinPeek).active){QuickPanel::open(true);return;}
         if(IsWindow(target))SetForegroundWindow(target);
         Peek::begin(target,false);return;
     }
-    if(op==L"Customize"){dismiss();action(29);return;}
-    if(op==L"Appearance"){dismiss();action(28);return;}
-    if(op==L"Packs"){dismiss();action(25);return;}
+    if(op==L"Customize"){dismiss();action(Protocol::Customize);return;}
+    if(op==L"Appearance"){dismiss();action(Protocol::Appearance);return;}
+    if(op==L"Packs"){dismiss();action(Protocol::Packs);return;}
     static const wchar_t* direct[]={L"ReadScreen",L"ReadQR",L"Present",L"Magnify",L"Spotlight",L"Laser",L"Board",L"FadeInk"};
-    for(int i=0;i<_countof(direct);i++)if(op==direct[i]){dismiss();standalone(i<2?30+i:31+i);return;}
-    if(op==L"Ruler"){dismiss();standalone(19);return;}
+    for(int i=0;i<_countof(direct);i++)if(op==direct[i]){dismiss();standalone(i<2?Protocol::ReadScreen+i:Protocol::Present+i-2);return;}
+    if(op==L"Ruler"){dismiss();standalone(Protocol::Ruler);return;}
     if(op==L"Browse"){dismiss();browse();return;}
     if(op==L"Awake"||op==L"Rest"||op==L"Timer"){dismiss();action(op==L"Timer"?COUNTDOWN:AWAKE);return;}
     if(op==L"PreviewFile"){dismiss();launch(LOOK);return;}
-    if(op==L"Capture"||op==L"Colour"||op==L"Annotate"){dismiss();standalone(op==L"Capture"?12:op==L"Colour"?13:14);return;}
+    if(op==L"Capture"||op==L"Colour"||op==L"Annotate"){dismiss();standalone(op==L"Capture"?Protocol::Capture:op==L"Colour"?Protocol::Picker:Protocol::LiveInk);return;}
     if(op==L"Compress"&&kind!=L"Audio"&&kind!=L"Video"&&kind!=L"Images")files.clear();
     pending=op+L"\n"+std::to_wstring((uintptr_t)previous);
     for(auto& file:files)pending+=L"\n"+file;
-    dismiss();launch(11);
+    dismiss();launch(Protocol::Dispatch);
 }
 static void choose(int index){
     if(index<0){
@@ -304,7 +304,7 @@ static DWORD WINAPI lookupWorker(void* arg){
     job->success=runShell(*job);
     if(job->success&&job->task==Task::Selection)job->type=classify(job->paths);
     {std::lock_guard<std::mutex> lock(resultGuard);shellResults.push_back(std::move(job));}
-    PostMessageW(host,WM_APP+10,0,0);
+    PostMessageW(host,Protocol::ShellResult,0,0);
     return 0;
 }
 static void launchLookup(Task task,HWND fg=nullptr){
@@ -427,7 +427,7 @@ struct DropTarget:IDropTarget{
     HRESULT STDMETHODCALLTYPE DragLeave()override{selectItem(-1);return S_OK;}
     HRESULT STDMETHODCALLTYPE Drop(IDataObject*,DWORD keys,POINTL p,DWORD* effect)override{
         DragOver(keys,p,effect);dragging=false;
-        if(*effect)PostMessageW(ring,WM_APP+6,screenHit(p)+1,generation);else dismiss();
+        if(*effect)PostMessageW(ring,Protocol::DropAction,screenHit(p)+1,generation);else dismiss();
         return S_OK;
     }
 };
@@ -508,9 +508,9 @@ static LRESULT CALLBACK ringProc(HWND h,UINT msg,WPARAM w,LPARAM l){
         }
     }
     switch(msg){
-    case WM_APP+7:if(!visible&&generation==(DWORD)l)prime(w!=0);return 0;
+    case Protocol::PrimeRing:if(!visible&&generation==(DWORD)l)prime(w!=0);return 0;
     case WM_CLOSE:dismissSmooth();return 0;
-    case WM_APP+6:if(visible&&(DWORD)l==generation){if(!w)execute(L"Shelf");else choose(int(w)-1);}return 0;
+    case Protocol::DropAction:if(visible&&(DWORD)l==generation){if(!w)execute(L"Shelf");else choose(int(w)-1);}return 0;
     case WM_ACTIVATE:if(LOWORD(w)==WA_INACTIVE&&!dragging&&!testing)dismissSmooth();break;
     case WM_NCHITTEST:{
         POINT pt={GET_X_LPARAM(l),GET_Y_LPARAM(l)};ScreenToClient(h,&pt);return hit(pt)==-2?HTTRANSPARENT:HTCLIENT;}

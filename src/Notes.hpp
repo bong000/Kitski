@@ -304,7 +304,7 @@ struct Editor {
             bool ctrl=GetKeyState(VK_CONTROL)<0;
             int cmd=w==VK_ESCAPE?1:!ctrl?0:(w=='N'||w=='T')?3:w==VK_TAB?(GetKeyState(VK_SHIFT)<0?4:5):w==VK_PRIOR?4:w==VK_NEXT?5:0;
             if(ctrl&&w=='S'){a->flush();return 0;}
-            if(cmd){if(!(l&(1L<<30)))PostMessageW(a->h,WM_APP+2,cmd,0);return 0;}
+            if(cmd){if(!(l&(1L<<30)))PostMessageW(a->h,Protocol::NoteCommand,cmd,0);return 0;}
             if(ctrl&&w=='A'){SendMessageW(e,EM_SETSEL,0,-1);return 0;}
         }
         if(msg==WM_CHAR&&(w==27||w==20||w==9&&GetKeyState(VK_CONTROL)<0||w==14||w==19||w==1))return 0;
@@ -346,7 +346,7 @@ struct Editor {
                 if(t>=1)DockMotion::end(hwnd,2);
                 a->flow.clip(hwnd,a->anchor,t*(2-t));
             }return 0;
-        case WM_APP+2:a->command(int(w));return 0;
+        case Protocol::NoteCommand:a->command(int(w));return 0;
         case WM_CLOSE:a->command(2);return 0;
         case WM_NCHITTEST:{
             POINT pt{x,y};ScreenToClient(hwnd,&pt);

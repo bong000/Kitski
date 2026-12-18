@@ -17,7 +17,7 @@ struct Review:Look {
         require(SendMessageTimeoutW(tray,WM_COPYDATA,(WPARAM)h,(LPARAM)&data,SMTO_ABORTIFHUNG,2000,&ok)&&ok,L"Could not open Notes.");
     }
     LRESULT message(UINT m,WPARAM w,LPARAM l)override{
-        if(m==WM_APP+141){
+        if(m==Protocol::RecordingUpdate){
             task.join();busy=false;cancelled=false;repaint();
             if(!failure.empty())report(failure);
             else if(!words.empty())send();
@@ -51,7 +51,7 @@ struct Review:Look {
                     words=readText(tmp.root/L"text.txt");
                     require(words.find_first_not_of(L" \r\n\t")!=Str::npos,L"No speech detected.");
                 }catch(const Str& e){failure=e;}catch(...){failure=L"Transcription failed.";}
-                PostMessageW(h,WM_APP+141,0,0);
+                PostMessageW(h,Protocol::RecordingUpdate,0,0);
             });
             busy=true;repaint();
         }
@@ -81,7 +81,7 @@ struct Pill:ToolView {
         if(id==1){session.paused=!session.paused;SetEvent(session.wake);repaint();}
         if(id==3){
             auto ink=FindWindowW(L"Oryn.LiveInk",L"Live Ink");
-            if(ink)PostMessageW(ink,WM_APP+25,0,0);
+            if(ink)PostMessageW(ink,Protocol::ToggleInk,0,0);
             else ShellExecuteW(nullptr,L"open",(home/L"Oryn.UI.exe").c_str(),L"14",home.c_str(),SW_SHOWNORMAL);
         }
     }
@@ -111,9 +111,9 @@ struct Pill:ToolView {
         rounded(36);
         require(SetWindowDisplayAffinity(h,0x11),L"Windows could not hide recording controls from capture.");
         require(SetTimer(h,12,100,nullptr)!=0,L"Unable to start recording controls.");
-        auto binding=Keys::read(Keys::get(40));
-        if(!(binding&Keys::disabled))Keys::bind(h,40,binding);
-        show();DwmFlush();session.launch(available(dir/filename));loop();UnregisterHotKey(h,40);
+        auto binding=Keys::read(Keys::get(Protocol::StopRecording));
+        if(!(binding&Keys::disabled))Keys::bind(h,Protocol::StopRecording,binding);
+        show();DwmFlush();session.launch(available(dir/filename));loop();UnregisterHotKey(h,Protocol::StopRecording);
         if(!session.done)return;
         session.worker.join();require(session.error.empty(),session.error);
         if(!session.result.empty()){

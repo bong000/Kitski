@@ -79,7 +79,7 @@ static void launch(int command){
         CloseHandle(child.hProcess);child.hProcess=NULL;ui=NULL;
     }
     if(child.hProcess){
-        if(ui && IsWindow(ui)){AllowSetForegroundWindow(child.dwProcessId);if(command==11)deliver();else PostMessageW(ui,REQUEST,command,0);}
+        if(ui && IsWindow(ui)){AllowSetForegroundWindow(child.dwProcessId);if(command==Protocol::Dispatch)deliver();else PostMessageW(ui,REQUEST,command,0);}
         return;
     }
     STARTUPINFOW si={0};si.cb=sizeof(si);
@@ -91,54 +91,54 @@ static void launch(int command){
     }else note(L"Cannot start Oryn.UI.exe. Keep the files together.");
 }
 static void standalone(int id,HWND target=nullptr){
-    if(id==27&&hintProcess){
+    if(id==Protocol::SelectionHints&&hintProcess){
         if(WaitForSingleObject(hintProcess,0)==WAIT_TIMEOUT)return;
         CloseHandle(hintProcess);hintProcess=nullptr;
     }
-    if(id==14){
+    if(id==Protocol::LiveInk){
         auto prior=FindWindowW(L"Oryn.LiveInk",L"Live Ink");
-        if(prior){DWORD pid=0;GetWindowThreadProcessId(prior,&pid);if(pid)AllowSetForegroundWindow(pid);PostMessageW(prior,WM_APP+25,0,0);return;}
+        if(prior){DWORD pid=0;GetWindowThreadProcessId(prior,&pid);if(pid)AllowSetForegroundWindow(pid);PostMessageW(prior,Protocol::ToggleInk,0,0);return;}
     }
     STARTUPINFOW si={};si.cb=sizeof(si);PROCESS_INFORMATION pi={};
     wstring args=L"\""+wstring(exe)+L"\" "+std::to_wstring(id);
     if(target)args+=L" "+std::to_wstring((uintptr_t)target);
     if(CreateProcessW(exe,args.data(),nullptr,nullptr,FALSE,0,nullptr,nullptr,&si,&pi)){
         CloseHandle(pi.hThread);
-        if(id==27)hintProcess=pi.hProcess;
+        if(id==Protocol::SelectionHints)hintProcess=pi.hProcess;
         else{AllowSetForegroundWindow(pi.dwProcessId);CloseHandle(pi.hProcess);}
     }else note(L"Cannot start Oryn.UI.exe.");
 }
 static void action(int id){
     switch(id){
-    case 49:dismiss();musicPlayer();break;
-    case 51:Peek::begin(GetForegroundWindow(),true);break;
-    case 53:Peek::begin(GetForegroundWindow(),false);break;
-    case 52:case 54:dismiss();QuickPanel::open(id==54);break;
-    case 29:dismiss();appearanceWindow(true);break;
-    case 28:dismiss();appearanceWindow();break;
-    case 20:case 21:case 22:case 24:{
+    case Protocol::Music:dismiss();musicPlayer();break;
+    case Protocol::Peek:Peek::begin(GetForegroundWindow(),true);break;
+    case Protocol::PinPeek:Peek::begin(GetForegroundWindow(),false);break;
+    case Protocol::Mixer:case Protocol::Shortcuts:dismiss();QuickPanel::open(id==Protocol::Shortcuts);break;
+    case Protocol::Customize:dismiss();appearanceWindow(true);break;
+    case Protocol::Appearance:dismiss();appearanceWindow();break;
+    case Protocol::Smart:case Protocol::Portal:case Protocol::Workspace:case Protocol::Compress:{
         auto target=GetForegroundWindow();dismiss();
-        pending=wstring(id==20?L"Smart\n":id==24?L"Compress\n":id==21?L"Portal\n":L"Workspace\n")+std::to_wstring((uintptr_t)target);launch(11);break;
+        pending=wstring(id==Protocol::Smart?L"Smart\n":id==Protocol::Compress?L"Compress\n":id==Protocol::Portal?L"Portal\n":L"Workspace\n")+std::to_wstring((uintptr_t)target);launch(Protocol::Dispatch);break;
     }
-    case 19:case 12:case 14:dismiss();standalone(id);break;
-    case 27:{
+    case Protocol::Ruler:case Protocol::Capture:case Protocol::LiveInk:dismiss();standalone(id);break;
+    case Protocol::SelectionHints:{
         selectionHints=!selectionHints;dragSource=nullptr;
         RegSetKeyValueW(HKEY_CURRENT_USER,History::pref,L"ArabicSelection",REG_DWORD,&selectionHints,sizeof selectionHints);
         if(!selectionHints&&paused)KillTimer(host,1);else SetTimer(host,1,75,nullptr);
         break;
     }
-    case 26:{auto source=GetForegroundWindow();dismiss();standalone(26,source);break;}
-    case 25:{
+    case Protocol::Translate:{auto source=GetForegroundWindow();dismiss();standalone(Protocol::Translate,source);break;}
+    case Protocol::Packs:{
         auto program=std::wstring(exe);
         program.resize(program.find_last_of(L"\\/")+1);program+=L"Oryn.Packs.exe";
         if((INT_PTR)ShellExecuteW(nullptr,L"open",program.c_str(),L"--manage",nullptr,SW_SHOWNORMAL)<=32)note(L"Language manager unavailable.");
         break;
     }
-    case 23:History::setAutoClean(!History::autoClean.load(),true);break;
-    case 16:History::configure(!History::enabled,true);break;
-    case 17:History::store.clear();PostMessageW(host,History::changed,0,0);break;
-    case 18:dismiss();pending=L"Clipboard\n0";launch(11);break;
-    case 15:dismiss();pending=L"Universal\n0";launch(11);break;
+    case Protocol::CleanLinks:History::setAutoClean(!History::autoClean.load(),true);break;
+    case Protocol::History:History::configure(!History::enabled,true);break;
+    case Protocol::ClearHistory:History::store.clear();PostMessageW(host,History::changed,0,0);break;
+    case Protocol::Clipboard:dismiss();pending=L"Clipboard\n0";launch(Protocol::Dispatch);break;
+    case Protocol::Convert:dismiss();pending=L"Universal\n0";launch(Protocol::Dispatch);break;
     case RING:case TOOLS:case DRAG:openRing(id);break;
     case BROWSE:browse();break;
     case QUIT:quitFromTray();break;
@@ -159,12 +159,12 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
     case Protocol::ImportNote:Notes::importNote();return 0;
     case WM_CLIPBOARDUPDATE:History::notify();return 0;
     case History::changed:if(ui)PostMessageW(ui,History::changed,0,0);return 0;
-    case History::toggle:if(ui&&(HWND)w==ui)action(16);return 0;
-    case WM_APP+9:deliver();return 0;
-    case WM_APP+10:pump();return 0;
+    case History::toggle:if(ui&&(HWND)w==ui)action(Protocol::History);return 0;
+    case Protocol::Deliver:deliver();return 0;
+    case Protocol::ShellResult:pump();return 0;
     case READY:{
         DWORD pid=0;GetWindowThreadProcessId((HWND)w,&pid);
-        if(child.hProcess&&pid==child.dwProcessId){ui=(HWND)w;PostMessageW(h,WM_APP+9,0,0);}return 0;}
+        if(child.hProcess&&pid==child.dwProcessId){ui=(HWND)w;PostMessageW(h,Protocol::Deliver,0,0);}return 0;}
     case Protocol::NotesClosed:if(!Notes::window)Notes::current.reset();return 0;
     case STATE:return awake+2*(Countdown::clock.state==Countdown::Clock::Running);
     case CONTROL:if(w==COUNTDOWN||w==AWAKE||w==NOTES)action((int)w);return 0;
@@ -172,7 +172,7 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
     case WM_HOTKEY:
         if(QuickPanel::captureHotkey(int(w)))return 0;
         if(w>=51&&w<=53){action(int(w));return 0;}
-        if((w>=RING&&w<=LOOK)||w==12||w==14||(w>=19&&w<=22)||w==24||w==26)action((int)w);return 0;
+        if((w>=RING&&w<=LOOK)||w==Protocol::Capture||w==Protocol::LiveInk||(w>=Protocol::Ruler&&w<=Protocol::Workspace)||w==Protocol::Compress||w==Protocol::Translate)action((int)w);return 0;
     case WM_TIMER:
         if(w==Peek::motionId){Peek::tick();return 0;}
         if(w==Peek::releaseId){Peek::poll();return 0;}
@@ -188,7 +188,7 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
                     if(!wcsncmp(cls,L"Oryn.",5)||!wcscmp(cls,L"CabinetWClass")||!wcscmp(cls,L"Progman")||!wcscmp(cls,L"WorkerW"))dragSource=nullptr;
                 }else if(selectionHints&&dragSource&&!latch&&GetForegroundWindow()==dragSource){
                     POINT end;GetCursorPos(&end);
-                    if(abs(end.x-dragStart.x)>5||abs(end.y-dragStart.y)>5)standalone(27,dragSource);
+                    if(abs(end.x-dragStart.x)>5||abs(end.y-dragStart.y)>5)standalone(Protocol::SelectionHints,dragSource);
                     dragSource=nullptr;
                 }
             }
@@ -204,7 +204,7 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
             if(!id)return 0;
             PostMessageW(h,WM_NULL,0,0);
             if(id==RING)openFromShell(source);
-            else if(id==15){dismiss();pending=L"Universal\n"+std::to_wstring((uintptr_t)source);launch(11);}
+            else if(id==Protocol::Convert){dismiss();pending=L"Universal\n"+std::to_wstring((uintptr_t)source);launch(Protocol::Dispatch);}
             else action(id);
         }return 0;
     case WM_QUERYENDSESSION:Peek::reset();Notes::flush();return TRUE;

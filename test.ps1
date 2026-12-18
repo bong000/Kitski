@@ -9,12 +9,12 @@ if(!$SkipCompile){
         Assert-CompilerSuccess
     }
     $qrObjects='release\quirc.o','release\identify.o','release\decode.o','release\version_db.o'
-g++ -Isrc -Itests -DORYN_ENABLE_TESTS -std=c++17 -Os -s -mwindows -static -o checks\Oryn.TestUI.exe src/Tools.cpp vendor\qr\qrcodegen.cpp @qrObjects release\Oryn.res.o -lruntimeobject -lcrypt32 -ldwrite -ld2d1 -lgdiplus -lmfplay -lmfplat -lmfuuid -lwindowscodecs -lbcrypt -lcomctl32 -lcomdlg32 -ldwmapi -lole32 -loleaut32 -luuid -lshlwapi -lshell32 -lgdi32 -luser32
+    Copy-Item release\pdfium.dll checks -Force
+    g++ -Isrc -Itests -DORYN_ENABLE_TESTS -std=c++17 -Os -s -mwindows -static -o checks\Oryn.TestUI.exe src/Tools.cpp vendor\qr\qrcodegen.cpp @qrObjects release\Oryn.res.o -lruntimeobject -lcrypt32 -ldwrite -ld2d1 -lgdiplus -lmfplay -lmfplat -lmfuuid -lwindowscodecs -lbcrypt -lcomctl32 -lcomdlg32 -ldwmapi -lole32 -loleaut32 -luuid -lshlwapi -lshell32 -lgdi32 -luser32
     Assert-CompilerSuccess
-    $qrObjects='release\quirc.o','release\identify.o','release\decode.o','release\version_db.o'
-g++ -Isrc -Itests -DORYN_ENABLE_TESTS -std=c++17 -Os -s  -static -o checks\StudioTest.exe tests/StudioTest.cpp vendor\qr\qrcodegen.cpp @qrObjects release\Oryn.res.o -lruntimeobject -lcrypt32 -ldwrite -ld2d1 -lgdiplus -lmfplay -lmfplat -lmfuuid -lwindowscodecs -lbcrypt -lcomctl32 -lcomdlg32 -ldwmapi -lole32 -loleaut32 -luuid -lshlwapi -lshell32 -lgdi32 -luser32
+    g++ -Isrc -Itests -DORYN_ENABLE_TESTS -std=c++17 -Os -s  -static -o checks\StudioTest.exe tests/StudioTest.cpp vendor\qr\qrcodegen.cpp @qrObjects release\Oryn.res.o -lruntimeobject -lcrypt32 -ldwrite -ld2d1 -lgdiplus -lmfplay -lmfplat -lmfuuid -lwindowscodecs -lbcrypt -lcomctl32 -lcomdlg32 -ldwmapi -lole32 -loleaut32 -luuid -lshlwapi -lshell32 -lgdi32 -luser32
     Assert-CompilerSuccess
-    $suite='QuickCheck','VoiceTest','HistoryTest','MenuCheck','HomeTest'
+    $suite='QuickCheck','VoiceTest','HistoryTest','MenuCheck','HomeTest','Soak'
     if($IncludeDesktop){$suite+='DesktopSelectionTest'}
     if($Benchmark){$suite+='RenderBench'}
     foreach($name in $suite){
@@ -59,6 +59,7 @@ Invoke-OrynProbe MenuCheck
 Invoke-OrynProbe QuickCheck
 Invoke-OrynProbe StudioTest
 Invoke-OrynProbe VoiceTest
+Invoke-OrynProbe Soak
 Invoke-OrynProbe HistoryTest
 $key='Software\OrbitHomeTest-'+[Guid]::NewGuid().ToString()
 $hive=[Microsoft.Win32.Registry]::CurrentUser

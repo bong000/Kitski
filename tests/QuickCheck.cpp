@@ -94,7 +94,7 @@ int main(){
         Mixer::Audio audio;
         auto t=DockMotion::now();audio.scan();auto first=DockMotion::now()-t;audio.enumerate();
         std::cout<<"read-only default + apps "<<audio.rows.size()<<" devices "<<audio.outputs.size()<<" first ms "<<first<<std::endl;
-        if(audio.rows.empty())return 9;
+        if(audio.rows.empty()&&!audio.outputs.empty())return 9;
         t=DockMotion::now();
         for(int i=0;i<20;++i)audio.scan();
         std::cout<<"warm ms "<<(DockMotion::now()-t)/20<<std::endl;

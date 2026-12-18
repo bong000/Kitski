@@ -13,14 +13,14 @@ static bool computing=false;
 static Str pending;
 static void dispatch(int command,Str payload){
     Items paths;Str op;HWND target=GetForegroundWindow();
-    if(command==2)op=L"Shelf";
-    if(command==3){
+    if(command==Protocol::Shelf)op=L"Shelf";
+    if(command==Protocol::Look){
         if(previewWindow){PostMessageW(previewWindow,WM_CLOSE,0,0);return;}
         for(auto& f:explorerFiles(GetForegroundWindow()))paths.emplace_back(f);
         if(paths.empty())paths=pick();
         if(paths.empty())return;op=L"Preview";
     }
-    if(command==11){
+    if(command==Protocol::Dispatch){
         auto fields=split(payload,L'\n');if(fields.size()<2)return;
         op=fields[0];target=(HWND)(uintptr_t)wcstoull(fields[1].c_str(),nullptr,10);for(size_t i=2;i<fields.size();i++)if(!fields[i].empty())paths.emplace_back(fields[i]);
     }
@@ -123,19 +123,12 @@ static void dispatch(int command,Str payload){
     }
     if(op==L"Copy"||op==L"Duplicate"){
         Items target;if(op==L"Copy"){target=pick(true);if(target.empty())return;}
-        Path last;
-        for(auto& p:paths){last=available((target.empty()?p.parent_path():target.front())/p.filename());if(!fs::is_directory(p)){fs::copy_file(p,last);continue;}
-            auto root=fs::canonical(p);
-            for(auto dir=fs::canonical(last.parent_path());;dir=dir.parent_path()){
-                require(!fs::equivalent(dir,root),L"Choose a destination outside this folder.");
-                if(dir==dir.root_path())break;
-            }
-            require(fs::create_directory(last),L"Cannot create destination folder.");
-            for(auto& entry:fs::recursive_directory_iterator(p)){
-                require(!(GetFileAttributesW(entry.path().c_str())&FILE_ATTRIBUTE_REPARSE_POINT),L"Folder contains a link. Copy it in Explorer instead.");
-                auto dest=last/entry.path().lexically_relative(p);
-                if(entry.is_directory())fs::create_directory(dest);else fs::copy_file(entry.path(),dest);
-            }}
+        if(paths.empty())return;
+        require(!computing,L"Another operation is in progress.");
+        Transfer transfer;Path last;computing=true;
+        try{transfer.run(L"Copying",[&]{last=transfer.copy(paths,target.empty()?Path{}:target.front());});}
+        catch(...){computing=false;throw;}
+        computing=false;
         revealFile(last);return;
     }
     if(op==L"Merge")require(paths.size()>1,L"Select multiple PDFs to merge.");
@@ -148,12 +141,12 @@ static LRESULT CALLBACK control(HWND h,UINT msg,WPARAM w,LPARAM l){
         auto p=(COPYDATASTRUCT*)l;
         if((HWND)w!=host||!host||!pending.empty()||!p||p->dwData!=0x4F524254||p->cbData%2||p->cbData>8388608)return 0;
         pending.assign((wchar_t*)p->lpData,p->cbData/2);
-        PostMessageW(h,Protocol::Request,11,0);return 1;
+        PostMessageW(h,Protocol::Request,Protocol::Dispatch,0);return 1;
     }
     if(msg==Protocol::Request){
-        if(w==7){quitting=true;cancelled=true;PostQuitMessage(0);return 0;}
-        if(w==2||w==3||w==11){
-            KillTimer(h,1);Str data;if(w==11)data.swap(pending);
+        if(w==Protocol::Quit){quitting=true;cancelled=true;PostQuitMessage(0);return 0;}
+        if(w==Protocol::Shelf||w==Protocol::Look||w==Protocol::Dispatch){
+            KillTimer(h,1);Str data;if(w==Protocol::Dispatch)data.swap(pending);
             active++;safe([&]{dispatch(int(w),data);});active--;
             if(!active)SetTimer(h,1,1200,nullptr);
         }
@@ -171,6 +164,9 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR cmd,int){
     instance=inst;SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     wchar_t path[32768];GetModuleFileNameW(nullptr,path,32768);home=Path(path).parent_path();
     OleInitialize(nullptr);
+    if(!strncmp(cmd,"--office-export ",16)){
+        int result=Office::worker();OleUninitialize();return result;
+    }
     GdiplusStartupInput startup;ULONG_PTR token;GdiplusStartup(&token,&startup,nullptr);
     auto typeEngine=make_unique<ToolTypography>();
     INITCOMMONCONTROLSEX controls={sizeof controls,ICC_STANDARD_CLASSES};InitCommonControlsEx(&controls);
@@ -185,8 +181,8 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR cmd,int){
 #endif
     safe([&]{
         istringstream args(cmd);int id=0;uintptr_t handle=0;args>>id>>handle;host=(HWND)handle;
-        if(id==26){translateSelection(host);return;}
-        if(id==27){try{translateSelection(host,true);}catch(...){}return;}
+        if(id==Protocol::Translate){translateSelection(host);return;}
+        if(id==Protocol::SelectionHints){try{translateSelection(host,true);}catch(...){}return;}
         uintptr_t shared=0,sync=0;
         if(host&&args>>shared>>sync&&shared&&sync&&History::store.attach((HANDLE)shared,(HANDLE)sync)){
             History::tray=host;SetHandleInformation((HANDLE)shared,HANDLE_FLAG_INHERIT,0);SetHandleInformation((HANDLE)sync,HANDLE_FLAG_INHERIT,0);
@@ -205,23 +201,23 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR cmd,int){
         if(id==Protocol::Capture||id==Protocol::Ruler||id==Protocol::Record){
             bool mic,sound,fast;Rect box;
             {
-                Capture c;c.measuring=c.extended=id==19;c.video=id==39;c.start();
+                Capture c;c.measuring=c.extended=id==Protocol::Ruler;c.video=id==Protocol::Record;c.start();
                 if(!c.record)return;
                 box=c.region;box.Offset(c.ox,c.oy);mic=c.voice;sound=c.sound;fast=c.fast;
             }
             Record::Pill().start(box,mic,sound,fast);return;
         }
-        if(id==13){Picker().start();return;}
-        if(id>=30&&id<=31){Capture c;c.afterSelection=90+id-30;c.start();return;}
-        if(id>=33&&id<=38){int modes[]={38,39,12,8,10,36};Lecture().start(false,modes[id-33]);return;}
-        if(id==14){Lecture().start();return;}
+        if(id==Protocol::Picker){Picker().start();return;}
+        if(id>=Protocol::ReadScreen&&id<=Protocol::ReadQR){Capture c;c.afterSelection=90+id-Protocol::ReadScreen;c.start();return;}
+        if(id>=Protocol::Present&&id<=Protocol::FadeInk){int modes[]={38,39,12,8,10,36};Lecture().start(false,modes[id-Protocol::Present]);return;}
+        if(id==Protocol::LiveInk){Lecture().start();return;}
         if(!id){FormatChoice().start({});return;}
         WNDCLASSW cls={};cls.lpfnWndProc=control;cls.hInstance=inst;cls.lpszClassName=L"Oryn.Receiver";
         RegisterClassW(&cls);receiver=CreateWindowW(cls.lpszClassName,L"",WS_POPUP,0,0,0,0,nullptr,nullptr,inst,nullptr);
         History::receiver=receiver;
         if(host)SendMessageW(host,Protocol::Ready,(WPARAM)receiver,0);
         SetTimer(receiver,1,3500,nullptr);
-        if(id!=11)PostMessageW(receiver,Protocol::Request,id,0);
+        if(id!=Protocol::Dispatch)PostMessageW(receiver,Protocol::Request,id,0);
         MSG msg;while(!quitting&&GetMessageW(&msg,NULL,0,0)>0){TranslateMessage(&msg);DispatchMessageW(&msg);}
         DestroyWindow(receiver);
     });

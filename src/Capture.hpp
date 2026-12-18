@@ -475,7 +475,7 @@ struct Capture:DesktopView{
     void select(Rect r){
         r.Intersect(Rect(0,0,W,H));if(r.Width<2||r.Height<2)return;
         region=r;selecting=down=windowMode=false;hover=-1;repaint();
-        if(translateOnSelect||afterSelection){PostMessageW(h,WM_APP+77,translateOnSelect?99:afterSelection,0);translateOnSelect=false;afterSelection=0;}
+        if(translateOnSelect||afterSelection){PostMessageW(h,Protocol::CaptureAction,translateOnSelect?99:afterSelection,0);translateOnSelect=false;afterSelection=0;}
     }
     void reset(){
         history.clear();redo.clear();hideBar=false;selecting=true;windowMode=down=false;region={};repaint();
@@ -563,7 +563,7 @@ struct Capture:DesktopView{
         repaint();
     }
     LRESULT message(UINT m,WPARAM w,LPARAM l)override{
-        if(m==WM_APP+77){if(w==99||(w>=90&&w<=91))click(int(w));return 0;}
+        if(m==Protocol::CaptureAction){if(w==99||(w>=90&&w<=91))click(int(w));return 0;}
         if(m==WM_PAINT)return paintDesktop();
         track(m,l,w);
         if(m==WM_KEYDOWN){

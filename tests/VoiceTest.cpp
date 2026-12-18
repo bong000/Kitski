@@ -22,6 +22,10 @@ int main(){
     std::cout<<"Encrypted chunks: "<<v.offsets.size()<<", PCM verified"<<std::endl;
     v.load(id);
     if(fs::exists(speechDir()/L"base.bin")){
+        v.transcribe();if(!v.job)return 8;
+        auto cancelled=v.work;v.clearJob();
+        if(v.job||WaitForSingleObject(cancelled->stop,0)!=WAIT_OBJECT_0)return 9;
+        cancelled.reset();
         v.transcribe();if(!v.job)return 5;
         if(WaitForSingleObject(v.job,60000)!=WAIT_OBJECT_0)return 6;
         auto text=v.transcript();v.clearJob();

@@ -1,11 +1,12 @@
-﻿#pragma once
+#pragma once
+#include "Protocol.hpp"
 #include <vector>
 #include <algorithm>
 #include <cstring>
 // Anonymous, pagefile-backed section. Only the tray and its own tools process
 // receive handles. No clipboard payload is sent in window messages.
 namespace History {
-constexpr UINT changed=WM_APP+43,toggle=WM_APP+44;
+constexpr UINT changed=Protocol::HistoryChanged,toggle=Protocol::HistoryToggle;
 constexpr DWORD limit=8*1024*1024, maxEntries=40;
 struct Record {DWORD bytes,image; ULONGLONG serial;};
 struct State {DWORD used,count,epoch;BOOL recording;ULONGLONG revision;};

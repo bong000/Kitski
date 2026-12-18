@@ -1,7 +1,7 @@
 #pragma once
 // No screen captures or focus changes. Only a held peek listens for wheel input.
 namespace Peek {
-constexpr UINT motionId=81,releaseId=82,wheelMsg=WM_APP+143;
+constexpr UINT motionId=81,releaseId=82,wheelMsg=Protocol::PeekWheel;
 struct Layer{
     HWND h=nullptr;DWORD pid=0,tid=0,flags=0;
     COLORREF key=0;BYTE original=255,shown=255;
@@ -90,9 +90,9 @@ static void release(){
     stopInput();depth=0;animate();
 }
 static LRESULT CALLBACK wheel(int code,WPARAM msg,LPARAM data){
-    if(code==HC_ACTION&&held&&msg==WM_MOUSEWHEEL&&(GetAsyncKeyState(Keys::get(51).value&255)&0x8000)){
+    if(code==HC_ACTION&&held&&msg==WM_MOUSEWHEEL&&(GetAsyncKeyState(Keys::get(Protocol::Peek).value&255)&0x8000)){
         auto e=reinterpret_cast<MSLLHOOKSTRUCT*>(data);
-        PostMessageW(host,wheelMsg,WPARAM(short(HIWORD(e->mouseData))),GetAsyncKeyState(Keys::get(51).value&(MOD_SHIFT<<8)?VK_CONTROL:VK_SHIFT)<0);
+        PostMessageW(host,wheelMsg,WPARAM(short(HIWORD(e->mouseData))),GetAsyncKeyState(Keys::get(Protocol::Peek).value&(MOD_SHIFT<<8)?VK_CONTROL:VK_SHIFT)<0);
         return 1;
     }
     return CallNextHookEx(nullptr,code,msg,data);
@@ -130,7 +130,7 @@ static void begin(HWND target,bool hold){
     animate();
 }
 static void poll(){
-    if(held&&(!(GetAsyncKeyState(Keys::get(51).value&255)&0x8000)||stack.empty()||stack.front().h!=GetForegroundWindow()||
+    if(held&&(!(GetAsyncKeyState(Keys::get(Protocol::Peek).value&255)&0x8000)||stack.empty()||stack.front().h!=GetForegroundWindow()||
         IsIconic(stack.front().h)))release();
 }
 }

@@ -1,4 +1,5 @@
 #include "Studio.hpp"
+#include "ShortcutConfig.hpp"
 #include <shobjidl.h>
 static atomic<bool> cancelled{false};
 static void checkpoint(){if(cancelled)throw Str(L"Cancelled");}
@@ -10,7 +11,13 @@ static Path dest,self;
 static bool setup=false,removing=false;
 static const wchar_t *runKey=L"Software\\Microsoft\\Windows\\CurrentVersion\\Run",
  *unKey=L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\OrynDesktop";
+#ifdef ORYN_INSTALL_FIXTURE
+static Path testProfile;
+#endif
 static Path folder(int id){
+#ifdef ORYN_INSTALL_FIXTURE
+    if(!testProfile.empty())return testProfile/(id==CSIDL_PROGRAMS?L"Start":L"Local");
+#endif
     wchar_t p[MAX_PATH];require(SUCCEEDED(SHGetFolderPathW(nullptr,id,nullptr,0,p)),L"User folder unavailable.");return p;
 }
 #include "Process.hpp"
@@ -132,7 +139,7 @@ static void uninstall(){
     GUID id;CoCreateGuid(&id);wchar_t name[48];StringFromGUID2(id,name,48);
     auto moved=temp/(Str(L"Oryn-remove-")+name+L".exe");
     fs::rename(self,moved);
-    MoveFileExW(moved.c_str(),nullptr,MOVEFILE_DELAY_UNTIL_REBOOT);
+    if(!DeleteFileW(moved.c_str()))MoveFileExW(moved.c_str(),nullptr,MOVEFILE_DELAY_UNTIL_REBOOT);
     error_code ec;
     for(auto f:files)if(fs::is_regular_file(dest/f))fs::remove(dest/f);
     fs::remove(manifest());
@@ -150,8 +157,18 @@ struct Setup:View{
     Pic logo;
     vector<bool> selected=vector<bool>(catalog.size()),prior=selected;bool start=false,working=false,done=false;
     atomic<int> progress{0},current{-1};thread job;Str failure;int page=0;
+    DWORD keys[_countof(Keys::list)]{},original[_countof(Keys::list)]{};
     void init(){
         start=startup();
+        if(setup)for(int i=0;i<int(_countof(keys));++i){
+            auto& entry=Keys::list[i];
+            DWORD value=0,n=4;
+            auto name=Keys::name(entry.id);
+            if(RegGetValueW(HKEY_CURRENT_USER,AppPaths::key,name.c_str(),RRF_RT_REG_DWORD,nullptr,&value,&n)&&
+               RegGetValueW(HKEY_CURRENT_USER,AppPaths::legacy,name.c_str(),RRF_RT_REG_DWORD,nullptr,&value,&n))
+                value=entry.initial|Keys::disabled;
+            keys[i]=original[i]=value;
+        }
         for(int i=0;i<int(catalog.size());i++)prior[i]=selected[i]=installed(catalog[i]);
     }
     void apply(){
@@ -176,6 +193,9 @@ struct Setup:View{
         commit(stage,temp.root/L"backup",remove);
         if(setup){
             shortcut(dest);
+            for(int i=0;i<int(_countof(keys));++i)if(keys[i]!=original[i])
+                require(!RegSetKeyValueW(HKEY_CURRENT_USER,AppPaths::key,Keys::name(Keys::list[i].id).c_str(),
+                    REG_DWORD,&keys[i],4),L"Cannot save shortcut preferences.");
             registry(unKey,L"DisplayName",L"Oryn");registry(unKey,L"DisplayIcon",(dest/L"Oryn.exe").wstring());
             registry(unKey,L"InstallLocation",dest.wstring());
             registry(unKey,L"UninstallString",quoted(dest/L"Oryn.Packs.exe")+L" --uninstall");
@@ -208,11 +228,12 @@ struct Setup:View{
             if(!working)btn(g,24,!failure.empty()?L"Back":!done?L"Uninstall":setup?L"Open Oryn":L"Done",{W-124,H-54,101,34},true);
             return;
         }
-        Str tabs[]={L"Recognition",L"Translation",L"General"};
-        for(int i=0;i<3;i++){
-            Rect r(20+i*141,85,139,38);hits.emplace_back(r,10+i);
+        Str tabs[]={L"Recognition",L"Translation",L"General",L"Shortcuts"};
+        int tabsCount=setup?4:3,cell=(W-32)/tabsCount;
+        for(int i=0;i<tabsCount;i++){
+            Rect r(16+i*cell,85,cell-2,38);hits.emplace_back(r,10+i);
             text(g,tabs[i],r,14,page==i?tint:hover==10+i?ink:muted,true,true);
-            if(page==i)roundBox(g,{r.X+15,124,109,2},1,tint);
+            if(page==i)roundBox(g,{r.X+15,124,cell-32,2},1,tint);
         }
         int y=141;
         auto row=[&](int i,Str title,Str detail,bool on){
@@ -231,6 +252,14 @@ struct Setup:View{
             if(selected[i]&&!prior[i]){total+=bytes;add++;}if(!selected[i]&&prior[i])del++;
             if(page==(i<6?0:i+2<int(catalog.size())?1:2))row(i,p.title,prior[i]?(selected[i]?L"Installed":L"Remove"):sizeText(bytes),selected[i]);
         }
+        if(page==3)for(int i=0;i<int(_countof(keys));++i){
+            int x=16+i/6*218,top=137+i%6*51;
+            Rect r(x,top,214,49);hits.emplace_back(r,200+i);
+            if(hover==200+i)roundBox(g,r,5,panel);
+            text(g,Keys::list[i].title,{x+10,top+3,155,23},14,ink);
+            text(g,Keys::label(keys[i]),{x+10,top+24,155,21},12,muted);
+            toggle(g,x+169,top+15,!(keys[i]&Keys::disabled));
+        }
         if(page==2){row(90,L"Launch at sign-in",L"",start);text(g,dest.wstring(),{22,y+18,W-44,70},13,muted,false,false,true);}
         g.DrawLine(&edge,22,H-72,W-22,H-72);
         Str label=add?sizeText(total)+L" download":setup?L"Core included":L"No downloads";
@@ -248,16 +277,17 @@ struct Setup:View{
             job=thread([this]{
                 CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
                 try{apply();}catch(const Str& e){failure=e;}catch(...){failure=L"Could not change files. Close Oryn and check disk space.";}
-                CoUninitialize();PostMessageW(h,WM_APP+21,0,0);
+                CoUninitialize();PostMessageW(h,Protocol::SetupDone,0,0);
             });
-        }else if(id>=10&&id<=12)page=id-10;
+        }else if(id>=10&&id<=(setup?13:12))page=id-10;
+        else if(setup&&id>=200&&id<200+int(_countof(keys)))keys[id-200]^=Keys::disabled;
         else if(id==190)start=!start;
         else if(id>=100&&id<100+int(catalog.size()))selected[id-100]=!selected[id-100];
         repaint();
     }
     LRESULT message(UINT m,WPARAM w,LPARAM l)override{
         if(m==WM_TIMER&&w==1){repaint();return 0;}
-        if(m==WM_APP+21){
+        if(m==Protocol::SetupDone){
             KillTimer(h,1);job.join();working=false;done=failure.empty();
             if(cancelled)View::close();else repaint();return 0;
         }

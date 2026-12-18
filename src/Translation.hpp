@@ -89,7 +89,7 @@ struct Translation:ToolView{
         job=thread([this]{
             try{output=runTranslation(original.body,pair,stop);}
             catch(const Str& e){error=e;}catch(...){error=L"Translation failed.";}
-            PostMessageW(h,WM_APP+69,0,0);
+            PostMessageW(h,Protocol::TranslationDone,0,0);
         });
     }
     void draw(Graphics& g)override{
@@ -189,7 +189,7 @@ struct Translation:ToolView{
     void close()override{stop=true;View::close();}
     LRESULT message(UINT m,WPARAM w,LPARAM l)override{
         track(m,l,w);
-        if(m==WM_APP+69){if(job.joinable())job.join();busy=false;repaint();return 0;}
+        if(m==Protocol::TranslationDone){if(job.joinable())job.join();busy=false;repaint();return 0;}
         if(m==WM_ACTIVATE&&LOWORD(w)!=WA_INACTIVE&&missing&&fs::exists(home/pair/L"tokenizer.json")&&fs::exists(home/pair/L"encoder_model_quantized.onnx")&&fs::exists(home/pair/L"decoder_model_merged_quantized.onnx")){begin();return 0;}
         if(m==WM_MOUSEWHEEL){scroll=clamp(scroll-GET_WHEEL_DELTA_WPARAM(w)/3,0,maxScroll);repaint();return 0;}
         if(m==WM_KEYDOWN&&w=='C'&&GetKeyState(VK_CONTROL)<0){click(1);return 0;}

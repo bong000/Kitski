@@ -345,7 +345,7 @@ struct Player{
         int id=hit(x,y);
         switch(m){
         case fresh:receive();return 0;
-        case WM_APP+110:pulse();return 0;
+        case Protocol::MediaPulse:pulse();return 0;
         case WM_TIMER:
             if(w==5){checkFullscreen();return 0;}
             if(covered&&w!=4)return 0;

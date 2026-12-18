@@ -1,14 +1,15 @@
 #pragma once
+#include "Protocol.hpp"
 namespace Keys {
 constexpr DWORD disabled=1u<<24;
 constexpr DWORD chord(UINT vk,UINT mods=MOD_ALT|MOD_CONTROL){return vk|(mods<<8);}
 struct Entry {int id;LPCWSTR title;DWORD initial,value=0;bool active=false;};
 static Entry list[]={
-    {1,L"Oryn ring",chord(VK_SPACE)},{51,L"Peek  (hold)",chord('Q',MOD_ALT)|disabled},
-    {52,L"Audio mixer",chord('M')|disabled},{12,L"Capture",chord('X')},
-    {14,L"Live Ink",chord('A')},{2,L"File shelf",chord('S')},{3,L"Quick Look",chord('Q')},
-    {26,L"Translate",chord('T')},{20,L"Smart Paste",chord('V')},{24,L"Compress",chord('J')},
-    {40,L"Stop recording",chord('R')},{53,L"Pin Peek",chord('O')|disabled}
+    {Protocol::Ring,L"Oryn ring",chord(VK_SPACE)},{Protocol::Peek,L"Peek  (hold)",chord('Q',MOD_ALT)|disabled},
+    {Protocol::Mixer,L"Audio mixer",chord('M')|disabled},{Protocol::Capture,L"Capture",chord('X')},
+    {Protocol::LiveInk,L"Live Ink",chord('A')},{Protocol::Shelf,L"File shelf",chord('S')},{Protocol::Look,L"Quick Look",chord('Q')},
+    {Protocol::Translate,L"Translate",chord('T')},{Protocol::Smart,L"Smart Paste",chord('V')},{Protocol::Compress,L"Compress",chord('J')},
+    {Protocol::StopRecording,L"Stop recording",chord('R')},{Protocol::PinPeek,L"Pin Peek",chord('O')|disabled}
 };
 static Entry& get(int id){for(auto& e:list)if(e.id==id)return e;return list[0];}
 static std::wstring name(int id){return L"Shortcut"+std::to_wstring(id);}

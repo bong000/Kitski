@@ -30,6 +30,18 @@ static int checksHidden(){
         if(!bmp.bmBits)return 4;
         ofstream("checks/dpi"+to_string(dpi)+".bgra",ios::binary).write((char*)bmp.bmBits,v.frameW*v.frameH*4);
     }
+    std::vector<RECT> monitors;
+    EnumDisplayMonitors(nullptr,nullptr,[](HMONITOR,HDC,LPRECT r,LPARAM data)->BOOL{
+        reinterpret_cast<std::vector<RECT>*>(data)->push_back(*r);return TRUE;
+    },(LPARAM)&monitors);
+    for(auto r:monitors){
+        SetWindowPos(v.h,nullptr,r.left+50,r.top+50,0,0,SWP_NOSIZE|SWP_NOACTIVATE|SWP_NOZORDER);
+        auto dpi=GetDpiForWindow(v.h);
+        std::cout<<"Physical monitor at "<<r.left<<","<<r.top<<" DPI "<<dpi<<std::endl;
+        if(v.viewDpi!=int(dpi)||IsWindowVisible(v.h))return 21;
+        v.picked=-1;SendMessageW(v.h,WM_LBUTTONUP,0,MAKELPARAM(v.px(174),v.px(66)));
+        if(v.picked!=7)return 22;
+    }
     std::cout<<"DPI render and hit targets OK\n";
     WNDCLASSW c{};c.hInstance=instance;c.lpszClassName=L"Oryn.TestInk";c.lpfnWndProc=Lecture::canvasProc;RegisterClassW(&c);
     auto resources=GetGuiResources(GetCurrentProcess(),GR_GDIOBJECTS);
@@ -52,6 +64,52 @@ static int checksHidden(){
     Temp t;auto file=t.root/L"sample.json";writeText(file,L"{\"ok\":true}");
     if(Child::quote(L"D:\\")!=L"\"D:\\\\\"")return 10;
     if(run(L"where",{L"cmd.exe"},t.root/L"out.txt")||!fs::file_size(t.root/L"out.txt"))return 11;
+    auto sample=t.root/L"sample.pdf";
+    {PDF::Doc d;d.insert(canvas(50,50));d.save(sample);}
+    {PDF::Doc d(sample);if(d.count()!=1||!d.render(0,100))return 13;
+     PDF::Doc merged;merged.append(d);merged.append(d);merged.save(t.root/L"merged.pdf");}
+    if(PDF::Doc(t.root/L"merged.pdf").count()!=2)return 14;
+    // Unreferenced stream forces a large source without increasing page complexity.
+    auto large=t.root/L"large.pdf";
+    {
+        std::ofstream out(large,std::ios::binary);
+        out<<"%PDF-1.7\n";std::vector<std::streamoff> offsets;
+        for(std::string body:{"<</Type/Catalog/Pages 2 0 R>>","<</Type/Pages/Count 1/Kids[3 0 R]>>",
+                              "<</Type/Page/Parent 2 0 R/MediaBox[0 0 100 100]>>","<</Length 134217728>>"}){
+            offsets.push_back(out.tellp());out<<offsets.size()<<" 0 obj\n"<<body<<"\n";
+            if(offsets.size()==4){out<<"stream\n";out.seekp(134217728,ios::cur);out<<"\nendstream\n";}
+            out<<"endobj\n";
+        }
+        auto xref=out.tellp();out<<"xref\n0 5\n0000000000 65535 f\r\n";
+        for(auto offset:offsets)out<<std::setw(10)<<std::setfill('0')<<offset<<" 00000 n\r\n";
+        out<<"trailer\n<</Size 5/Root 1 0 R>>\nstartxref\n"<<xref<<"\n%%EOF\n";
+    }
+    {PDF::Doc d(large);if(d.count()!=1||!d.render(0,100)||d.requested>1024*1024)return 23;
+     std::cout<<"128 MiB PDF requested "<<d.requested<<" bytes for first page\n";}
+    std::cout<<"PDF random access, render, save, merge OK"<<std::endl;
+    try{Office::convert(L"timeout.fixture",t.root/L"timeout.pdf",180);return 15;}
+    catch(const Str& e){if(e.find(L"timed out")==Str::npos)throw;}
+    try{Office::convert(L"checks/image.docx",t.root/L"blocked.pdf");return 16;}
+    catch(const Str& e){if(e.find(L"external resources")==Str::npos)throw;}
+    std::cout<<"Office worker rejection and timeout OK"<<std::endl;
+    auto source=t.root/L"src",dest=t.root/L"dest";
+    fs::create_directories(source/L"nested");fs::create_directory(dest);
+    writeText(source/L"nested/file.txt",L"test");
+    Transfer transfer;
+    auto copy=transfer.copy({source},dest);
+    if(readText(copy/L"nested/file.txt")!=L"test"||transfer.bytes!=4)return 17;
+    Transfer interrupted;interrupted.stop=true;
+    try{interrupted.copy({source},dest);return 18;}catch(const Str&){}
+    try{transfer.copy({source},source/L"nested");return 19;}catch(const Str&){}
+    auto locked=t.root/L"locked.txt";writeText(locked,L"held");
+    auto lock=CreateFileW(locked.c_str(),GENERIC_READ,0,nullptr,OPEN_EXISTING,0,nullptr);
+    if(lock==INVALID_HANDLE_VALUE)return 24;
+    bool failed=false;
+    try{Transfer().copy({source,locked},dest);}catch(...){failed=true;}
+    CloseHandle(lock);
+    if(!failed)return 25;
+    if(std::distance(fs::directory_iterator(dest),fs::directory_iterator{})!=1)return 20;
+    std::cout<<"Folder transfer, cancellation and recursive destination guard OK"<<std::endl;
     std::cout<<"DPAPI separation, quoting and restricted subprocess output OK\n";
     return 0;
 }

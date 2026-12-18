@@ -19,7 +19,7 @@ void stopVoice(){
 }
 void voiceTick(){
     if(voice.job&&WaitForSingleObject(voice.job,0)==WAIT_OBJECT_0){
-        DWORD status=1;GetExitCodeProcess(voice.job,&status);
+        DWORD status=1;GetExitCodeThread(voice.job,&status);
         auto result=voice.transcript();
         voice.clearJob();
         if(status||result.empty())note(L"No transcript returned. Your recording is saved.");

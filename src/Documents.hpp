@@ -1,6 +1,7 @@
 #pragma once
 #include "Studio.hpp"
 #include "OfficeLinks.hpp"
+#include "Process.hpp"
 namespace PDF{
 struct Stamp{int page=-1;double x=0,y=0,width=0;};
 using H=void*;
@@ -11,7 +12,9 @@ struct Library{
 #define PDF_API(R,name,...) R (*name)(__VA_ARGS__)=fn<R(*)(__VA_ARGS__)>(#name)
     PDF_API(void,FPDF_InitLibrary);
     PDF_API(void,FPDF_DestroyLibrary);
-    PDF_API(H,FPDF_LoadMemDocument64,const void*,size_t,const char*);
+    // FPDF_FILEACCESS ABI. Windows unsigned long is 32 bits even on x64.
+    struct Access {unsigned long length;int (*read)(void*,unsigned long,BYTE*,unsigned long);void* context;};
+    PDF_API(H,FPDF_LoadCustomDocument,Access*,const char*);
     PDF_API(H,FPDF_CreateNewDocument);
     PDF_API(int,FPDF_GetPageCount,H);
     PDF_API(H,FPDF_LoadPage,H,int);
@@ -42,15 +45,32 @@ struct Library{
 };
 inline Library& api(){static Library lib;return lib;}
 struct Doc{
-    vector<char> data;
+    ifstream input;
+    Library::Access access{};
+#ifdef ORYN_ENABLE_TESTS
+    uint64_t requested=0;
+#endif
+    static int readBlock(void* context,unsigned long at,BYTE* buffer,unsigned long n){
+        auto& self=*static_cast<Doc*>(context);
+        if(at>self.access.length||n>self.access.length-at)return 0;
+#ifdef ORYN_ENABLE_TESTS
+        self.requested+=n;
+#endif
+        auto& file=self.input;
+        file.clear();file.seekg(at);
+        return bool(file.read(reinterpret_cast<char*>(buffer),n));
+    }
     H doc=nullptr;
     Doc(const Doc&)=delete;
     Doc(Path p={}){
         if(p.empty())doc=api().FPDF_CreateNewDocument();
         else{
-            auto bytes=fs::file_size(p);require(bytes&&bytes<=512ULL*1024*1024,L"PDF is empty or exceeds the 512 MB in-memory limit.");data.resize(bytes);ifstream f(p,ios::binary);
-            require(bool(f.read(data.data(),data.size())),L"PDF could not be read.");
-            doc=api().FPDF_LoadMemDocument64(data.data(),data.size(),nullptr);
+            input.open(p,ios::binary|ios::ate);
+            require(bool(input),L"PDF could not be read.");
+            streamoff size=input.tellg();
+            require(size>0&&size<=ULONG_MAX,L"PDF must be nonempty and smaller than 4 GiB.");
+            access={static_cast<unsigned long>(size),readBlock,this};
+            doc=api().FPDF_LoadCustomDocument(&access,nullptr);
         }
         require(doc,L"Could not open PDF. Check whether it is password-protected.");
     }
@@ -135,7 +155,7 @@ static VARIANT invoke(Dispatch d,Str key,WORD mode,vector<VARIANT> args={}){
     require(SUCCEEDED(hr),L"Office could not complete "+key+L". "+why);return out;
 }
 static Dispatch obj(VARIANT v){require(v.vt==VT_DISPATCH&&v.pdispVal,L"Office did not return a document.");Dispatch d;d.Attach(v.pdispVal);return d;}
-static void convert(Path src,Path dest){
+static void exportDocument(Path src,Path dest){
     auto e=lower(src.extension().wstring());bool excel=e.find(L".xls")==0,ppt=e.find(L".ppt")==0;
     if(e==L".docx"||e==L".pptx"||e==L".xlsx")inspectPackage(src);
     CLSID cls;
@@ -166,5 +186,49 @@ static void convert(Path src,Path dest){
         }
     }catch(...){cleanup();throw;}
     cleanup();
+}
+
+// Run COM only in a disposable worker. Never terminate the user's Office instance.
+static int worker(){
+    int count=0;
+    auto args=CommandLineToArgvW(GetCommandLineW(),&count);
+    if(!args||count!=3){if(args)LocalFree(args);return 2;}
+    Path src=args[2];LocalFree(args);
+    try{
+        auto dir=fs::current_path();
+        if(dir.filename().wstring().rfind(L"Oryn-{",0)!=0||fs::exists(dir/L"output.pdf"))return 2;
+#ifdef ORYN_ENABLE_TESTS
+        if(src.filename()==L"timeout.fixture"){Sleep(5000);return 1;}
+#endif
+        exportDocument(src,dir/L"output.pdf");return 0;
+    }catch(const Str& why){try{writeText(L"reason.txt",why);}catch(...){}}
+    catch(...){}
+    return 1;
+}
+static void convert(Path src,Path dest,DWORD timeout=90000){
+    Temp work(fs::absolute(dest).parent_path());
+    auto exe=home/L"Oryn.UI.exe";
+#ifdef ORYN_ENABLE_TESTS
+    exe=fs::absolute(L"checks/Oryn.TestUI.exe");
+#endif
+    Str cmd=Child::quote(exe.wstring())+L" --office-export "+Child::quote(fs::absolute(src).wstring());
+    PROCESS_INFORMATION pi{};
+    require(Child::start(exe.c_str(),cmd,work.root.c_str(),pi,nullptr,nullptr),L"Cannot start Office converter.");
+    CloseHandle(pi.hThread);
+    auto start=GetTickCount64();DWORD code=1;
+    try{
+        for(;;){
+            checkpoint();
+            auto state=WaitForSingleObject(pi.hProcess,50);
+            if(state==WAIT_OBJECT_0)break;
+            require(state==WAIT_TIMEOUT&&GetTickCount64()-start<timeout,L"Office conversion timed out. Check for an Office prompt.");
+        }
+        GetExitCodeProcess(pi.hProcess,&code);
+    }catch(...){TerminateProcess(pi.hProcess,1);WaitForSingleObject(pi.hProcess,1000);CloseHandle(pi.hProcess);throw;}
+    CloseHandle(pi.hProcess);
+    if(code&&fs::exists(work.root/L"reason.txt"))throw readText(work.root/L"reason.txt");
+    auto output=work.root/L"output.pdf";
+    require(!code&&fs::is_regular_file(output)&&fs::file_size(output)>0,L"Office conversion failed.");
+    fs::rename(output,dest);
 }
 }

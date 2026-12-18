@@ -5,7 +5,7 @@
 #include <wincodec.h>
 namespace Music {
 using Obj=ComPtr<IUnknown>;
-constexpr UINT fresh=WM_APP+109;
+constexpr UINT fresh=Protocol::MediaUpdate;
 struct Track{
     wstring title,artist,source;
     bool playing=false,previous=false,next=false,toggle=false,seek=false,available=false,failed=false;

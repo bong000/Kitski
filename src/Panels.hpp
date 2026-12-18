@@ -1,5 +1,6 @@
 #pragma once
 #include "Engine.hpp"
+#include "Transfer.hpp"
 #include <mfplay.h>
 #include <mfapi.h>
 #include "Clipboard.hpp"
@@ -79,7 +80,7 @@ struct ConvertPanel:ToolView{
             catch(Str& e){job.error=e;}
             catch(exception& e){job.error=wide(e.what());}
             catch(...){job.error=L"Could not complete this conversion.";}
-            CoUninitialize();PostMessageW(h,WM_APP+14,0,0);
+            CoUninitialize();PostMessageW(h,Protocol::ConversionDone,0,0);
         });
         SetTimer(h,1,120,nullptr);repaint();
     }
@@ -192,7 +193,7 @@ struct ConvertPanel:ToolView{
             }
         }
         if(m==WM_TIMER){if(w==1&&lastProgress!=job.current.load())repaint();return 0;}
-        if(m==WM_APP+14){
+        if(m==Protocol::ConversionDone){
             worker.join();done=true;KillTimer(h,1);
             if(cancelled){close();return 0;}
             if(job.error.empty()&&!job.outputs.empty()){
@@ -213,7 +214,7 @@ struct ConvertPanel:ToolView{
                 Path source=file;
                 if(matchesType(file)==L"Office"){
                     source=job.work.root/(L"document-"+to_wstring(job.prepared.size())+L".pdf");
-                    Office::convert(file,source);job.prepared[file]=source;
+                    Transfer().run(L"Preparing document",[&]{Office::convert(file,source);});job.prepared[file]=source;
                 }
                 Placement view;if(!view.place(source,job.signature))return;
                 job.stamps[file]=view.spot;
@@ -515,7 +516,7 @@ struct Shelf:ToolView{
                 }
                 CoUninitialize();
             }
-            PostMessageW(h,WM_APP+65,0,0);
+            PostMessageW(h,Protocol::TileReady,0,0);
         });
     }
     Str toolName(int id)override{
@@ -626,7 +627,7 @@ struct Shelf:ToolView{
     }
     LRESULT message(UINT m,WPARAM w,LPARAM l)override{
         track(m,l,w);
-        if(m==WM_APP+65&&tileWorker.joinable()){
+        if(m==Protocol::TileReady&&tileWorker.joinable()){
             tileWorker.join();
             for(auto& t:results){
                 auto b=Bitmap::FromHBITMAP(t.second,nullptr);DeleteObject(t.second);

@@ -24,3 +24,13 @@ Same RenderBench harness for both revisions. Values are means of run medians, mi
 The ring and player differences reverse with scheduling. No consistent speedup demonstrated. After restart, Music enabled, the tray sampled at 13.98 MiB private commit and 41.90 MiB working set. This is a snapshot, not a ceiling or a leak test. Clipboard contents, active tools and media affect these numbers.
 
 Hidden regression checks passed: popup input and dismissal, tray mapping, shortcut persistence, read-only mixer enumeration, synthetic voice encryption and offline transcription, mocked clipboard and helper isolation, profile migration and notes round trip, desktop folder lookup, OOXML fixtures, Live Ink cleanup and simulated 96/120/144/192 DPI painting and hit tests. Not verified here: physical monitor transitions, driver resets, real Office automation, microphone recording or a full installation/uninstallation.
+
+## Follow-up release checks
+
+- PDFium reads the requested ranges from an open stream. A synthetic 128 MiB file with a simple first page and an unused data stream resulted in 1,814 requested bytes for opening and rendering. This measures callback requests, not total memory use. Image-heavy pages still need decoding and rendering memory.
+- Office export now starts a short-lived Oryn.UI worker. Cancellation and a 90-second timeout terminate that worker only. A simulated hang and a rejected external relationship were tested, not a real Office export.
+- Voice preparation runs on a low-priority worker with cancellation between encrypted chunks. Tests cancel and immediately restart transcription with a generated sample.
+- Copies use temporary directories at the destination. Transfer errors discard unpublished files; publication failures attempt to move earlier outputs back into staging. Not a crash-proof filesystem transaction. Tests cover a locked second input, recursive destination and cancellation.
+- Hidden sheets moved between two physical monitors at 96 DPI; simulated 120, 144 and 192 DPI coverage remains separate.
+- The default Soak test ends after 200 offscreen cycles. No scheduled or persistent tests are installed. The extended run was stopped early, so no overnight stability conclusion is available.
+- installer.ps1 -TestInstall exercises the real setup transactions and embedded package under temporary folders and a redirected registry. The workflow runs this on a clean Windows runner. It does not invoke the interactive installer or change the current user's profile.

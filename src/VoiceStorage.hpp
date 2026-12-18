@@ -149,24 +149,56 @@ static HANDLE scratch(){
         FILE_ATTRIBUTE_TEMPORARY|FILE_FLAG_DELETE_ON_CLOSE,nullptr);
     return handle==INVALID_HANDLE_VALUE?nullptr:handle;
 }
+struct Work {
+    fs::path source;
+    unsigned size;
+    std::vector<std::streamoff> index;
+    HANDLE stop=CreateEventW(nullptr,TRUE,FALSE,nullptr),output=scratch();
+    ~Work(){if(stop)CloseHandle(stop);if(output)CloseHandle(output);}
+};
+std::shared_ptr<Work> work;
+static DWORD WINAPI runSpeech(void* arg){
+    std::unique_ptr<std::shared_ptr<Work>> owner(static_cast<std::shared_ptr<Work>*>(arg));
+    Work& task=**owner;
+    try{
+        Voice local;
+        local.path=task.source;local.bytes=task.size;local.offsets.swap(task.index);
+        return local.prepare(task);
+    }catch(...){return 1;}
+}
 void transcribe(){
     resetPlay();
+    if(job||!bytes||!fs::exists(speechDir()/L"whisper-cli.exe")||!fs::exists(speechDir()/L"base.bin"))return;
+    work.reset(new Work{path,bytes,offsets});
+    if(!work->stop||!work->output){work.reset();return;}
+    auto arg=new std::shared_ptr<Work>(work);
+    job=CreateThread(nullptr,0,runSpeech,arg,0,nullptr);
+    if(!job){delete arg;work.reset();return;}
+    SetThreadPriority(job,THREAD_PRIORITY_BELOW_NORMAL);
+    transcriptFile=work->output;
+}
+DWORD prepare(Work& task){
     auto dir=speechDir(),cli=dir/L"whisper-cli.exe",model=dir/L"base.bin";
-    if(!PathFileExistsW(cli.c_str())||!PathFileExistsW(model.c_str())||!bytes)return;
-    HANDLE in=scratch();if(!in)return;
-    transcriptFile=scratch();std::ifstream f(path,std::ios::binary);
+    HANDLE in=scratch();if(!in)return 1;
+    struct Close {HANDLE h;~Close(){CloseHandle(h);}} close{in};
+    std::ifstream f(path,std::ios::binary);
     std::ostringstream head;header(head,bytes);DWORD written=0;
-    bool ok=transcriptFile&&WriteFile(in,head.str().data(),44,&written,nullptr)&&written==44;
+    bool ok=WriteFile(in,head.str().data(),44,&written,nullptr)&&written==44;
     for(unsigned i=0;ok&&i<offsets.size();++i){
+        if(WaitForSingleObject(task.stop,0)!=WAIT_TIMEOUT)return 1;
         Block b;ok=decode(f,i,b)&&WriteFile(in,b.blob.pbData,b.blob.cbData,&written,nullptr)&&written==b.blob.cbData;
     }
     SetFilePointer(in,0,nullptr,FILE_BEGIN);
     auto cmd=Child::quote(cli.wstring())+L" -ng -t 4 -l auto -nt -np -of oryn -m "+Child::quote(model.wstring())+L" -f -";
     PROCESS_INFORMATION pi{};
-    if(ok&&Child::start(cli.c_str(),cmd,dir.c_str(),pi,in,transcriptFile,BELOW_NORMAL_PRIORITY_CLASS)){
-        CloseHandle(pi.hThread);job=pi.hProcess;
-    }else clearJob();
-    CloseHandle(in);
+    if(!ok||WaitForSingleObject(task.stop,0)!=WAIT_TIMEOUT||
+       !Child::start(cli.c_str(),cmd,dir.c_str(),pi,in,task.output,BELOW_NORMAL_PRIORITY_CLASS))return 1;
+    CloseHandle(pi.hThread);
+    HANDLE waits[]={pi.hProcess,task.stop};
+    DWORD status=1;
+    if(WaitForMultipleObjects(2,waits,FALSE,INFINITE)==WAIT_OBJECT_0)GetExitCodeProcess(pi.hProcess,&status);
+    else {TerminateProcess(pi.hProcess,1);WaitForSingleObject(pi.hProcess,1000);}
+    CloseHandle(pi.hProcess);return status;
 }
 wstring transcript(){
     if(!transcriptFile)return {};
