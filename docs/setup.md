@@ -4,14 +4,18 @@
 
 ## Install Oryn
 
-1. Quit any running portable copy from the tray menu.
-2. Run `Oryn-Setup.exe`. Choose the optional components you need.
-3. On **Shortcuts**, turn on the combinations you want to use.
-4. Select **Install**, then **Open Oryn**.
+1. If Oryn is running, quit it from the tray menu.
+2. Run `Oryn-Setup.exe`.
+3. Select **Install Oryn** to install the core app. To choose language packs,
+   media tools, or keyboard shortcuts first, select **Customize installation**.
+   Setup shows the additional download size before you install.
+4. Select **Open Oryn**. Right-click its tray icon and select **Open Oryn**
+   to show the ring. If you enabled the ring shortcut, you can also press
+   the keys shown on the completion screen.
 
 Setup installs Oryn for your account in `%LOCALAPPDATA%\Programs\Oryn` and
 adds a Start menu shortcut. To start the app when you sign in to Windows,
-select **General > Launch at sign-in**.
+select **Customize installation > General > Launch at sign-in** during setup.
 
 To run a portable build instead, open `Oryn.exe` in the build folder. Keep
 the executables, libraries, `ocr`, and `licenses` together. Don't run the

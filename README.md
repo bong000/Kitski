@@ -19,7 +19,7 @@ You don't need Electron, Python, or .NET to run the app.
 
 ## Get started
 
-1. **Install Oryn.** Run `Oryn-Setup.exe` and select **Install**. This preview
+1. **Install Oryn.** Run `Oryn-Setup.exe` and select **Install Oryn**. This preview
    is unsigned, so Windows might show an unknown publisher warning.
    You can also [build Oryn from source](docs/development.md).
 2. **Open the ring.** Right-click the Oryn icon in the Windows notification
