@@ -20,6 +20,9 @@ jobs:
       - name: Select native MinGW toolchain
         shell: msys2 {0}
         run: cygpath -w /ucrt64/bin >> "$GITHUB_PATH"
-      - run: .\build.ps1 -Warnings
-      - run: .\installer.ps1 -TestInstall
-      - run: .\test.ps1 -Benchmark
+      - name: Build the portable app
+        run: .\build.ps1 -Warnings
+      - name: Verify installation, upgrade, and removal
+        run: .\installer.ps1 -TestInstall
+      - name: Check the manual and run native tests
+        run: .\test.ps1 -Benchmark
