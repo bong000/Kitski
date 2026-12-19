@@ -42,6 +42,7 @@ static HMENU build(int page){
     case Settings:
         add(Protocol::Customize,L"Customize home ring");add(Protocol::Appearance,L"Appearance");add(Protocol::Shortcuts,L"Shortcuts");
         add(Protocol::Packs,L"Languages and components");divider();
+        toggle(Protocol::BrowserRing,L"Browser ring",browserRingEnabled!=0);
         toggle(Protocol::SelectionHints,L"Translate on Arabic selection",selectionHints!=0);
         toggle(PAUSE,L"Alt while dragging",!paused);
         break;

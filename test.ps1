@@ -59,6 +59,7 @@ foreach($kind in 'hyperlink','image'){
 Invoke-OrynProbe MenuCheck
 Invoke-OrynProbe QuickCheck
 Invoke-OrynProbe StudioTest
+Invoke-OrynProbe Oryn.TestUI @('--shelf-check')
 Invoke-OrynProbe VoiceTest
 Invoke-OrynProbe Soak
 Invoke-OrynProbe HistoryTest

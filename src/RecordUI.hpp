@@ -1,6 +1,13 @@
 #pragma once
 #include "Recorder.hpp"
 #include "ShortcutConfig.hpp"
+static void sendToNotes(HWND sender,Str words){
+    auto tray=FindWindowW(L"Oryn.Native.Tray",L"Oryn");
+    require(tray&&words.size()<=32767,L"Open Oryn and try again. A note holds up to 32,767 characters.");
+    COPYDATASTRUCT data{0x4f52564e,DWORD(words.size()*sizeof(wchar_t)),words.data()};
+    DWORD_PTR ok=0;
+    require(SendMessageTimeoutW(tray,WM_COPYDATA,(WPARAM)sender,(LPARAM)&data,SMTO_ABORTIFHUNG,2000,&ok)&&ok,L"Could not open Notes.");
+}
 namespace Record {
 struct Review:Look {
     atomic<bool> busy{false};thread task;Str failure,words;
@@ -9,13 +16,7 @@ struct Review:Look {
         if(busy){cancelled=true;return;}
         Look::close();
     }
-    void send(){
-        auto tray=FindWindowW(L"Oryn.Native.Tray",L"Oryn");
-        require(tray&&words.size()<=32767,L"Open Oryn and try again. A note holds up to 32,767 characters.");
-        COPYDATASTRUCT data{0x4f52564e,DWORD(words.size()*sizeof(wchar_t)),words.data()};
-        DWORD_PTR ok=0;
-        require(SendMessageTimeoutW(tray,WM_COPYDATA,(WPARAM)h,(LPARAM)&data,SMTO_ABORTIFHUNG,2000,&ok)&&ok,L"Could not open Notes.");
-    }
+    void send(){sendToNotes(h,words);}
     LRESULT message(UINT m,WPARAM w,LPARAM l)override{
         if(m==Protocol::RecordingUpdate){
             task.join();busy=false;cancelled=false;repaint();

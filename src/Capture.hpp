@@ -195,11 +195,22 @@ struct ToolView:View{
         if(msg==WM_NCHITTEST)return HTTRANSPARENT;
         if(msg!=WM_PAINT)return DefWindowProcW(hwnd,msg,w,l);
         PAINTSTRUCT ps;auto dc=BeginPaint(hwnd,&ps);RECT r;GetClientRect(hwnd,&r);
-        wchar_t label[128]{};GetWindowTextW(hwnd,label,128);
+        wchar_t label[1024]{};GetWindowTextW(hwnd,label,1024);
         {Graphics g(dc);g.SetTextRenderingHint(TextRenderingHintClearTypeGridFit);
             auto look=Appearance::read();bool light=Flow::light(look);
             g.Clear(Color(0xff000000u|look.surfaceRGB(light)));
-            text(g,label,{0,0,int(r.right),int(r.bottom)},13,Color(light?0xff16171bu:0xfff7f8fau),false,true);}
+            Color fg(light?0xff16171bu:0xfff7f8fau);
+            if(wcschr(label,L'\n')){
+                std::wistringstream input(label);std::wstring lines[3];
+                for(auto& line:lines)std::getline(input,line,L'\n');
+                float scale=float(r.bottom)/100;
+                g.ScaleTransform(scale,scale);int width=int(r.right/scale)-32;
+                if(!lines[0].empty()){
+                    text(g,lines[0],{16,9,width,23},13,tint,true);
+                    text(g,lines[1],{16,33,width,28},16,fg,true);
+                    text(g,lines[2],{16,63,width,24},13,Color(light?0xff50535bu:0xffb9bbc4u));
+                }
+            }else text(g,label,{0,0,int(r.right),int(r.bottom)},13,fg,false,true);}
         EndPaint(hwnd,&ps);return 0;
     }
     void hideTip(){
@@ -243,6 +254,14 @@ struct ToolView:View{
             POINT pt;GetCursorPos(&pt);
             for(auto& [r,id]:hits)if(id==hover){pt={px(r.X+r.Width/2),px(r.GetBottom()+header)};ClientToScreen(h,&pt);break;}
             MONITORINFO mi={sizeof mi};GetMonitorInfoW(MonitorFromPoint(pt,MONITOR_DEFAULTTONEAREST),&mi);
+            if(name.find(L'\n')!=Str::npos){
+                int width=min(px(356),int(mi.rcWork.right-mi.rcWork.left)-8),height=px(100);
+                int x=clamp(int(pt.x)-width/2,int(mi.rcWork.left)+4,int(mi.rcWork.right)-width-4);
+                int y=pt.y+px(6);if(y+height>mi.rcWork.bottom)y=pt.y-height-px(74);
+                ownedRegion(tip,CreateRoundRectRgn(0,0,width+1,height+1,px(18),px(18)),FALSE);
+                SetWindowPos(tip,HWND_TOPMOST,x,y,width,height,SWP_NOACTIVATE|SWP_SHOWWINDOW);
+                InvalidateRect(tip,nullptr,FALSE);UpdateWindow(tip);return;
+            }
             int width=typography?typography->widthOf(name,13):0;
             if(!width){
                 RectF measured;Graphics g(h);Font font(L"Segoe UI",13,FontStyleRegular,UnitPixel);

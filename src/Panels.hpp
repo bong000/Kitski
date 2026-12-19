@@ -578,6 +578,7 @@ static void followDesktop(HWND h,HWND foreground){
 static Shelf *shelf=nullptr;
 static Path importShelfClip(HWND owner,Path dir);
 
+#include "ShelfLinks.hpp"
 struct Shelf:ToolView{
     // Keep just the visible thumbnails. Resolve them on one short-lived COM worker.
     map<Path,Pic> tiles;
@@ -587,6 +588,7 @@ struct Shelf:ToolView{
     ~Shelf(){stopTiles=true;if(tileWorker.joinable())tileWorker.join();for(auto& t:results)DeleteObject(t.second);}
     void requestTiles(){
         if(!h||tileWorker.joinable())return;
+        const auto& paths=rows();
         Items batch;
         for(auto i=tiles.begin();i!=tiles.end();){
             auto first=paths.begin()+min(int(paths.size()),top),end=paths.begin()+min(int(paths.size()),top+6);
@@ -615,19 +617,95 @@ struct Shelf:ToolView{
     }
     Str toolName(int id)override{
         if(id==1)return L"Add files";
+        if(id>=200000)return L"Copy clean link";
         if(id>=100000)return L"Remove from shelf";
+        if(id>=100&&id-100<int(rows().size())){
+            auto it=links.entries.find(rows()[id-100]);
+            if(it!=links.entries.end())return it->second.preview();
+        }
+        if(id==8)return L"Clear search";
         if(id==4)return L"Rename files";
         if(id==5)return temporary?L"Return to saved shelf":L"Temporary shelf";
         if(id==6)return L"Add from clipboard";
         if(id==7)return L"Compare images";
-        if(id==2)return L"Copy all";
+        if(id==2)return selection.empty()?L"Copy all":L"Copy selection";
         if(id==3)return L"Clear shelf";
         return {};
     }
     static constexpr int shelfWidth=444;
     Items other;
     bool temporary=false;set<Path> selection;unique_ptr<Temp> scratch;
+    ShelfLinks links;
+    Items matches;
+    Str query;
+    const Items& rows()const{return query.empty()?paths:matches;}
+    Path linkFile()const{return save.parent_path()/L"shelf-links.dat";}
+    void filter(Str value){
+        query=std::move(value);matches.clear();selection.clear();drag=-1;top=0;
+        if(!query.empty())for(auto& p:paths){
+            auto it=links.entries.find(p);
+            auto label=it==links.entries.end()?p.filename().wstring():it->second.title+L" "+it->second.url;
+            if(StrStrIW(label.c_str(),query.c_str()))matches.push_back(p);
+        }
+        if(h)hideTip();
+        repaint();
+    }
+    void addLink(ShelfLink link){
+        auto& entries=links.entries;
+        auto found=paths.end();size_t count=0;
+        for(auto i=paths.begin();i!=paths.end();++i){
+            auto it=entries.find(*i);
+            if(it==entries.end())continue;
+            ++count;
+            if(it->second.url==link.url){
+                found=i;
+                if(link.title.empty())link.title=it->second.title;
+            }
+        }
+        require(found!=paths.end()||count<ShelfLinks::limit,L"The shelf holds up to 256 links.");
+        auto key=links.insert(std::move(link));
+        Items next=paths;
+        if(found!=paths.end())next.erase(next.begin()+(found-paths.begin()));
+        next.insert(next.begin(),key);
+        try{if(!temporary)links.store(linkFile(),next);}
+        catch(...){entries.erase(key);throw;}
+        if(found!=paths.end())entries.erase(*found);
+        paths.swap(next);filter({});resizeShelf();
+    }
+    void removeRows(Items remove){
+        Items next;bool web=false,files=false;
+        set<Path> keys(remove.begin(),remove.end());
+        for(auto& p:paths){
+            if(!keys.count(p))next.push_back(p);
+            else if(links.entries.count(p))web=true;
+            else files=true;
+        }
+        if(web&&!temporary)links.store(linkFile(),next);
+        for(auto& p:remove)links.entries.erase(p);
+        paths.swap(next);filter(query);
+        if(files)persist();else resizeShelf();
+    }
+    void copyRows(const Items& picked){
+        if(picked.empty())return;
+        if(none_of(picked.begin(),picked.end(),[&](auto& p){return links.entries.count(p);})){
+            copyFiles(h,picked);return;
+        }
+        Str lines;
+        for(auto& p:picked){
+            if(!lines.empty())lines+=L"\r\n";
+            auto it=links.entries.find(p);
+            lines+=it==links.entries.end()?p.wstring():it->second.url;
+        }
+        copyText(h,lines);
+    }
+    void openRow(Path p){
+        auto it=links.entries.find(p);
+        if(it==links.entries.end()){Look().start(p);return;}
+        Str url=it->second.url;
+        require(OrbitLinks::valid(url)&&(INT_PTR)ShellExecuteW(h,L"open",url.c_str(),nullptr,nullptr,SW_SHOWNORMAL)>32,L"Could not open link.");
+    }
     Items chosen(){
+        const auto& paths=rows();
         if(selection.empty())return paths;
         Items data;for(auto& f:paths)if(selection.count(f))data.push_back(f);return data;
     }
@@ -640,10 +718,10 @@ struct Shelf:ToolView{
         SetWindowPos(h,nullptr,r.left,max(int(mi.rcWork.top),min(int(r.top),int(mi.rcWork.bottom)-height)),r.right-r.left,height,SWP_NOZORDER|SWP_NOACTIVATE);
     }
     Items paths;Path save;int top=0,drag=-1;Point down;
-    void persist(){Str s;for(auto& p:paths)s+=p.wstring()+L"\n";if(!temporary)writeText(save,s);resizeShelf();repaint();}
+    void persist(){Str s;for(auto& p:paths)if(!links.entries.count(p))s+=p.wstring()+L"\n";if(!temporary)writeText(save,s);resizeShelf();repaint();}
     void add(Items items){
         for(auto& f:items)if(find(paths.begin(),paths.end(),f)==paths.end())paths.push_back(f);
-        if(!items.empty())persist();
+        if(!items.empty()){filter({});persist();}
         SetForegroundWindow(h);repaint();
     }
     void draw(Graphics& g)override{
@@ -664,15 +742,35 @@ struct Shelf:ToolView{
             toolChip(*this,g,6,83,{W-50,H-50,32,34},false,3);
             return;
         }
+        const auto& paths=rows();
+        if(paths.empty())text(g,L"No matches",{16,10,W-32,50},14,muted,false,true);
         top=clamp(top,0,max(0,int(paths.size())-6));
         requestTiles();
         for(int i=top;i<min(int(paths.size()),top+6);i++){
             int y=8+(i-top)*70;
             auto& f=paths[i];Rect r(10,y,W-20,68);
-            bool over=hover==100+i||hover==100000+i;
+            bool over=hover==100+i||hover==100000+i||hover==200000+i;
             if(over||selection.count(f))roundBox(g,r,5,selection.count(f)?Color(55,100,186,255):Color(19,ink.GetR(),ink.GetG(),ink.GetB()));
             if(i>top){Pen line(Color(25,255,255,255));g.DrawLine(&line,93,y-2,W-18,y-2);}
             hits.emplace_back(r,100+i);
+            auto link=links.entries.find(f);
+            if(link!=links.entries.end()){
+                const auto& page=link->second;
+                auto domain=page.domain();
+                auto initial=domain.substr(domain.rfind(L"www.",0)==0&&domain.size()>4?4:0,1);
+                CharUpperBuffW(initial.data(),1);
+                SolidBrush badge(Color(28,tint.GetR(),tint.GetG(),tint.GetB()));
+                g.FillEllipse(&badge,25,y+12,44,44);
+                text(g,initial,{25,y+11,44,44},19,tint,true,true);
+                int width=W-(over?192:120);
+                text(g,page.label(),{94,y+10,width,24},15,ink,true);
+                text(g,domain,{94,y+35,width,21},12,muted);
+                if(over){
+                    toolChip(*this,g,200000+i,22,{W-86,y+17,32,34},false,3);
+                    toolChip(*this,g,100000+i,44,{W-50,y+17,32,34},false,3);
+                }
+                continue;
+            }
             Str ext=f.extension().wstring();
             if(!ext.empty())ext.erase(0,1);
             if(ext.empty())ext=L"FILE";
@@ -694,37 +792,63 @@ struct Shelf:ToolView{
         }
         Pen line(Color(255,55,56,62));g.DrawLine(&line,0,H-66,W,H-66);
         toolChip(*this,g,1,86,{12,H-50,32,34},false,3);
-        auto picked=chosen();int x=W-126;
+        if(!query.empty()){
+            text(g,query,{56,H-50,W-198,34},14,tint);
+            toolChip(*this,g,8,44,{W-124,H-50,32,34},false,3);
+            if(!paths.empty())toolChip(*this,g,2,22,{W-86,H-50,32,34},false,3);
+            return;
+        }
+        int x=W-126;
         auto feature=[&](int action,int symbol){toolChip(*this,g,action,symbol,{x,H-50,32,34},false,3);x-=40;};
         toolChip(*this,g,5,98,{52,H-50,32,34},temporary,3);
         feature(6,83);
-        feature(4,Type);
-        auto is=[&](Str type){return !picked.empty()&&all_of(picked.begin(),picked.end(),[&](auto& f){return PathMatchSpecW(f.filename().c_str(),type==L"PDF"?L"*.pdf":L"*.png;*.jpg;*.jpeg;*.webp;*.heic;*.avif;*.bmp;*.tiff");});};
-        if(picked.size()==2&&is(L"Images"))feature(7,96);
+        auto hasLink=[&](const auto& keys){
+            return any_of(keys.begin(),keys.end(),[&](auto& key){return links.entries.count(key);});
+        };
+        bool web=!links.entries.empty()&&(selection.empty()?hasLink(paths):hasLink(selection));
+        if(!web)feature(4,Type);
+        if(!web&&(selection.empty()?paths.size():selection.size())==2){
+            auto picked=chosen();
+            if(all_of(picked.begin(),picked.end(),[](auto& p){
+                return PathMatchSpecW(p.filename().c_str(),L"*.png;*.jpg;*.jpeg;*.webp;*.heic;*.avif;*.bmp;*.tiff");
+            }))feature(7,96);
+        }
         toolChip(*this,g,2,22,{W-86,H-50,32,34},false,3);
         toolChip(*this,g,3,33,{W-48,H-50,32,34},false,3);
     }
     void click(int id)override{
         if(id==1)add(pick());
-        if(id==2&&!paths.empty())copyFiles(h,chosen());
+        if(id==2)copyRows(chosen());
+        if(id==8)filter({});
+        if(id>=200000&&id-200000<int(rows().size())){
+            auto it=links.entries.find(rows()[id-200000]);
+            if(it!=links.entries.end())copyText(h,OrbitLinks::cleanURL(it->second.url));
+            return;
+        }
         if(id==4){
-            auto old=chosen();auto renamed=Batch().start(old);if(renamed.size()!=old.size())return;
+            auto old=chosen();for(auto& key:old)if(links.entries.count(key))return;
+            auto renamed=Batch().start(old);if(renamed.size()!=old.size())return;
             for(auto& p:paths)for(size_t i=0;i<old.size();i++)if(p==old[i]){p=renamed[i];break;}
             selection.clear();persist();
         }
         if(id==5)switchShelf();
         if(id==6){
+            ClipEntry clip;
+            if(clip.read(h,true)&&OrbitLinks::valid(clip.value)){addLink({clip.value,{}});return;}
             if(!scratch)scratch=make_unique<Temp>();
             auto imported=importShelfClip(h,scratch->root);
             if(!temporary)switchShelf();
             add({imported});
         }
         if(id==7)Compare().start(chosen());
-        if(id>=100&&id<100000&&id-100<int(paths.size())&&GetKeyState(VK_CONTROL)<0){
-            auto p=paths[id-100];if(!selection.erase(p))selection.insert(p);repaint();
+        if(id>=100&&id<100000&&id-100<int(rows().size())){
+            auto p=rows()[id-100];
+            if(GetKeyState(VK_CONTROL)<0){if(!selection.erase(p))selection.insert(p);}
+            else{selection.clear();selection.insert(p);}
+            repaint();
         }
-        if(id==3){selection.clear();paths.clear();persist();}
-        if(id>=100000&&id-100000<int(paths.size())){selection.erase(paths[id-100000]);paths.erase(paths.begin()+id-100000);persist();}
+        if(id==3)removeRows(paths);
+        if(id>=100000&&id<200000&&id-100000<int(rows().size()))removeRows({rows()[id-100000]});
     }
     LRESULT message(UINT m,WPARAM w,LPARAM l)override{
         track(m,l,w);
@@ -737,11 +861,27 @@ struct Shelf:ToolView{
             results.clear();repaint();return 0;
         }
         int x=GET_X_LPARAM(l),y=GET_Y_LPARAM(l);int id=hit(x,y);
-        if(m==WM_MOUSEWHEEL){top+=GET_WHEEL_DELTA_WPARAM(w)>0?-1:1;repaint();return 0;}
+        if(m==WM_KEYDOWN){
+            if(GetKeyState(VK_CONTROL)<0){
+                if(w=='V'){click(6);return 0;}
+                if(w=='C'){click(2);return 0;}
+                if(w=='A'){selection.insert(rows().begin(),rows().end());repaint();return 0;}
+            }
+            if(w==VK_ESCAPE&&!query.empty()){filter({});return 0;}
+            if(w==VK_DELETE&&!selection.empty()){removeRows(chosen());return 0;}
+            if(w==VK_RETURN&&chosen().size()==1){openRow(chosen().front());return 0;}
+        }
+        if(m==WM_CHAR&&!paths.empty()){
+            if(w==8&&!query.empty())filter(query.substr(0,query.size()-1));
+            else if(w>=32&&w!=127&&query.size()<100)filter(query+wchar_t(w));
+            return 0;
+        }
+        const auto& paths=rows();
+        if(m==WM_MOUSEWHEEL){hideTip();top+=GET_WHEEL_DELTA_WPARAM(w)>0?-1:1;repaint();return 0;}
         if(m==WM_LBUTTONDOWN&&id>=100&&id<100000){drag=id-100;down={x,y};}
         if(m==WM_LBUTTONUP)drag=-1;
-        if(m==WM_MOUSEMOVE&&drag>=0&&drag<int(paths.size())&&(w&MK_LBUTTON)&&hypot(x-down.X,y-down.Y)>5){auto f=paths[drag];drag=-1;dragPath(f);return 0;}
-        if(m==WM_LBUTTONDBLCLK&&id>=100&&id-100<int(paths.size())){Look().start(paths[id-100]);return 0;}
+        if(m==WM_MOUSEMOVE&&drag>=0&&drag<int(paths.size())&&(w&MK_LBUTTON)&&hypot(x-down.X,y-down.Y)>5){auto f=paths[drag];drag=-1;if(links.entries.count(f))dragLink(links.entries.at(f).url);else dragPath(f);return 0;}
+        if(m==WM_LBUTTONDBLCLK&&id>=100&&id-100<int(paths.size())){openRow(paths[id-100]);return 0;}
         if(m==WM_DROPFILES){
             Items files;auto d=(HDROP)w;int n=DragQueryFileW(d,-1,nullptr,0);
             for(int i=0;i<n;i++){Str f(DragQueryFileW(d,i,nullptr,0)+1,0);DragQueryFileW(d,i,f.data(),UINT(f.size()));f.pop_back();files.emplace_back(f);}
@@ -750,15 +890,28 @@ struct Shelf:ToolView{
         return View::message(m,w,l);
     }
     void switchShelf(){
-        temporary=!temporary;paths.swap(other);selection.clear();top=0;drag=-1;
+        temporary=!temporary;paths.swap(other);filter({});
         resizeShelf();repaint();
     }
-    void start(Items items){
+    void start(Items items,ShelfLink link={}){
         wchar_t local[MAX_PATH];SHGetFolderPathW(nullptr,CSIDL_LOCAL_APPDATA,nullptr,0,local);save=Path(local)/L"Oryn"/L"shelf.txt";
         fs::create_directories(save.parent_path());
-        if(fs::exists(save))for(auto s:split(readText(save),'\n')){if(!s.empty()&&s.back()=='\r')s.pop_back();if(!s.empty())paths.emplace_back(s);}
-        create(L"Oryn Shelf",shelfWidth,preferredHeight());DragAcceptFiles(h,TRUE);add(items);shelf=this;loop();shelf=nullptr;
+        paths=links.load(linkFile());
+        if(fs::exists(save))for(auto s:split(readText(save),'\n')){if(!s.empty()&&s.back()=='\r')s.pop_back();if(!s.empty()&&s[0]!=L':')paths.emplace_back(s);}
+        if(!link.url.empty())addLink(link);
+        create(L"Oryn Shelf",shelfWidth,preferredHeight());
+        ShelfDrop drop(h,[this](Str url){addLink({std::move(url),{}});});
+        if(!drop.window)DragAcceptFiles(h,TRUE);
+        add(items);shelf=this;loop();shelf=nullptr;
     }
 };
+static void parkLink(ShelfLink link){
+    if(!shelf){Shelf().start({},link);return;}
+    followDesktop(shelf->h,GetForegroundWindow());
+    if(shelf->temporary)shelf->switchShelf();
+    shelf->addLink(link);
+    if(IsIconic(shelf->h))ShowWindow(shelf->h,SW_RESTORE);
+    SetForegroundWindow(shelf->h);
+}
 static void park(Items paths){if(shelf){followDesktop(shelf->h,GetForegroundWindow());shelf->add(paths);}else Shelf().start(paths);}
 

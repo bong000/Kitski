@@ -57,8 +57,10 @@ int wmain(int argc,wchar_t** argv){
     }else{
         Home::load();
         if(Home::current!=example)return 5;
-        for(auto k:{L"Quick tools",L"Browser"}){
-            menu(kind=k);
+        menu(kind=L"Browser");
+        if(actions[0]!=L"WebSave"||actions[3]!=L"WebCopy"||actions[6]!=L"WebNote")return 12;
+        {
+            menu(kind=L"Quick tools");
             if(actions[0]!=L"Compress"||actions[2]!=L"Clipboard"||actions[4]!=L"Annotate")return 6;
             menu(L"Tools");if(std::find(actions.begin(),actions.end(),L"Compress")!=actions.end())return 7;
         }

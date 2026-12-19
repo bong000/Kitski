@@ -10,6 +10,7 @@
 | Voice clips | `%LOCALAPPDATA%\Oryn\Voice` | Remove a clip from its note or delete the note. |
 | Saved signature | `%LOCALAPPDATA%\Oryn\signature.dat` | Use the trash icon on the signature pad. |
 | Shelf | File paths in `%LOCALAPPDATA%\Oryn\shelf.txt` | Remove rows or clear the shelf. The originals remain on disk. |
+| Saved links | Page titles and full URLs protected by Windows for your account in `%LOCALAPPDATA%\Oryn\shelf-links.dat` | Remove links or clear the shelf. |
 | Temporary shelf | Temporary references and imported files | Close the shelf. Save clipboard imports elsewhere first. |
 | Recordings and exports | Screen recordings go to **Videos > Oryn**. File conversions normally save copies beside the originals. | Delete the output files in File Explorer. |
 
@@ -25,6 +26,8 @@ history. Other apps can read it from the clipboard.
 Oryn skips clipboard items marked as sensitive. Pause history before copying
 secrets from apps that omit this marker. To preserve exact URLs, turn off
 **Auto-clean links**.
+
+Browser actions read the current page address, title, or selected text when you choose an action. Shelf previews use saved information and make no network requests.
 
 ## When Oryn uses the network
 

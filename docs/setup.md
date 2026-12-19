@@ -57,6 +57,8 @@ Click the tray icon or use the ring shortcut. The default home ring starts with
 Compress, Crop, and Sign. The submenu skips tools already on the main ring.
 You can find every tool in Search.
 
+In a browser, use the [browser ring](files.md#save-a-page-or-selection) to save a link, copy a clean URL, download a video, or clip text to Notes. To keep your home layout in browsers, turn off **Settings > Browser ring** in the tray menu.
+
 ## Customize the home ring
 
 1. In the tray menu, select **Settings > Customize home ring**.
@@ -64,7 +66,7 @@ You can find every tool in Search.
 3. To swap two tools, drag one onto the other. Selecting an already assigned
    tool also swaps the slots. Select **Reset** to restore the eight defaults.
 
-Oryn saves changes to your home and browser rings immediately. File actions
+Oryn saves changes to your home ring immediately. File actions
 depend on your selection. Search stays in the center.
 
 In the editor, press **1** through **8** to select a slot, **Tab** to switch

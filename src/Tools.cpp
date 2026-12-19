@@ -7,6 +7,7 @@ using Files=vector<Str>;
 #include "VideoDownload.hpp"
 #include "Smart.hpp"
 #include "Selected.hpp"
+#include "BrowserPage.hpp"
 static HWND host,receiver;
 static int active=0;
 static bool computing=false;
@@ -24,6 +25,7 @@ static void dispatch(int command,Str payload){
         auto fields=split(payload,L'\n');if(fields.size()<2)return;
         op=fields[0];target=(HWND)(uintptr_t)wcstoull(fields[1].c_str(),nullptr,10);for(size_t i=2;i<fields.size();i++)if(!fields[i].empty())paths.emplace_back(fields[i]);
     }
+    if(op==L"WebSave"||op==L"WebNote"||op==L"WebCopy"){BrowserPage::run(op,target,receiver);return;}
     if(op==L"Signature"||op==L"Pick:Sign"||op==L"Sign"){
         require(!computing,L"Another conversion is in progress.");
         if(op==L"Signature")paths.clear();
@@ -79,10 +81,11 @@ static void dispatch(int command,Str payload){
         require((url.rfind(L"https://",0)==0||url.rfind(L"http://",0)==0)&&url.find_first_of(L" \r\n\t")==Str::npos,L"Copy a link first.");
         copyText(receiver,cleanURL(item.value));return;
     }
-    if(op==L"Download"||op==L"Smart"){
+    if(op==L"Download"||op==L"WebDownload"||op==L"Smart"){
         require(!computing,L"Another conversion is in progress.");
         computing=true;safe([&]{
             if(op==L"Smart")smartPaste(receiver,target);
+            else if(op==L"WebDownload")BrowserPage::run(op,target,receiver);
             else{ClipEntry item;item.read(receiver,true);VideoDownload::start(item.value);}
         });computing=false;return;
     }
@@ -178,6 +181,7 @@ static LRESULT CALLBACK control(HWND h,UINT msg,WPARAM w,LPARAM l){
 }
 #ifdef ORYN_ENABLE_TESTS
 #include "NativeChecks.hpp"
+#include "ShelfCheck.hpp"
 #include "MediaExport.hpp"
 #include "EditChecks.hpp"
 #endif
@@ -194,7 +198,8 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR cmd,int){
     INITCOMMONCONTROLSEX controls={sizeof controls,ICC_STANDARD_CLASSES};InitCommonControlsEx(&controls);
     int status=0;
 #ifdef ORYN_ENABLE_TESTS
-    if(strstr(cmd,"--media-export"))status=mediaExportCheck(strstr(cmd,"--local-download")!=nullptr);
+    if(strstr(cmd,"--shelf-check"))status=shelfCheck();
+    else if(strstr(cmd,"--media-export"))status=mediaExportCheck(strstr(cmd,"--local-download")!=nullptr);
     else if(strstr(cmd,"--record-check"))status=Record::check();
     else if(strstr(cmd,"--edit-check"))status=editChecks();
     else if(strstr(cmd,"--motion-check"))status=motionChecks();

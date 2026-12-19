@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include <set>
 #include <sstream>
 namespace OrbitLinks {
@@ -75,5 +75,14 @@ static Str cleanURL(const Str& url){
     }
     if(hash!=Str::npos)out+=url.substr(hash);
     return out;
+}
+static bool valid(const Str& url){
+    if(url.empty()||url.size()>8192)return false;
+    for(auto ch:url)if(ch<=32||ch==127||ch=='"'||ch=='\\'||iswspace(ch))return false;
+    auto start=lower(url.substr(0,8));
+    size_t pos=start==L"https://"?8:start.rfind(L"http://",0)==0?7:0;
+    if(!pos)return false;
+    auto host=url.substr(pos,url.find_first_of(L"/?#",pos)-pos);
+    return !host.empty()&&host.find_first_of(L"@%")==Str::npos&&host.front()!=L':';
 }
 }

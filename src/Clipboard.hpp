@@ -84,15 +84,15 @@ static Path localData(){
     wchar_t path[MAX_PATH];require(SUCCEEDED(SHGetFolderPathW(nullptr,CSIDL_LOCAL_APPDATA,nullptr,0,path)),L"Local app data unavailable.");
     auto dir=Path(path)/L"Oryn";fs::create_directories(dir);return dir;
 }
-static vector<BYTE> protect(vector<BYTE> bytes,bool encode,bool signature=false){
+static vector<BYTE> protect(vector<BYTE> bytes,bool encode,bool signature=false,bool shelfLinks=false){
     DATA_BLOB input{DWORD(bytes.size()),bytes.data()},output{};
-    const char* purpose=signature?"Oryn.Signature.v1":"Oryn.Favourites.v1";
+    const char* purpose=shelfLinks?"Oryn.Shelf.v1":signature?"Oryn.Signature.v1":"Oryn.Favourites.v1";
     DATA_BLOB salt{DWORD(strlen(purpose)),(BYTE*)purpose};
-    BOOL ok=encode?CryptProtectData(&input,signature?L"Oryn signature":L"Oryn favourites",&salt,nullptr,nullptr,CRYPTPROTECT_UI_FORBIDDEN,&output):
+    BOOL ok=encode?CryptProtectData(&input,shelfLinks?L"Oryn shelf":signature?L"Oryn signature":L"Oryn favourites",&salt,nullptr,nullptr,CRYPTPROTECT_UI_FORBIDDEN,&output):
         CryptUnprotectData(&input,nullptr,&salt,nullptr,nullptr,CRYPTPROTECT_UI_FORBIDDEN,&output);
-    if(!ok&&!encode)ok=CryptUnprotectData(&input,nullptr,nullptr,nullptr,nullptr,CRYPTPROTECT_UI_FORBIDDEN,&output);
+    if(!ok&&!encode&&!shelfLinks)ok=CryptUnprotectData(&input,nullptr,nullptr,nullptr,nullptr,CRYPTPROTECT_UI_FORBIDDEN,&output);
     if(encode)SecureZeroMemory(bytes.data(),bytes.size());
-    require(ok,L"Could not unlock clipboard favourites.");
+    require(ok,shelfLinks?L"Could not access saved links.":L"Could not unlock clipboard favourites.");
     vector<BYTE> result(output.pbData,output.pbData+output.cbData);SecureZeroMemory(output.pbData,output.cbData);LocalFree(output.pbData);return result;
 }
 struct Clips:ToolView{

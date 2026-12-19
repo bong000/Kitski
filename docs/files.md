@@ -16,9 +16,30 @@ double-click an item. Move the pointer over the preview to show the controls.
 | Supported audio or video | Select **Play** or **Pause**. |
 | Any preview | Add the file to the shelf or show it in File Explorer. Press **Space** to close. |
 
+## Save a page or selection
+
+Open the ring over a web page. If you see your home ring, type **Browser ring** and press **Enter**.
+
+| Action | Result |
+| --- | --- |
+| **Save link** | Add the page title and full URL to the saved shelf. Saving the same URL again moves it to the top. |
+| **Copy clean** | Copy the page URL without known tracking parameters. |
+| **Download** | Open [Download video](convert.md#download-a-video) with the page address filled in. |
+| **Clip note** | Save up to 5,000 characters of selected text in Notes with the page title and URL. |
+
+If your browser doesn't share the address or selected text, paste it when prompted. You can also drag or paste a link directly into the shelf.
+
 ## Collect or move files between windows
 
-Open **Shelf** on the ring. The shelf stores links to the original files. Select **Temporary shelf** to switch to a separate list
+Open **Shelf** on the ring. The shelf holds file references and up to 256 web links.
+Hover over a link to preview its domain, title, and path. Double-click to open it,
+drag it into another app, or use its copy button for a clean link.
+
+Type to filter by file name, page title, or URL. Press **Esc** to clear the filter.
+Press **Ctrl+V** to add a link to the current shelf. **Ctrl+C** copies the selected
+rows or all visible rows. A mix of links and files copies as one URL or path per line.
+
+Select **Temporary shelf** to switch to a separate list
 that lasts until you close the window. Select the same button to switch back.
 
 - Select **Add files** or drag files into the window.

@@ -17,7 +17,7 @@ static PROCESS_INFORMATION child;
 static NOTIFYICONDATAW icon;
 static UINT restart;
 static BOOL awake,paused,latch,held;
-static DWORD selectionHints=0;
+static DWORD selectionHints=0,browserRingEnabled=1;
 static HWND dragSource=nullptr;
 static POINT dragStart{};
 static HANDLE hintProcess=nullptr;
@@ -126,6 +126,10 @@ static void action(int id){
         pending=wstring(id==Protocol::Smart?L"Smart\n":L"Compress\n")+std::to_wstring((uintptr_t)target);launch(Protocol::Dispatch);break;
     }
     case Protocol::Ruler:case Protocol::Capture:case Protocol::LiveInk:dismiss();standalone(id);break;
+    case Protocol::BrowserRing:
+        browserRingEnabled=!browserRingEnabled;
+        RegSetKeyValueW(HKEY_CURRENT_USER,History::pref,L"BrowserRing",REG_DWORD,&browserRingEnabled,sizeof browserRingEnabled);
+        break;
     case Protocol::SelectionHints:{
         selectionHints=!selectionHints;dragSource=nullptr;
         RegSetKeyValueW(HKEY_CURRENT_USER,History::pref,L"ArabicSelection",REG_DWORD,&selectionHints,sizeof selectionHints);
@@ -294,6 +298,9 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE prev,LPSTR cmd,int show){
     icon.cbSize=sizeof(icon);icon.hWnd=host;icon.uID=1;icon.uCallbackMessage=TRAY;icon.hIcon=orbitIcon();
     wcscpy(icon.szTip,L"Oryn");addIcon();
     History::begin(host);
+    loadBrowsers();
+    DWORD browserSize=sizeof browserRingEnabled;
+    RegGetValueW(HKEY_CURRENT_USER,History::pref,L"BrowserRing",RRF_RT_REG_DWORD,nullptr,&browserRingEnabled,&browserSize);
     DWORD prefSize=sizeof selectionHints;
     RegGetValueW(HKEY_CURRENT_USER,History::pref,L"ArabicSelection",RRF_RT_REG_DWORD,nullptr,&selectionHints,&prefSize);
     Keys::start();

@@ -41,6 +41,10 @@ static void cancelFrame(){
     KillTimer(ring,1);queuedFrame=false;
 }
 static const wchar_t* caption(const wstring& id){
+    if(id==L"WebSave")return L"Save link";
+    if(id==L"WebCopy")return L"Copy clean";
+    if(id==L"WebDownload")return L"Download";
+    if(id==L"WebNote")return L"Clip note";
     if(id==L"Cutout")return L"Cutout";
     if(id==L"Smart")return L"Smart paste";
     if(id==L"PasteFile")return L"Paste file";
@@ -85,7 +89,7 @@ static wstring classify(const Files& group){
 }
 static void menu(const wstring& name){
     page=name;hot=-1;searchHover=0;std::fill_n(level,8,0.f);
-    if(page==kind&&(kind==L"Quick tools"||kind==L"Browser")){
+    if(page==kind&&kind==L"Quick tools"){
         slots=8;
         for(int i=0;i<8;i++){
             auto op=Home::catalog[Home::current[i]].op;
@@ -95,6 +99,7 @@ static void menu(const wstring& name){
     }
     bool multi=files.size()>1;
     const wchar_t* keys=
+        page==L"Browser"?L"WebSave Capture WebDownload WebCopy Shelf Translate WebNote Tools":
         page==L"Images"?(multi?(files.size()==2?L"Universal Compress Resize Compare Edit Collage Cutout Files":L"Universal Compress Resize Rotate Edit Collage Cutout Files"):L"Universal Compress Cutout Crop Edit Pixels Preview Files"):
         page==L"PDF"?(multi?L"Universal Split Pages Sign Rotate Contact Merge Files":L"Universal Split Pages Sign Rotate Contact Preview Files"):
         page==L"Video"?L"Universal Compress Crop Speed Silent Preview Edit Files":
@@ -245,6 +250,10 @@ static void applyAppearance(){
 }
 static void execute(wstring op){
     if(waiting&&op==L"Universal"){convertOnSelection=true;return;}
+    if(op==L"Browser"){
+        palette.reset();dragging=false;files.clear();
+        menu(kind=L"Browser");SetForegroundWindow(ring);redraw();return;
+    }
     if(op==L"Files"||op==L"Edit"||op==L"Tools"||op==L"More"){
         dragging=false;menu(op);
         SetForegroundWindow(ring);redraw();return;
@@ -286,7 +295,10 @@ static void execute(wstring op){
     if(op==L"Compress"&&kind!=L"Audio"&&kind!=L"Video"&&kind!=L"Images")files.clear();
     pending=op+L"\n"+std::to_wstring((uintptr_t)previous);
     for(auto& file:files)pending+=L"\n"+file;
-    dismiss();launch(Protocol::Dispatch);
+    auto source=previous;
+    dismiss();
+    if(op.rfind(L"Web",0)==0&&IsWindow(source))SetForegroundWindow(source);
+    launch(Protocol::Dispatch);
 }
 static void choose(int index){
     if(index<0){
@@ -349,12 +361,33 @@ static void pump(){
         if(!files.empty()){if(palette.active){palette.collect();requestFrame();}redraw();thumb();}
     }else if(!job->pixels.empty()){paint.thumbnail(job->width,job->height,job->pixels);redraw();}
 }
+// Resolve installed browsers once. Never inspect browser profiles or page contents here.
+static std::vector<wstring> registeredBrowsers;
+static void loadBrowsers(){
+    registeredBrowsers.clear();
+    for(auto hive:{HKEY_CURRENT_USER,HKEY_LOCAL_MACHINE})for(auto view:{KEY_WOW64_64KEY,KEY_WOW64_32KEY}){
+        HKEY clients=nullptr;
+        if(RegOpenKeyExW(hive,L"Software\\Clients\\StartMenuInternet",0,KEY_READ|view,&clients)!=ERROR_SUCCESS)continue;
+        for(DWORD i=0;i<256;++i){
+            wchar_t key[256]{},command[2048]{};DWORD size=sizeof command;
+            if(RegEnumKeyW(clients,i,key,256)!=ERROR_SUCCESS)break;
+            auto sub=wstring(key)+L"\\shell\\open\\command";
+            if(RegGetValueW(clients,sub.c_str(),nullptr,RRF_RT_REG_SZ|RRF_RT_REG_EXPAND_SZ,nullptr,command,&size)!=ERROR_SUCCESS)continue;
+            PathRemoveArgsW(command);PathUnquoteSpacesW(command);
+            if(!PathIsRelativeW(command)&&!_wcsicmp(PathFindExtensionW(command),L".exe"))
+                registeredBrowsers.emplace_back(command);
+        }
+        RegCloseKey(clients);
+    }
+}
 static bool browser(HWND fg){
     DWORD pid=0;GetWindowThreadProcessId(fg,&pid);
     HANDLE proc=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid);if(!proc)return false;
     wchar_t path[MAX_PATH];DWORD n=MAX_PATH;
-    bool match=QueryFullProcessImageNameW(proc,0,path,&n)&&PathMatchSpecW(PathFindFileNameW(path),L"chrome.exe;msedge.exe;firefox.exe;brave.exe;vivaldi.exe;opera.exe");
-    CloseHandle(proc);return match;
+    bool ok=QueryFullProcessImageNameW(proc,0,path,&n);CloseHandle(proc);
+    if(!ok)return false;
+    if(PathMatchSpecW(PathFindFileNameW(path),L"chrome.exe;helium.exe;msedge.exe;firefox.exe;brave.exe;vivaldi.exe;opera.exe;chromium.exe;arc.exe;zen.exe;waterfox.exe;librewolf.exe;floorp.exe;thorium.exe;palemoon.exe;minbrowser.exe;duckduckgo.exe;iexplore.exe;maxthon.exe;sidekick.exe;wavebox.exe;orion.exe;epic.exe;whale.exe;slimjet.exe"))return true;
+    return std::any_of(registeredBrowsers.begin(),registeredBrowsers.end(),[&](auto& app){return !_wcsicmp(app.c_str(),path);});
 }
 static void openRingFrom(int id,Files supplied,HWND source){
     if(visible){dismissSmooth();return;}
@@ -363,7 +396,7 @@ static void openRingFrom(int id,Files supplied,HWND source){
     bool detect=id==RING&&supplied.empty();
     waiting=detect&&selectionSource(previous);
     files=std::move(supplied);
-    kind=detect&&!waiting&&browser(previous)?L"Browser":classify(files);
+    kind=detect&&!waiting&&browserRingEnabled&&browser(previous)?L"Browser":classify(files);
     menu(kind);
     POINT cursor;GetCursorPos(&cursor);
     HMONITOR monitor=MonitorFromPoint(cursor,MONITOR_DEFAULTTONEAREST);

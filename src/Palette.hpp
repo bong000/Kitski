@@ -119,7 +119,13 @@ struct Palette {
         add(L"Mixer",L"Audio mixer",L"Mixer",Keys::hint(Protocol::Mixer),L"sound app session mute volume speaker headphones output device");
         add(L"Peek",Peek::depth?L"Restore Peek":L"Peek",L"Peek",Keys::get(Protocol::Peek).active?Keys::hint(Protocol::Peek):L"Shortcuts",L"ghost window transparent see through pin opacity");
         add(L"Music",L"Music player",L"Music",L"Oryn",L"spotify media music playback now playing song edge");
-        add(L"Download",L"Download video",L"Video",L"Link",L"save video url twitter x youtube tiktok reddit instagram vimeo yt-dlp downloader");
+        if(kind==L"Quick tools")add(L"Browser",L"Browser ring",L"WebCopy",L"Tools",L"browser actions page link bookmark");
+        if(kind==L"Browser"){
+            add(L"WebSave",L"Save to shelf",L"WebSave",L"Browser",L"save link bookmark page tab");
+            add(L"WebNote",L"Save selection to Notes",L"WebNote",L"Browser",L"clip note quote highlight source");
+            add(L"WebCopy",L"Copy clean link",L"WebCopy",L"Browser",L"page address url trackers");
+        }
+        add(kind==L"Browser"?L"WebDownload":L"Download",L"Download video",L"Video",L"Link",L"save video url twitter x youtube tiktok reddit instagram vimeo yt-dlp downloader");
         add(L"Clean",L"Clean link",L"Shield",L"Clipboard",L"url tracking trackers remove strip tracking links clean link spotify youtube");
         add(L"Count",L"Word count",L"Count",L"Clipboard",L"characters");
         add(L"Plain",L"Plain text",L"Text",L"Clipboard",L"strip formatting remove formatting paste without formatting");

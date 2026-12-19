@@ -424,7 +424,7 @@ static void open(){
     }
     Flow::showPanel(h);SetForegroundWindow(h);SetFocus(current->edit);
 }
-// Accept plain transcript text from the matching review helper, never file paths or commands.
+// Accept plain text from the matching tool helper, never file paths or commands.
 static wstring incoming;
 static bool receive(HWND sender,const COPYDATASTRUCT* data){
     if(!data||data->dwData!=0x4f52564e||!data->lpData||!data->cbData||data->cbData%2||data->cbData>65534||!incoming.empty())return false;
@@ -451,7 +451,7 @@ static void importNote(){
         next.index=next.pages.size();next.pages.emplace_back();
     }
     next.pages[next.index]=value;
-    if(!next.save()){note(L"Unable to save transcript.");return;}
+    if(!next.save()){note(L"Unable to save note.");return;}
     e.book=std::move(next);e.page();
 }
 

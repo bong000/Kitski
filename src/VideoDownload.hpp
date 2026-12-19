@@ -1,14 +1,7 @@
 #pragma once
+#include "Links.hpp"
 namespace VideoDownload {
-static bool valid(const Str& url){
-    if(url.empty()||url.size()>8192)return false;
-    for(auto ch:url)if(ch<=32||ch==127||ch=='"'||ch=='\\'||iswspace(ch))return false;
-    auto start=lower(url.substr(0,8));
-    size_t pos=start==L"https://"?8:start.rfind(L"http://",0)==0?7:0;
-    if(!pos)return false;
-    auto host=url.substr(pos,url.find_first_of(L"/?#",pos)-pos);
-    return !host.empty()&&host.find_first_of(L"@%")==Str::npos&&host.front()!=L':';
-}
+using OrbitLinks::valid;
 static Path downloader(){
     try{return binary(L"yt-dlp");}
     catch(const Str&){throw Str(L"Install Video downloads in Settings > Languages and components > General.");}
