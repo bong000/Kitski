@@ -139,7 +139,7 @@ int main(){
         }else if(popup.items.front().id!=TrayMenu::Main)return 32;
     }
     std::sort(commands.begin(),commands.end());
-    if(commands!=std::vector<int>{1,2,3,5,7,8,9,10,12,14,15,16,17,18,20,23,24,25,27,28,29,49,50,52,54,Protocol::BrowserRing})return 33;
+    if(commands!=std::vector<int>{1,2,3,5,7,8,9,10,12,14,15,16,17,18,20,23,24,25,27,28,29,49,50,52,54,Protocol::BrowserRing,Protocol::BaseCurrency})return 33;
     std::cout<<commands.size()<<" tray commands OK"<<std::endl;
     if(!sample(true)||!sample(false)||!sample(false,true))return 8;
     memory("rendered");
