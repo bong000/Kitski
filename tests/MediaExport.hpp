@@ -4,6 +4,13 @@ static int mediaExportCheck(bool localDownload){
         for(auto url:{L"file:///clip",L"--exec",L"http://",L"https://u:p@example.org",L"https://example.org\n--version"})
             require(!VideoDownload::valid(url),L"Link validation");
         require(VideoDownload::valid(L"https://x.com/example/status/1?s=12"),L"Post link");
+        VideoDownload::Options setup;
+        setup.W=420;setup.H=224;setup.url=L"https://example.com/music";
+        setup.click(12);
+        require(setup.format==VideoDownload::Format::MP3,L"MP3 selection");
+        auto image=canvas(setup.W,setup.H);
+        {Graphics g(image.get());g.Clear(bg);g.SetSmoothingMode(SmoothingModeAntiAlias);setup.draw(g);}
+        savePic(image,home/L"download-audio.png");
         Temp work;
         Path clip=work.root/L"video.mp4";
         require(!run(L"ffmpeg",{L"-v",L"error",L"-f",L"lavfi",L"-i",L"testsrc2=s=640x360:d=2",clip}),L"Test input");
@@ -37,6 +44,17 @@ static int mediaExportCheck(bool localDownload){
             auto file=VideoDownload::fetch(L"http://127.0.0.1:47475/clip.mp4",dir.root,720,task);
             require(fs::file_size(file)==fs::file_size(home/L"video-fixture/clip.mp4"),L"Local video download");
             log<<"Local download passed"<<endl;
+            for(auto format:{VideoDownload::Format::MP4,VideoDownload::Format::MP3,VideoDownload::Format::M4A,VideoDownload::Format::Opus,VideoDownload::Format::WAV}){
+                Temp output;
+                auto path=VideoDownload::fetch(L"http://127.0.0.1:47475/clip.mp4",output.root,0,task,format);
+                auto expected=Str(L".")+VideoDownload::extension(format);
+                require(path.extension()==expected,L"Download format");
+                auto info=output.root/L"streams.txt";
+                require(!run(L"ffprobe",{L"-v",L"error",L"-show_entries",L"stream=codec_type",L"-of",L"csv=p=0",path},info),L"Downloaded streams");
+                auto streams=readText(info);
+                require(streams.find(L"audio")!=Str::npos&&(streams.find(L"video")==Str::npos)==VideoDownload::audio(format),L"Audio and video stream selection");
+                log<<utf8(expected)<<" download passed"<<endl;
+            }
         }
         return 0;
     }catch(Str& e){log<<utf8(e);}catch(exception& e){log<<e.what();}

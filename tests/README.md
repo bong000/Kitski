@@ -22,6 +22,7 @@ profile.
 Run `checks\Oryn.TestUI.exe --shelf-check` to verify saved links, temporary links, filtering, drag data, and URL validation with local fixtures.
 
 Run `checks\Oryn.TestUI.exe --media-export` with FFmpeg and ffprobe on PATH to verify GIF sizing, frame counts, and saved output.
+To test media downloads, put an MP4 with video and audio tracks at `checks/video-fixture/clip.mp4`, serve the fixture directory on `127.0.0.1:47475`, and add `--local-download`. The check uses yt-dlp to download the fixture and ffprobe to verify the tracks in each output format.
 
 Check `checks\<test-name>.out` and `checks\<test-name>.err` if a test fails.
 Run interactive checks individually with their required test files.

@@ -141,11 +141,15 @@ image sets the crop as a proportion of each image's width and height.
 ## Download a video
 
 1. In **Settings > Languages and components > General**, enable **Video downloads (yt-dlp)**.
-   Add **FFmpeg media tools** to combine video and audio tracks.
-2. Copy a public video link. Search for **Download video** or choose it in **Smart Paste**.
-3. Confirm the link, choose a quality, and select a folder.
+   Add **FFmpeg media tools** to choose a specific format or combine separate video and audio tracks.
+2. On a public media page, open the browser ring and select **Download**.
+   For a copied link, select **Download media** in **Smart Paste** or search for **Download video**.
+3. Check the site name. Select the pencil to edit the link.
+4. Choose **Auto** for the available video format or **MP4** for MP4 video.
+   For music, choose **MP3**, **M4A**, **Opus**, or **WAV** to save audio only.
+5. For video, select **Best**, **1080p**, or **720p**. Available qualities depend on the source.
+6. Select **Choose folder** and confirm the destination. Oryn opens the saved file's location in File Explorer.
 
-Oryn opens the saved video in File Explorer. Available qualities depend on the
-source. You can also use an existing `yt-dlp.exe` on your PATH.
+Oryn can also use an existing `yt-dlp.exe` on your PATH.
 
 [Back to the Oryn manual](../README.md)

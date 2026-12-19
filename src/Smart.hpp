@@ -232,7 +232,7 @@ static void smartPaste(HWND h,HWND target,Path directory={}){
     }
     option(L"Paste plain text",22,[&]{return s;});
     int base=rows.size();rows.push_back({L"Make QR",91});rows.push_back({L"Save TXT",21});rows.push_back({json?L"Save JSON":L"Save Markdown",21});
-    if(link)rows.push_back({L"Download video",21});
+    if(link)rows.push_back({L"Download media",21});
     else if(json)rows.push_back({L"Validate JSON",87});
     else if(!link&&!colour){rows.push_back({L"Translate",99});rows.push_back({L"Word count",Type});}
     int n=menu.choose(L"Smart Paste",colour?L"Colour":link?L"Link":json?L"JSON":L"Text",rows);

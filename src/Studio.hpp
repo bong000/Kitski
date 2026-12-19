@@ -107,7 +107,7 @@ static void fit(Graphics& g,Pic p,Rect r,bool enlarge=true){
     int w=int(scale*p->GetWidth()),h=int(scale*p->GetHeight());
     g.DrawImage(p.get(),r.X+(r.Width-w)/2,r.Y+(r.Height-h)/2,w,h);
 }
-static Items pick(bool folder=false,bool signature=false,LPCWSTR title=nullptr){
+static Items pick(bool folder=false,bool signature=false,LPCWSTR title=nullptr,HWND owner=nullptr){
     ComPtr<IFileOpenDialog> dialog;
     require(SUCCEEDED(CoCreateInstance(CLSID_FileOpenDialog,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&dialog))),L"Cannot open file picker.");
     if(title)dialog->SetTitle(title);
@@ -117,7 +117,9 @@ static Items pick(bool folder=false,bool signature=false,LPCWSTR title=nullptr){
     }
     dialog->SetOptions(FOS_FORCEFILESYSTEM|FOS_PATHMUSTEXIST|(folder?FOS_PICKFOLDERS:(signature?FOS_DONTADDTORECENT:FOS_ALLOWMULTISELECT)|FOS_FILEMUSTEXIST));
     Items result;ComPtr<IShellItemArray> arr;
-    if(dialog->Show(GetActiveWindow())!=S_OK||FAILED(dialog->GetResults(&arr)))return result;
+    HRESULT status=dialog->Show(owner?owner:GetActiveWindow());
+    if(status==HRESULT_FROM_WIN32(ERROR_CANCELLED))return result;
+    require(status==S_OK&&SUCCEEDED(dialog->GetResults(&arr)),L"Could not open the selection. Try another folder.");
     DWORD n=0;arr->GetCount(&n);
     for(DWORD i=0;i<n;i++){
         ComPtr<IShellItem> item;PWSTR path=nullptr;
@@ -322,7 +324,7 @@ struct View {
     void frame(){
         if(!animating)return;
         float ms=std::chrono::duration<float,std::milli>(Clock::now()-started).count();
-        float t=min(1.f,ms/(sheet?(closing?142.f:205.f):(closing?90.f:140.f)));
+        float t=min(1.f,ms/(sheet?(closing?116.f:162.f):(closing?90.f:140.f)));
         visibility=closing?initial*Flow::exitCurve(t):1-(1-t)*(1-t)*(1-t);
         BYTE opacity=BYTE(visibility*255+.5f);
         if(sheet&&!(closing&&header))flow.clip(h,anchor,visibility,closing);
@@ -503,7 +505,9 @@ struct View {
             if(header)flow.place(h);
             motion=enabled||forceMotion;
             if(motion)transition(false);
-            Flow::showPanel(h);SetForegroundWindow(h);UpdateWindow(h);return;
+            Flow::showPanel(h);SetForegroundWindow(h);UpdateWindow(h);
+            if(animating&&!closing)started=Clock::now();
+            return;
         }
         if(enabled||forceMotion){
             auto style=GetWindowLongPtrW(h,GWL_EXSTYLE);
@@ -518,14 +522,16 @@ struct View {
         show();MSG msg;
         HANDLE clock=nullptr;
         while(!finished&&!quitting){
-            if(closing&&sheet&&header&&animating){
+            if(!animating&&clock){CloseHandle(clock);clock=nullptr;}
+            if(sheet&&header&&animating){
                 if(!clock){
                     clock=CreateWaitableTimerExW(nullptr,nullptr,2,TIMER_ALL_ACCESS);
-                    LARGE_INTEGER due;due.QuadPart=-80000;
-                    if(clock&&SetWaitableTimer(clock,&due,8,nullptr,nullptr,FALSE))KillTimer(h,6);
+                    LARGE_INTEGER due;due.QuadPart=-70000;
+                    if(clock&&SetWaitableTimer(clock,&due,7,nullptr,nullptr,FALSE))KillTimer(h,6);
                     else if(clock){CloseHandle(clock);clock=nullptr;}
                 }
                 if(clock){
+                    // An immediate close can reverse the opening mid-frame.
                     if(MsgWaitForMultipleObjectsEx(1,&clock,20,QS_ALLINPUT,MWMO_INPUTAVAILABLE)!=WAIT_OBJECT_0+1){
                         frame();continue;
                     }

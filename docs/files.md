@@ -24,7 +24,7 @@ Open the ring over a web page. If you see your home ring, type **Browser ring** 
 | --- | --- |
 | **Save link** | Add the page title and full URL to the saved shelf. Saving the same URL again moves it to the top. |
 | **Copy clean** | Copy the page URL without known tracking parameters. |
-| **Download** | Open [Download video](convert.md#download-a-video) with the page address filled in. |
+| **Download** | Choose a [video or audio format](convert.md#download-a-video) and a destination folder. |
 | **Clip note** | Save up to 5,000 characters of selected text in Notes with the page title and URL. |
 
 If your browser doesn't share the address or selected text, paste it when prompted. You can also drag or paste a link directly into the shelf.

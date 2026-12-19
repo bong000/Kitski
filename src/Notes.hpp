@@ -92,7 +92,30 @@ struct Editor {
     HWND h=nullptr,edit=nullptr;
     HFONT font=nullptr;
     WNDPROC oldEdit=nullptr;
-    POINT anchor{};
+    float opacity=1,from=1;
+    int leaving=0;
+    void finishMotion(){
+        DockMotion::end(h,2);
+        int action=leaving;leaving=0;
+        if(action==2){hide();DestroyWindow(h);return;}
+        if(action==1&&dock(h,&book))return;
+        opacity=1;
+        if(GetWindowLongPtrW(h,GWL_EXSTYLE)&WS_EX_LAYERED)SetLayeredWindowAttributes(h,0,255,LWA_ALPHA);
+        if(action==1)note(L"Could not dock Notes.");
+    }
+    void animate(int action){
+        leaving=action;
+        if(!p.motion||!Flow::beginFade(h)||!DockMotion::begin(h,2)){finishMotion();return;}
+        from=action?opacity:0;
+        opacity=from;start=DockMotion::now();
+        SetLayeredWindowAttributes(h,0,BYTE(255*opacity+.5f),LWA_ALPHA);
+    }
+    void step(){
+        float t=std::min(1.f,float(DockMotion::now()-start)/(leaving?105.f:142.f));
+        opacity=leaving?from*Flow::exitCurve(t):1-(1-t)*(1-t)*(1-t);
+        SetLayeredWindowAttributes(h,0,BYTE(255*opacity+.5f),LWA_ALPHA);
+        if(t>=1)finishMotion();
+    }
     float scale=1;
     int hot=-1,confirm=0,pressed=0,choice=12;
     void prompt(int action){
@@ -196,6 +219,7 @@ struct Editor {
         page();
     }
     void command(int id){
+        if(leaving)return;
         bool approved=confirm&&id==11;
         if(approved)id=confirm;
         if(confirm)prompt(0);
@@ -210,8 +234,7 @@ struct Editor {
         stopVoice();
         if(!flush()){note(L"Unable to save. Your note is still open.");return;}
         if(id>=20){select(id-20);return;}
-        if(id==1){if(!dock(h,&book))note(L"Could not dock Notes.");return;}
-        if(id==2){hide();DestroyWindow(h);return;}
+        if(id==1||id==2){animate(id);return;}
         if(id==3){
             if(book.pages.size()>=65535)return;
             book.pages.emplace_back();select(book.pages.size()-1);
@@ -288,6 +311,7 @@ struct Editor {
     }
     static LRESULT CALLBACK input(HWND e,UINT msg,WPARAM w,LPARAM l){
         auto a=(Editor*)GetWindowLongPtrW(e,GWLP_USERDATA);
+        if(a->leaving&&((msg>=WM_KEYFIRST&&msg<=WM_KEYLAST)||msg==WM_PASTE||msg==WM_CUT||msg==WM_CLEAR))return 0;
         if(msg==WM_KEYUP&&w==VK_RETURN)a->suppressEnter=false;
         if(a->suppressEnter&&(msg==WM_KEYDOWN||msg==WM_CHAR)&&w==VK_RETURN)return 0;
         if(a->confirm&&msg==WM_LBUTTONDOWN)a->prompt(0);
@@ -346,11 +370,8 @@ struct Editor {
         case WM_TIMER:
             if(w==3)a->voiceTick();
             if(w==1)a->flush();
-            if(w==2){
-                float t=std::min(1.f,float((DockMotion::now()-a->start)/125.));
-                if(t>=1)DockMotion::end(hwnd,2);
-                a->flow.clip(hwnd,a->anchor,t*(2-t));
-            }return 0;
+            if(w==2)a->step();
+            return 0;
         case Protocol::NoteCommand:a->command(int(w));return 0;
         case WM_CLOSE:a->command(2);return 0;
         case WM_NCHITTEST:{
@@ -392,10 +413,31 @@ static void shutdown(){
     if(window)current->stopVoice();flush();if(window)DestroyWindow(window);
     current.reset();if(Countdown::noteTab)DestroyWindow(Countdown::noteTab->h);
 }
-static void open(){
-    if(window){SetForegroundWindow(window);SetFocus(current->edit);return;}
+static bool append(Book& book,const wstring& value){
+    if(book.audio.count(book.index)||!book.pages[book.index].empty()){
+        if(book.pages.size()>=65535){note(L"Notebook full.");return false;}
+        book.index=book.pages.size();book.pages.emplace_back();
+    }
+    book.pages[book.index]=value;
+    if(book.save())return true;
+    note(L"Unable to save note.");return false;
+}
+static void open(const wstring& clip={}){
+    if(window){
+        auto& e=*current;
+        if(e.leaving){e.leaving=0;e.finishMotion();}
+        if(!clip.empty()){
+            if(e.voice.job||e.voice.mic||!e.flush())return;
+            e.stopVoice();
+            auto next=e.book;
+            if(!append(next,clip))return;
+            e.book=std::move(next);e.page();
+        }
+        SetForegroundWindow(window);SetFocus(e.edit);return;
+    }
     auto a=std::make_unique<Editor>();
     if(!a->book.load()){note(L"Could not unlock your notes.");return;}
+    if(!clip.empty()&&!append(a->book,clip))return;
     POINT cursor;GetCursorPos(&cursor);
     auto mon=MonitorFromPoint(cursor,MONITOR_DEFAULTTONEAREST);
     if(!a->p.init())return;
@@ -418,11 +460,10 @@ static void open(){
     a->solidSurface();
     if(Countdown::noteTab)DestroyWindow(Countdown::noteTab->h);
     window=h;current=std::move(a);pin(1);
-    if(current->p.motion&&DockMotion::begin(h,2)){
-        RECT b;GetWindowRect(h,&b);current->anchor={b.left,b.top};current->start=DockMotion::now();
-        current->flow.clip(h,current->anchor,0);
-    }
+    current->animate(0);
     Flow::showPanel(h);SetForegroundWindow(h);SetFocus(current->edit);
+    RedrawWindow(h,nullptr,nullptr,RDW_INVALIDATE|RDW_ALLCHILDREN|RDW_UPDATENOW);
+    current->start=DockMotion::now();
 }
 // Accept plain text from the matching tool helper, never file paths or commands.
 static wstring incoming;
@@ -441,18 +482,7 @@ static bool receive(HWND sender,const COPYDATASTRUCT* data){
 }
 static void importNote(){
     wstring value;value.swap(incoming);if(value.empty())return;
-    open();if(!window)return;
-    auto& e=*current;
-    if(e.voice.job||e.voice.mic||!e.flush())return;
-    e.stopVoice();
-    auto next=e.book;
-    if(next.audio.count(next.index)||!next.pages[next.index].empty()){
-        if(next.pages.size()>=65535){note(L"Notebook full.");return;}
-        next.index=next.pages.size();next.pages.emplace_back();
-    }
-    next.pages[next.index]=value;
-    if(!next.save()){note(L"Unable to save note.");return;}
-    e.book=std::move(next);e.page();
+    open(value);
 }
 
 }

@@ -67,7 +67,8 @@ struct Panel {
     int count()const{return keys?int(_countof(Keys::list)):std::min(100,int(outputs?sound.outputs.size():sound.rows.size()));}
     int rowHeight()const{return keys?pitch:outputs?36:34;}
     int limit()const{return std::max(0,count()-rows);}
-    void invalidate(){if(h)InvalidateRect(h,nullptr,FALSE);}
+    bool dirty=true;
+    void invalidate(){dirty=true;if(h)InvalidateRect(h,nullptr,FALSE);}
     int hit(int x,int y)const{
         if(x<0||x>=width()||y<0||y>=height)return -1;
         if(y<firstY()){
@@ -244,7 +245,7 @@ struct Panel {
         }
         if(m==WM_PAINT){
             PAINTSTRUCT ps;HDC dc=BeginPaint(h,&ps);
-            if(!closing)draw();
+            if(!closing&&dirty){draw();dirty=false;}
             BitBlt(dc,0,0,p.side,p.rows,p.dc,0,0,SRCCOPY);EndPaint(h,&ps);return 0;
         }
         if(m==WM_ERASEBKGND)return 1;
@@ -322,7 +323,7 @@ static void open(bool keys){
     if(!h){delete a;return;}
     a->owned=true;
     active=h;a->p.scale=scale;a->layout();if(!IsWindow(h))return;
-    a->material();
+    a->material();a->draw();a->dirty=false;
     if(a->p.motion&&DockMotion::begin(h,84)){
         a->since=DockMotion::now();SendMessageW(h,WM_TIMER,84,0);
     }

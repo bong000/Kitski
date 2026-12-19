@@ -25,6 +25,7 @@ static void dispatch(int command,Str payload){
         auto fields=split(payload,L'\n');if(fields.size()<2)return;
         op=fields[0];target=(HWND)(uintptr_t)wcstoull(fields[1].c_str(),nullptr,10);for(size_t i=2;i<fields.size();i++)if(!fields[i].empty())paths.emplace_back(fields[i]);
     }
+    if(op==L"OpenLook"){dispatch(Protocol::Look,{});return;}
     if(op==L"WebSave"||op==L"WebNote"||op==L"WebCopy"){BrowserPage::run(op,target,receiver);return;}
     if(op==L"Signature"||op==L"Pick:Sign"||op==L"Sign"){
         require(!computing,L"Another conversion is in progress.");
@@ -157,6 +158,7 @@ static void dispatch(int command,Str payload){
 static LRESULT CALLBACK control(HWND h,UINT msg,WPARAM w,LPARAM l){
     if(msg==History::changed){if(Clips::activeWindow)PostMessageW(Clips::activeWindow,History::changed,0,0);return 0;}
     if(msg==WM_COPYDATA){
+        if(quitting)return 2;
         auto p=(COPYDATASTRUCT*)l;
         if((HWND)w!=host||!host||!pending.empty()||!p||p->dwData!=0x4F524254||
             !p->lpData||!p->cbData||p->cbData%2||p->cbData>8388608)return 0;
@@ -165,6 +167,7 @@ static LRESULT CALLBACK control(HWND h,UINT msg,WPARAM w,LPARAM l){
         if(wmemchr(data,0,length)||!wmemchr(data,L'\n',length))return 0;
         try{pending.assign(data,length);}catch(...){return 0;}
         if(!PostMessageW(h,Protocol::Request,Protocol::Dispatch,0)){pending.clear();return 0;}
+        KillTimer(h,1);
         return 1;
     }
     if(msg==Protocol::Request){
@@ -176,7 +179,7 @@ static LRESULT CALLBACK control(HWND h,UINT msg,WPARAM w,LPARAM l){
         }
         return 0;
     }
-    if(msg==WM_TIMER&&!active&&pending.empty()){PostQuitMessage(0);return 0;}
+    if(msg==WM_TIMER&&w==1&&!active&&pending.empty()){quitting=true;PostQuitMessage(0);return 0;}
     return DefWindowProcW(h,msg,w,l);
 }
 #ifdef ORYN_ENABLE_TESTS

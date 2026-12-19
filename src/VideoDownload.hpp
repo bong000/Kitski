@@ -6,7 +6,24 @@ static Path downloader(){
     try{return binary(L"yt-dlp");}
     catch(const Str&){throw Str(L"Install Video downloads in Settings > Languages and components > General.");}
 }
-static Path fetch(const Str& url,Path dir,int height,Transfer& task){
+enum class Format { Video,MP4,MP3,M4A,Opus,WAV };
+static bool audio(Format format){return format>=Format::MP3;}
+static const wchar_t* extension(Format format){
+    switch(format){
+    case Format::MP4:return L"mp4";
+    case Format::MP3:return L"mp3";
+    case Format::M4A:return L"m4a";
+    case Format::Opus:return L"opus";
+    case Format::WAV:return L"wav";
+    default:return L"";
+    }
+}
+static Path mediaTools(){
+    auto path=binary(L"ffmpeg");
+    require(fs::is_regular_file(path.parent_path()/L"ffprobe.exe"),L"Install FFmpeg media tools under Languages and components.");
+    return path;
+}
+static Path fetch(const Str& url,Path dir,int height,Transfer& task,Format format=Format::Video){
     require(valid(url),L"Enter a video link.");
     require(height==0||height==720||height==1080,L"Choose a video quality.");
     const auto exe=downloader();
@@ -15,14 +32,22 @@ static Path fetch(const Str& url,Path dir,int height,Transfer& task){
         L"--no-playlist",L"--playlist-items",L"1",L"--no-overwrites",L"--no-progress",L"--quiet",
         L"--socket-timeout",L"20",L"--retries",L"2",L"--fragment-retries",L"2",
         L"--match-filter",L"!is_live",L"--windows-filenames",L"--restrict-filenames",
-        L"-o",L"Video-%(title).80s.%(ext)s"};
-    Str formats=L"b[ext=mp4]"+limit+L"/b"+limit;
-    try{
-        auto ffmpeg=binary(L"ffmpeg");
-        args.insert(args.end(),{L"--ffmpeg-location",ffmpeg.wstring(),L"--merge-output-format",L"mp4/mkv"});
-        formats=L"bv[ext=mp4]"+limit+L"+ba[ext=m4a]/bv"+limit+L"+ba/"+formats;
-    }catch(const Str&){}
-    args.insert(args.end(),{L"-f",formats+L"/bv"+limit,L"--",url});
+        L"-o",audio(format)?L"Audio-%(title).80s.%(ext)s":L"Video-%(title).80s.%(ext)s"};
+    Str formats=L"b[ext=mp4]"+limit+L"/b"+limit+L"/bv"+limit;
+    if(audio(format)){
+        formats=L"ba/b";
+        args.insert(args.end(),{L"--ffmpeg-location",mediaTools().wstring(),L"--extract-audio",L"--audio-format",extension(format),L"--audio-quality",L"0"});
+    }else{
+        Path ffmpeg;
+        if(format==Format::MP4)ffmpeg=mediaTools();
+        else try{ffmpeg=binary(L"ffmpeg");}catch(const Str&){}
+        if(!ffmpeg.empty()){
+            args.insert(args.end(),{L"--ffmpeg-location",ffmpeg.wstring(),L"--merge-output-format",L"mp4/mkv"});
+            formats=L"bv[ext=mp4]"+limit+L"+ba[ext=m4a]/bv"+limit+L"+ba/"+formats;
+        }
+        if(format==Format::MP4)args.insert(args.end(),{L"--recode-video",L"mp4"});
+    }
+    args.insert(args.end(),{L"-f",formats,L"--",url});
     Str cmd=quote(exe);for(auto& arg:args)cmd+=L" "+quote(arg);
     struct Group{
         HANDLE job=CreateJobObjectW(nullptr,nullptr);PROCESS_INFORMATION pi{};
@@ -59,22 +84,84 @@ static Path fetch(const Str& url,Path dir,int height,Transfer& task){
     for(const auto& entry:fs::directory_iterator(dir)){
         auto path=entry.path();
         if(!entry.is_regular_file()||GetFileAttributesW(path.c_str())&FILE_ATTRIBUTE_REPARSE_POINT||
-           path.filename().wstring().rfind(L"Video-",0)!=0||matchesType(path)!=L"Video"||!entry.file_size())continue;
+           path.filename().wstring().rfind(audio(format)?L"Audio-":L"Video-",0)!=0||!entry.file_size())continue;
+        if(format==Format::Video?matchesType(path)!=L"Video":lower(path.extension().wstring())!=Str(L".")+extension(format))continue;
         return path;
     }
-    throw Str(L"No downloadable video found at this link.");
+    throw Str(L"No matching media found at this link.");
 }
+struct Options:ToolView{
+    Str url;
+    Format format=Format::Video;
+    int quality=0;
+    Path folder;
+    Str toolName(int id)override{
+        if(id==1)return L"Edit link";
+        if(id==2)return L"Choose download folder   Enter";
+        if(id==10)return L"Original video format";
+        if(id==11)return L"MP4 video";
+        if(id>=12&&id<=15)return L"Audio only";
+        return {};
+    }
+    void draw(Graphics& g)override{
+        auto host=url.find(L"://")+3;
+        text(g,url.substr(host,url.find_first_of(L"/?#",host)-host),{20,4,W-84,34},16,ink,true);
+        toolChip(*this,g,1,PenTool,{W-52,4,32,34},false,3);
+        auto row=[&](int base,int y,int current,initializer_list<const wchar_t*> names){
+            int width=(W-40)/int(names.size()),i=0;
+            Pen line(tint,2);
+            for(auto name:names){
+                int x=20+width*i;
+                hits.emplace_back(Rect(x,y,width,40),base+i);
+                text(g,name,{x,y,width,38},14,i==current||hover==base+i?tint:ink,i==current,true);
+                if(i==current)g.DrawLine(&line,x+10,y+38,x+width-10,y+38);
+                ++i;
+            }
+        };
+        row(10,52,int(format),{L"Auto",L"MP4",L"MP3",L"M4A",L"Opus",L"WAV"});
+        Pen rule(Color(38,ink.GetR(),ink.GetG(),ink.GetB()));
+        g.DrawLine(&rule,20,93,W-20,93);
+        if(audio(format))text(g,L"Audio only",{20,109,W-40,38},14,muted,false,true);
+        else row(20,105,quality,{L"Best",L"1080p",L"720p"});
+        btn(g,2,L"Choose folder",{W-160,H-52,140,34},true);
+    }
+    void click(int id)override{
+        if(id==1){
+            auto link=Prompt().ask(L"Media link",url);
+            require(valid(link),L"Enter an HTTP or HTTPS link.");url=link;
+        }
+        if(id>=10&&id<=15)format=Format(id-10);
+        if(id>=20&&id<=22)quality=id-20;
+        if(id==2){
+            if(format!=Format::Video)mediaTools();
+            hideTip();
+            auto dest=pick(true,false,L"Choose download folder",h);
+            if(!dest.empty()){folder=dest.front();close();return;}
+        }
+        repaint();
+    }
+    LRESULT message(UINT m,WPARAM w,LPARAM l)override{
+        track(m,l,w);
+        if(m==WM_KEYDOWN&&!(l&(1L<<30))){
+            if(w==VK_RETURN){click(2);return 0;}
+            if(w==VK_LEFT||w==VK_RIGHT){click(10+(int(format)+(w==VK_LEFT?5:1))%6);return 0;}
+            if((w==VK_UP||w==VK_DOWN)&&!audio(format)){click(20+(quality+(w==VK_UP?2:1))%3);return 0;}
+        }
+        return View::message(m,w,l);
+    }
+};
 static void start(Str link){
     downloader();
-    auto url=Prompt().ask(L"Video link",valid(link)?link:L"");
-    require(valid(url),L"Enter an HTTP or HTTPS video link.");
-    int quality=Choices().choose(L"Download video",L"Video quality",{{L"Best available",21},{L"Prefer 1080p",21},{L"Prefer 720p",21}});
-    if(quality<0)return;
-    auto folder=pick(true);if(folder.empty())return;
-    Temp work(folder.front());Transfer task;Path saved;
-    task.run(L"Downloading video",[&]{
-        auto file=fetch(url,work.root,quality==1?1080:quality==2?720:0,task);
-        task.check();saved=available(folder.front()/file.filename());
+    Options options;
+    options.url=valid(link)?link:Prompt().ask(L"Media link",L"");
+    require(valid(options.url),L"Enter an HTTP or HTTPS link.");
+    options.create(L"Oryn Download",420,224);
+    options.loop();
+    if(options.folder.empty())return;
+    Temp work(options.folder);Transfer task;Path saved;
+    task.run(audio(options.format)?L"Downloading audio":L"Downloading video",[&]{
+        auto file=fetch(options.url,work.root,options.quality==1?1080:options.quality==2?720:0,task,options.format);
+        task.check();saved=available(options.folder/file.filename());
         require(MoveFileW(file.c_str(),saved.c_str()),L"Choose a writable folder with a shorter path.");
     });
     if(!saved.empty())revealFile(saved);

@@ -8,7 +8,7 @@ void editor(bool enable){
     update(false);
     if(window){
         SetWindowTextW(window,enable?L"Oryn Home ring":L"Oryn Appearance");
-        InvalidateRect(window,nullptr,FALSE);
+        invalidate();
     }
 }
 void change(Home::Layout next){
@@ -44,7 +44,7 @@ void editAction(int id){
     }else if(id==52)change(Home::defaults);
     else if(id==53||id==54)section=id-53;
     else return;
-    update(false);if(window)InvalidateRect(window,nullptr,FALSE);
+    update(false);if(window)invalidate();
 }
 void drawEditor(){
     auto rt=canvas.rt.Get();
@@ -95,5 +95,5 @@ bool editKey(WPARAM key){
     for(int j=16;j<20;j++)if(focusId==tailId(section,j))i=j;
     i=i<0||i>=count?0:(i+step+count)%count;
     focusId=i<16?base+i:tailId(section,i);
-    InvalidateRect(window,nullptr,FALSE);return true;
+    invalidate();return true;
 }

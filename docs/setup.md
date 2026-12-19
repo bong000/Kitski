@@ -57,7 +57,7 @@ Click the tray icon or use the ring shortcut. The default home ring starts with
 Compress, Crop, and Sign. The submenu skips tools already on the main ring.
 You can find every tool in Search.
 
-In a browser, use the [browser ring](files.md#save-a-page-or-selection) to save a link, copy a clean URL, download a video, or clip text to Notes. To keep your home layout in browsers, turn off **Settings > Browser ring** in the tray menu.
+In a browser, use the [browser ring](files.md#save-a-page-or-selection) to save a link, copy a clean URL, save video or audio, or clip text to Notes. To keep your home layout in browsers, turn off **Settings > Browser ring** in the tray menu.
 
 ## Customize the home ring
 

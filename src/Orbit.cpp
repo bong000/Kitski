@@ -66,23 +66,36 @@ static void pump();
 static wstring pending;
 static bool delivered;
 
+static void launch(int command);
+static void retireHelper(){
+    if(child.hProcess)CloseHandle(child.hProcess);
+    child={};ui=nullptr;
+}
 static void deliver(){
     if(!ui||pending.empty())return;
     DWORD pid=0;GetWindowThreadProcessId(ui,&pid);
     if(!child.hProcess||pid!=child.dwProcessId||WaitForSingleObject(child.hProcess,0)!=WAIT_TIMEOUT){
-        ui=nullptr;wstring().swap(pending);return;
+        retireHelper();launch(Protocol::Dispatch);return;
     }
     COPYDATASTRUCT packet={0x4F524254,(DWORD)(pending.size()*sizeof(wchar_t)),pending.data()};
     DWORD_PTR result=0;
-    if(!SendMessageTimeoutW(ui,WM_COPYDATA,(WPARAM)host,(LPARAM)&packet,SMTO_ABORTIFHUNG,500,&result)||!result)
-        note(L"Oryn is busy. Finish the current action first.");
-    delivered=result!=0;wstring().swap(pending);
+    auto sent=SendMessageTimeoutW(ui,WM_COPYDATA,(WPARAM)host,(LPARAM)&packet,SMTO_ABORTIFHUNG,500,&result);
+    // Retry only an explicit refusal during shutdown or a dead receiver.
+    // A slow receiver may already own the request.
+    if((sent&&result==2)||(!sent&&!IsWindow(ui))){
+        retireHelper();launch(Protocol::Dispatch);return;
+    }
+    delivered=sent&&result==1;
+    if(!delivered)note(L"Oryn is busy. Finish the current action first.");
+    wstring().swap(pending);
 }
 #include "HistoryWatcher.hpp"
 static void launch(int command){
-    if(child.hProcess && WaitForSingleObject(child.hProcess,0)==WAIT_OBJECT_0){
-        CloseHandle(child.hProcess);child.hProcess=NULL;ui=NULL;
+    if(command==LOOK||command==SHELF){
+        pending=command==LOOK?L"OpenLook\n0":L"Shelf\n0";
+        command=Protocol::Dispatch;
     }
+    if(child.hProcess&&(WaitForSingleObject(child.hProcess,0)==WAIT_OBJECT_0||(ui&&!IsWindow(ui))))retireHelper();
     if(child.hProcess){
         if(ui && IsWindow(ui)){AllowSetForegroundWindow(child.dwProcessId);if(command==Protocol::Dispatch)deliver();else PostMessageW(ui,REQUEST,command,0);}
         return;
@@ -93,7 +106,7 @@ static void launch(int command){
         (unsigned long long)(uintptr_t)History::store.section,(unsigned long long)(uintptr_t)History::store.mutex);
     if(History::startHelper(si,args)){
         CloseHandle(child.hThread);AllowSetForegroundWindow(child.dwProcessId);
-    }else note(L"Cannot start Oryn.UI.exe. Keep the files together.");
+    }else{pending.clear();note(L"Cannot start Oryn.UI.exe. Keep the files together.");}
 }
 static void standalone(int id,HWND target=nullptr){
     if(id==Protocol::SelectionHints&&hintProcess){

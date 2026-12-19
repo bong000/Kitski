@@ -83,6 +83,8 @@ static Page read(HWND target,bool clip){
     Page page;
     if(FAILED(CoInitializeEx(nullptr,COINIT_MULTITHREADED)))return page;
     struct Finish{~Finish(){CoUninitialize();}} finish;
+    // The ring can still own focus for the first compositor frame.
+    for(int i=0;i<12&&GetForegroundWindow()!=target&&IsWindow(target);++i)Sleep(10);
     if(GetForegroundWindow()!=target)return page;
     if(clip){
         page.selection=highlightedText(target,&page.secret);
@@ -92,15 +94,16 @@ static Page read(HWND target,bool clip){
 }
 static void run(const Str& op,HWND target,HWND sender){
     const bool clip=op==L"WebNote";
-    require(target&&GetForegroundWindow()==target,L"Open the ring over your browser.");
-    wchar_t title[512]{};GetWindowTextW(target,title,512);
+    require(target&&IsWindow(target),L"Open the ring over your browser.");
     std::packaged_task<Page()> work([=]{return read(target,clip);});
     auto task=work.get_future();
     thread(std::move(work)).detach();
     Page page;
     if(task.wait_for(chrono::milliseconds(1250))==future_status::ready)page=task.get();
-    wchar_t current[512]{};GetWindowTextW(target,current,512);
-    require(GetForegroundWindow()==target&&!wcscmp(current,title),L"");
+    // Media titles change as playback starts. Never discard an explicit
+    // action based on a title change. Discard the data if focus moved.
+    if(GetForegroundWindow()!=target)page={};
+    wchar_t title[512]{};GetWindowTextW(target,title,512);
     if(clip){
         require(!page.secret,L"");
         if(page.selection.empty())page.selection=Prompt().ask(L"Selected text",L"");

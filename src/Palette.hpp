@@ -125,7 +125,7 @@ struct Palette {
             add(L"WebNote",L"Save selection to Notes",L"WebNote",L"Browser",L"clip note quote highlight source");
             add(L"WebCopy",L"Copy clean link",L"WebCopy",L"Browser",L"page address url trackers");
         }
-        add(kind==L"Browser"?L"WebDownload":L"Download",L"Download video",L"Video",L"Link",L"save video url twitter x youtube tiktok reddit instagram vimeo yt-dlp downloader");
+        add(kind==L"Browser"?L"WebDownload":L"Download",L"Download video",L"Video",L"Link",L"save video audio music mp3 m4a opus wav url twitter x youtube tiktok reddit instagram vimeo yt-dlp downloader");
         add(L"Clean",L"Clean link",L"Shield",L"Clipboard",L"url tracking trackers remove strip tracking links clean link spotify youtube");
         add(L"Count",L"Word count",L"Count",L"Clipboard",L"characters");
         add(L"Plain",L"Plain text",L"Text",L"Clipboard",L"strip formatting remove formatting paste without formatting");

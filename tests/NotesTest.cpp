@@ -61,7 +61,11 @@ static int exercise(){
     Notice::show(L"128 words, 745 characters");auto card=Notice::card.h;
     check(card&&GetForegroundWindow()!=card);SendMessageW(card,WM_LBUTTONUP,0,0);check(!Notice::card.h);
     check(!editor.voice.job&&b.load()&&b.pages[2].find(L"camera")!=wstring::npos);
-    Notes::current->command(2);check(!Notes::window&&!Notes::pinned());
+    Notes::current->command(2);pumpNotes(180);check(!Notes::window&&!Notes::pinned());
+    Notes::incoming=L"New clip";Notes::importNote();
+    check(Notes::window&&Notes::current->book.pages.back()==L"New clip");
+    pumpNotes(175);check(!DockMotion::count&&Notes::current->opacity==1);
+    Notes::current->command(2);pumpNotes(180);check(!Notes::window&&!DockMotion::count);
     return 0;
 }
 int main(){

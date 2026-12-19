@@ -89,7 +89,7 @@ In **Customize home ring**, select a slot to change its tool.
 | Capture a screen, record a video, draw over an app, measure pixels, or sample a color | [Capture and annotate](docs/screen.md) |
 | Copy text from an image, scan or create QR codes, or translate a selection | [Read and translate text](docs/text.md) |
 | Find a copied item, remove link trackers, reformat text, or paste an image as a file | [Use the clipboard and Smart Paste](docs/clipboard.md) |
-| Save pages, copy clean links, download videos, or clip selections to Notes | [Use the browser ring](docs/files.md#save-a-page-or-selection) |
+| Save pages, copy clean links, save video or audio, or clip selections to Notes | [Use the browser ring](docs/files.md#save-a-page-or-selection) |
 | Preview, organize, copy, rename, archive, or inspect files | [Manage files](docs/files.md) |
 | Crop images, download or trim videos, export GIFs, convert or compress media, remove a background, sign a document, or rearrange PDF pages | [Edit and convert files](docs/convert.md) |
 | Take notes, transcribe a voice memo, time a task, keep the display on, or see through a window | [Use desktop tools](docs/desktop.md) |

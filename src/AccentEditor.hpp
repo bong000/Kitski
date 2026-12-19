@@ -30,20 +30,20 @@ void startColor(){
             pixels[y*361+x]=0xff000000|hsv(x/360.f,1-y/80.f,1);
         bitmap(spectrum,pixels.data(),361,81);
     }
-    update(false);if(window)InvalidateRect(window,nullptr,FALSE);
+    update(false);if(window)invalidate();
 }
 void endColor(bool apply){
     if(apply&&digits.size()!=6)return;
     picking=false;colorDrag=0;hot=-1;focusId=18;spectrum.Reset();
     if(!apply)prefs=original;
     update(false);
-    if(window){if(apply)commit();else InvalidateRect(window,nullptr,FALSE);}
+    if(window){if(apply)commit();else invalidate();}
 }
 void sampleColor(float x,float y){
     if(colorDrag==70){huePos=std::clamp((x-32)/360,0.f,1.f);saturation=std::clamp((426-y)/80,0.f,1.f);}
     else value=std::clamp((x-32)/360,0.f,1.f);
     prefs.custom=hsv(huePos,saturation,value);formatHex();update(false);
-    InvalidateRect(window,nullptr,FALSE);
+    invalidate();
 }
 void colorKey(WPARAM key){
     if(key==VK_ESCAPE){endColor(false);return;}
@@ -79,7 +79,7 @@ void colorKey(WPARAM key){
             if(digits.size()==6){setRGB(wcstoul(digits.c_str(),nullptr,16));update(false);}
         }
     }
-    InvalidateRect(window,nullptr,FALSE);
+    invalidate();
 }
 void drawColor(ColorF fg,ColorF muted){
     auto rt=canvas.rt.Get();

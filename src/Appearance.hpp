@@ -9,6 +9,7 @@ struct AppearancePanel {
     double start=0;
     float visibility=0;
     bool cached=false;
+    void invalidate(){cached=false;if(window)InvalidateRect(window,nullptr,FALSE);}
     static constexpr DWORD style=Flow::frameStyle;
     void transition(bool close){
         if(close&&IsIconic(window)){DestroyWindow(window);return;}
@@ -221,11 +222,11 @@ struct AppearancePanel {
                 return TRUE;
             },0);
         }
-        InvalidateRect(window,nullptr,FALSE);
+        invalidate();
     }
     void activate(int id){
         if(picking){
-            if(id==72){replaceHex=true;InvalidateRect(window,nullptr,FALSE);return;}
+            if(id==72){replaceHex=true;invalidate();return;}
             if(id==73){
                 if(digits.size()==6&&OpenClipboard(window)){
                     auto mem=GlobalAlloc(GMEM_MOVEABLE,8*sizeof(wchar_t));
@@ -257,7 +258,7 @@ struct AppearancePanel {
     void slide(int value){
         value=std::clamp(value,0,100);
         if(prefs.transparency!=value){
-            prefs.transparency=value;update(false);InvalidateRect(window,nullptr,FALSE);
+            prefs.transparency=value;update(false);invalidate();
         }
     }
 
@@ -276,7 +277,7 @@ struct AppearancePanel {
                 p->dpi=next/96.f;p->update(true);
                 RECT r{0,0,MulDiv(w,next,96),MulDiv(h,next,96)};
                 SetWindowPos(hwnd,nullptr,bounds.left,bounds.top,r.right-r.left,r.bottom-r.top,SWP_NOZORDER|SWP_NOACTIVATE);
-                InvalidateRect(hwnd,nullptr,FALSE);
+                p->invalidate();
             }
             return 0;
         }
@@ -297,7 +298,7 @@ struct AppearancePanel {
                     DockMotion::end(hwnd,71);p->moving=false;p->visibility=1;
                     SetWindowRgn(hwnd,nullptr,TRUE);
                 }
-                InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);
+                p->invalidate();UpdateWindow(hwnd);
             }
             break;
         case WM_ENTERSIZEMOVE:p->flow.linked=false;break;
@@ -311,7 +312,7 @@ struct AppearancePanel {
         case WM_ERASEBKGND:return 1;
         case WM_PAINT:{
             PAINTSTRUCT ps;HDC dc=BeginPaint(hwnd,&ps);
-            if(!p->exiting||!p->cached){p->draw();p->cached=true;}
+            if(!p->cached){p->draw();p->cached=true;}
             auto r=ps.rcPaint;BitBlt(dc,r.left,r.top,r.right-r.left,r.bottom-r.top,p->canvas.dc,r.left,r.top,SRCCOPY);
             EndPaint(hwnd,&ps);return 0;
         }
@@ -319,12 +320,12 @@ struct AppearancePanel {
             if(p->colorDrag){p->sampleColor(x,y);return 0;}
             if(p->drag)p->slide(int(roundf((x-35)/3.54f)));
             if(p->hot!=id){
-                p->hot=id;InvalidateRect(hwnd,nullptr,FALSE);
+                p->hot=id;p->invalidate();
                 TRACKMOUSEEVENT e{sizeof(e),TME_LEAVE,hwnd,0};TrackMouseEvent(&e);
             }
             if(id>=0)SetCursor(LoadCursor(nullptr,IDC_HAND));
             return 0;
-        case WM_MOUSELEAVE:p->hot=-1;InvalidateRect(hwnd,nullptr,FALSE);return 0;
+        case WM_MOUSELEAVE:p->hot=-1;p->invalidate();return 0;
         case WM_LBUTTONDOWN:
             if(id==90){p->transition(true);return 0;}
             if(id==91){PostMessageW(hwnd,WM_SYSCOMMAND,SC_MINIMIZE,0);return 0;}
@@ -360,7 +361,7 @@ struct AppearancePanel {
                 constexpr int order[]={0,1,2,3,4,5,10,11,12,13,14,15,16,17,18,6,7,8,19,9};
                 auto pos=std::find(std::begin(order),std::end(order),f)-std::begin(order);
                 f=order[(pos+(GetKeyState(VK_SHIFT)<0?19:pos==20?0:1))%20];
-                InvalidateRect(hwnd,nullptr,FALSE);
+                p->invalidate();
             }
             if(wParam==VK_RETURN||wParam==VK_SPACE)p->activate(f);
             if(wParam==VK_LEFT||wParam==VK_RIGHT){
@@ -371,7 +372,7 @@ struct AppearancePanel {
             }
             return 0;
         }
-        case WM_THEMECHANGED:case WM_SETTINGCHANGE:p->acrylic=Flow::material(hwnd,p->prefs);p->update(true);InvalidateRect(hwnd,nullptr,FALSE);return 0;
+        case WM_THEMECHANGED:case WM_SETTINGCHANGE:p->acrylic=Flow::material(hwnd,p->prefs);p->update(true);p->invalidate();return 0;
         case WM_NCDESTROY:DockMotion::end(hwnd,71);SetWindowLongPtrW(hwnd,GWLP_USERDATA,0);if(p->owned)delete p;break;
         }
         return DefWindowProcW(hwnd,msg,wParam,l);
@@ -380,11 +381,14 @@ struct AppearancePanel {
 static void appearanceWindow(bool home){
     constexpr auto cls=L"Oryn.Appearance";
     if(HWND current=FindWindowW(cls,nullptr)){
-        if(GetWindowThreadProcessId(current,nullptr)==GetCurrentThreadId()){
-            auto panel=(AppearancePanel*)GetWindowLongPtrW(current,GWLP_USERDATA);
+        auto panel=GetWindowThreadProcessId(current,nullptr)==GetCurrentThreadId()?
+            (AppearancePanel*)GetWindowLongPtrW(current,GWLP_USERDATA):nullptr;
+        if(panel&&panel->exiting)DestroyWindow(current);
+        else{
             if(panel)panel->editor(home);
+            ShowWindow(current,SW_RESTORE);SetForegroundWindow(current);return;
         }
-        ShowWindow(current,SW_RESTORE);SetForegroundWindow(current);return;}
+    }
     WNDCLASSW wc{};wc.hInstance=GetModuleHandleW(nullptr);wc.lpszClassName=cls;
     wc.hCursor=LoadCursor(nullptr,IDC_ARROW);wc.hIcon=orbitIcon();wc.lpfnWndProc=AppearancePanel::proc;
     RegisterClassW(&wc);
@@ -400,8 +404,10 @@ static void appearanceWindow(bool home){
     if(!hwnd){delete p;return;}
     p->owned=true;
     p->acrylic=Flow::material(hwnd,p->prefs);
-    p->flow.read();p->flow.place(hwnd);p->transition(false);
+    p->flow.read();p->flow.place(hwnd);
     if(home)p->editor(true);
+    p->draw();p->cached=true;
+    p->transition(false);
     Flow::showPanel(hwnd);SetForegroundWindow(hwnd);
 }
 
