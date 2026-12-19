@@ -15,7 +15,7 @@ function Read-BenchmarkValue([string]$Body,[string]$Key,[string]$Unit) {
     }
 }
 $rows=foreach ($issue in (($json -join "`n") | ConvertFrom-Json)) {
-    if ($issue.title -notmatch '^\[Benchmark\] Oryn Benchmark (\d+\.\d+)' ) {continue}
+    if ($issue.title -notmatch '^\[Benchmark\] Oryn Benchmark (\d+\.\d+(?:\.\d+)?)' ) {continue}
     $version=$Matches[1]
     $body=[string]$issue.body
     $response=Read-BenchmarkValue $body 'Bubble response' 'ms'

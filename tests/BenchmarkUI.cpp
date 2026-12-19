@@ -77,7 +77,7 @@ struct Results {
         while(getline(missing,line))if(!line.empty())add(line,"Skipped");
     }
     Str summary(bool specs){
-        string s="Oryn Benchmark 1.1\n";
+        string s="Oryn Benchmark 1.1.1\n";
         for(auto key:{"Bubble sync","Bubble sync p95","Bubble settle","Bubble busy animation gap p95","Memory after test","Idle CPU","Capture full paint","Image Cutout","OCR English","Video GIF"})
             if(values.count(key)){
                 string k=key;
@@ -94,7 +94,7 @@ struct Window:View {
     enum Page {Welcome,Core,Extended,ResultsPage,Details,Preview,Error} page=Welcome;
     enum Action {Start=101,Extra,Cancel,Save,Share,Issue,More,Back,Prev,Next,Send,Specs,Retry};
     Results results;
-    bool extra=false,specs=false;
+    bool extra=false,specs=true;
     Str status;
     int offset=0,focus=-1;
     float entrance=1;
@@ -112,7 +112,7 @@ struct Window:View {
         entrance=motion&&next!=Details&&next!=Preview&&next!=Core&&SetTimer(h,2,15,nullptr)?0.f:1.f;repaint();
     }
     void start(bool tools){
-        if(!tools){results={};scratch=make_unique<Temp>();specs=false;}
+        if(!tools){results={};scratch=make_unique<Temp>();specs=true;}
         job=CreateJobObjectW(nullptr,nullptr);
         JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
         limits.BasicLimitInformation.LimitFlags=JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
@@ -172,7 +172,7 @@ struct Window:View {
             case Share:go(Preview);break;
             case Save:save();break;
             case Send:case Issue:
-                status=Feedback::open(h,id==Send,L"Oryn Benchmark 1.1",id==Send?results.summary(specs):L"")?
+                status=Feedback::open(h,id==Send,L"Oryn Benchmark 1.1.1",id==Send?results.summary(specs):L"")?
                     L"Draft opened in your browser":L"Could not open GitHub. Save the report instead.";
                 break;
             }
@@ -241,9 +241,18 @@ struct Window:View {
             link(Back,L"Back to results",W/2-90,495,180);
         }else if(page==Preview){
             text(g,L"Share on GitHub",{36,12,W-72,44},23,ink,true);
-            text(g,L"Review the summary. GitHub opens an editable issue draft in your browser.",{36,65,W-72,54},14,muted,false,false,true);
-            text(g,results.summary(specs),{36,112,W-72,260},12,ink,false,false,true);
-            toggle(Specs,L"Include hardware and display details",373,specs);
+            text(g,L"Review your results before opening the issue draft.",{36,54,W-72,26},14,muted);
+            hits.emplace_back(Rect(28,92,W-56,112),Specs);
+            text(g,L"Include hardware details",{36,96,W-145,30},18,hover==Specs?tint:ink,true);
+            const int x=W-92;
+            roundBox(g,{x,96,56,30},15,specs?tint:muted);
+            SolidBrush knob(bg);g.FillEllipse(&knob,x+(specs?29:3),99,24,24);
+            Str info=specs?wide(results.cpu+"\n"+results.display):
+                L"CPU, RAM, Windows build, display settings and power source help others compare results across PCs.";
+            text(g,info,{36,134,W-72,68},13,muted,false,false,true);
+            Pen rule(Color(52,muted.GetR(),muted.GetG(),muted.GetB()),1);
+            g.DrawLine(&rule,36,205,W-36,205);
+            text(g,results.summary(false),{36,212,W-72,205},12,ink,false,false,true);
             primary(Send,L"Open GitHub draft",425);
             link(Back,L"Back",W/2-68,475,136);
         }

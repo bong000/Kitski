@@ -1,7 +1,7 @@
 ---
 name: Share benchmark results
 about: Compare performance across Windows PCs
-title: "[Benchmark] Oryn Benchmark 1.1"
+title: "[Benchmark] Oryn Benchmark 1.1.1"
 ---
 
 ## Results

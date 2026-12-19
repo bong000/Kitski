@@ -29,8 +29,12 @@ int main(){
         if(!ui.results.tools||ui.results.summary(false).find(L"Windows build")!=Str::npos)return 2;
         draw(B::ResultsPage,L"summary");
         if(ui.hit(320,419)!=B::Share||ui.hit(100,419)!=B::Save)return 3;
-        ui.specs=true;draw(B::Preview,L"review");
-        auto url=Feedback::draft(true,L"Oryn Benchmark 1.1",ui.results.summary(true));
+        draw(B::Preview,L"review");
+        if(!ui.specs||ui.hit(395,109)!=B::Specs||ui.hit(44,175)!=B::Specs)return 6;
+        ui.click(B::Specs);if(ui.specs||ui.results.summary(ui.specs).find(L"Windows build")!=Str::npos)return 7;
+        draw(B::Preview,L"review-off");
+        ui.click(B::Specs);if(!ui.specs)return 8;
+        auto url=Feedback::draft(true,L"Oryn Benchmark 1.1.1",ui.results.summary(true));
         if(url.find(L"Windows%20build")==Str::npos||url.size()>=2000||url.find(L' ')!=Str::npos)return 4;
         if(Feedback::encode(L"& #+?")!=L"%26%20%23%2B%3F")return 5;
         ui.light=true;draw(B::Details,L"timings");

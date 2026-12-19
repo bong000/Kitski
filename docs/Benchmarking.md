@@ -1,6 +1,6 @@
 # Benchmark Oryn
 
-[Download Oryn Benchmark for Windows x64](https://github.com/bong000/Oryn/releases/download/benchmark-v1.1.0/Oryn.Benchmark.exe)
+[Download Oryn Benchmark for Windows x64](https://github.com/bong000/Oryn/releases/download/benchmark-v1.1.1/Oryn.Benchmark.exe)
 
 1. Open **Oryn.Benchmark.exe**. The standard test runs without installing Oryn.
 2. Optional: Turn on **Include file and media tools** to test up to 65 more operations.
@@ -15,8 +15,8 @@ looks for FFmpeg and ffprobe there or on your PATH. View details lists skipped t
 ## Share results
 
 1. Select **Share results** and review the timing summary.
-2. Optional: Include your CPU model, memory capacity, Windows build, power source
-   and display settings.
+2. Review your CPU model, memory capacity, Windows build, power source and
+   display settings. To share timings alone, turn off **Include hardware details**.
 3. Select **Open GitHub draft**. Add any background workloads or power settings
    and submit the issue on GitHub.
 

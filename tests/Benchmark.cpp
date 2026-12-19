@@ -191,7 +191,7 @@ static void run(HINSTANCE inst,wstring profile){
     RegGetValueA(HKEY_LOCAL_MACHINE,"HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0","ProcessorNameString",RRF_RT_REG_SZ,nullptr,cpu,&size);
     size=sizeof build;RegGetValueA(HKEY_LOCAL_MACHINE,"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion","CurrentBuildNumber",RRF_RT_REG_SZ,nullptr,build,&size);
     report<<"Profile: "<<(profile==L"native"?"Host hardware":"Simulated CPU limits; host RAM and graphics")<<"\r\n";
-    report<<fixed<<setprecision(3)<<"Oryn Benchmark 1.1 | "<<string(profile.begin(),profile.end())<<(quick?" quick":" full")
+    report<<fixed<<setprecision(3)<<"Oryn Benchmark 1.1.1 | "<<string(profile.begin(),profile.end())<<(quick?" quick":" full")
         <<"\r\nWindows build "<<build<<" | "<<cpu<<" | "<<GetActiveProcessorCount(ALL_PROCESSOR_GROUPS)<<" logical CPUs"
         <<"\r\nAllowed CPUs: "<<BenchLimits::threads<<" | machine CPU cap: "<<(BenchLimits::rate?BenchLimits::rate*.01:100)
         <<"%\r\nRAM MiB total/free: "<<(ram.ullTotalPhys>>20)<<"/"<<(ram.ullAvailPhys>>20)
