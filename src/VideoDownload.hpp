@@ -4,7 +4,7 @@ namespace VideoDownload {
 using OrbitLinks::valid;
 static Path downloader(){
     try{return binary(L"yt-dlp");}
-    catch(const Str&){throw Str(L"Install Video downloads in Settings > Languages and components > General.");}
+    catch(const Str&){throw Str(Components::video);}
 }
 enum class Format { Video,MP4,MP3,M4A,Opus,WAV };
 static bool audio(Format format){return format>=Format::MP3;}
@@ -20,7 +20,7 @@ static const wchar_t* extension(Format format){
 }
 static Path mediaTools(){
     auto path=binary(L"ffmpeg");
-    require(fs::is_regular_file(path.parent_path()/L"ffprobe.exe"),L"Install FFmpeg media tools under Languages and components.");
+    require(mediaPair(path),Components::media);
     return path;
 }
 static Path fetch(const Str& url,Path dir,int height,Transfer& task,Format format=Format::Video){

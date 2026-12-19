@@ -235,17 +235,17 @@ struct Clips:ToolView{
             int i=visible[j];auto& item=list()[i];int y=(search?44:4)+(j-top)*60;
             bool over=hover>=100&&hover%100==i;
             hits.emplace_back(Rect(8,y,W-16,60),100+i);
-            if(over)roundBox(g,{8,y+2,W-16,56},5,Color(17,ink.GetR(),ink.GetG(),ink.GetB()));
+            if(look.highlight&&over)roundBox(g,{8,y+2,W-16,56},5,Color(17,ink.GetR(),ink.GetG(),ink.GetB()));
             if(j!=top)g.DrawLine(&rule,16,y,W-16,y);
             if(item.thumb){
                 g.DrawImage(item.thumb.get(),16,y+8,72,44);
-                text(g,item.value,{100,y,W-269,60},14,muted);
+                text(g,item.value,{100,y,W-269,60},14,over?tint:muted);
                 if(over)toolChip(*this,g,400+i,90,{W-164,y+13,32,34},false,3);
                 if(over)toolChip(*this,g,300+i,20,{W-126,y+13,32,34},false,3);
             }else{
                 Str line=item.value.substr(0,300);
                 for(auto& c:line)if(c<32)c=' ';
-                text(g,line,{16,y,over?W-114:W-65,60},15);
+                text(g,line,{16,y,over?W-114:W-65,60},15,over?tint:ink);
             }
             if(over||starIndex(item)>=0)toolChip(*this,g,200+i,95,{W-88,y+13,32,34},starIndex(item)>=0,3);
             if(over)toolChip(*this,g,100+i,22,{W-50,y+13,32,34},false,3);

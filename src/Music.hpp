@@ -150,6 +150,24 @@ struct Player{
         p.rt->FillGeometry(playShape.Get(),p.color(c,a));
         p.rt->SetTransform(old);
     }
+    void preference(int i){
+            if(i==7){
+                songPreview=!songPreview;store(L"ShowSongPreview",songPreview);
+                if(!songPreview&&mode==Pill)collapse();
+            }
+            if(i==6){
+                autoHide=!autoHide;store(L"HideFullscreen",autoHide);
+                if(autoHide)SetTimer(h,5,200,nullptr);else KillTimer(h,5);
+                checkFullscreen();
+            }
+            if(i==1){feed->spotify=!feed->spotify;store(L"PreferSpotify",feed->spotify);SetEvent(feed->wake);}
+
+            if(i==5){
+                visualizer.enabled=!visualizer.enabled;store(L"ReactiveBars",visualizer.enabled);
+                visualizer.update(track.playing&&p.motion);repaint();
+            }
+            if(i==3)store(L"StartMusic",!pref(L"StartMusic",0));
+    }
     bool enabled(int id)const{return id==1?track.previous:id==2?track.toggle:id==3?track.next:id==4?track.seek:true;}
     void controls(float x,float y,float gap,float span){
         double now=seek?fraction*track.length:track.elapsed();
@@ -448,22 +466,7 @@ struct Player{
             DestroyMenu(menu);
             if(!IsWindow(owner)||GetWindowLongPtrW(owner,GWLP_USERDATA)!=(LONG_PTR)this)return 0;
             menuOpen=false;
-            if(i==7){
-                songPreview=!songPreview;store(L"ShowSongPreview",songPreview);
-                if(!songPreview&&mode==Pill)collapse();
-            }
-            if(i==6){
-                autoHide=!autoHide;store(L"HideFullscreen",autoHide);
-                if(autoHide)SetTimer(h,5,200,nullptr);else KillTimer(h,5);
-                checkFullscreen();
-            }
-            if(i==1){feed->spotify=!feed->spotify;store(L"PreferSpotify",feed->spotify);SetEvent(feed->wake);}
-
-            if(i==5){
-                visualizer.enabled=!visualizer.enabled;store(L"ReactiveBars",visualizer.enabled);
-                visualizer.update(track.playing&&p.motion);repaint();
-            }
-            if(i==3)store(L"StartMusic",!startMusic);
+            preference(i);
             if(i==4)DestroyWindow(h);return 0;}
         case WM_LBUTTONDOWN:
             dropped=false;down=true;pressed=id;GetCursorPos(&point);SetCapture(h);

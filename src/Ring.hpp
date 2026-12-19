@@ -293,10 +293,11 @@ static void execute(wstring op){
     if(op==L"Mixer"||op==L"Keys"){dismiss();action(op==L"Mixer"?Protocol::Mixer:Protocol::Shortcuts);return;}
     if(op==L"Peek"){
         auto target=previous;dismiss();
-        if(!Keys::get(Protocol::Peek).active&&!Keys::get(Protocol::PinPeek).active){QuickPanel::open(true);return;}
+        if(!Keys::get(Protocol::Peek).active&&!Keys::get(Protocol::PinPeek).active){action(Protocol::Shortcuts);return;}
         if(IsWindow(target))SetForegroundWindow(target);
         Peek::begin(target,false);return;
     }
+    if(op==L"Settings"){dismiss();action(Protocol::Settings);return;}
     if(op==L"Customize"){dismiss();action(Protocol::Customize);return;}
     if(op==L"Appearance"){dismiss();action(Protocol::Appearance);return;}
     if(op==L"Packs"){dismiss();action(Protocol::Packs);return;}
@@ -862,7 +863,7 @@ static int testRing(HINSTANCE inst,bool bench,bool verify){
     double searchBegin=nowMs();
     int searches=0;
     for(auto example:std::initializer_list<std::pair<wstring,wstring>>{
-        {L"15% of 840",L"Calculation"},{L"2 GiB in MB",L"Calculation"},{L"download video",L"Download"},{L"remove background",L"Pick:Cutout"},{L"saved signature",L"Signature"},{L"spotify",L"Music"},{L"clean spotify link",L"Clean"},{L"customize",L"Customize"},{L"smoked glass",L"Appearance"},{L"make this smaller",L"Compress"},{L"grab words",L"ReadScreen"},
+        {L"setting",L"Settings"},{L"settings",L"Settings"},{L"15% of 840",L"Calculation"},{L"2 GiB in MB",L"Calculation"},{L"download video",L"Download"},{L"remove background",L"Pick:Cutout"},{L"saved signature",L"Signature"},{L"spotify",L"Music"},{L"clean spotify link",L"Clean"},{L"customize",L"Customize"},{L"smoked glass",L"Appearance"},{L"make this smaller",L"Compress"},{L"grab words",L"ReadScreen"},
         {L"transalte",L"Translate"},{L"screnshot",L"Capture"},{L"compres",L"Compress"},{L"qr",L"ReadQR"},
         {L"combine pdf",L"Pick:Merge"},{L"crop",L"Pick:Crop"},{L"prsentation",L"Present"},
         {L"png to jpg",L"Pick:As:JPG"},{L"extract audio",L"Pick:As:MP3"},{L"clpbrd",L"Clipboard"},{L"stop sleeping",L"Awake"},{L"measure pixels",L"Ruler"}}){

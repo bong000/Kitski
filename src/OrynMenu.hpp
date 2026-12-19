@@ -137,10 +137,10 @@ struct Popup{
                 rt->FillRectangle(D2D1::RectF(px(14),int(cy),width-px(14),int(cy)+1),color(ink,.13f));continue;
             }
             bool over=i==selected,checked=a.state&MFS_CHECKED;
-            if(over)rt->FillRoundedRectangle(RoundedRect(D2D1::RectF(pad,y+1,width-pad,y+row-1),px(5),px(5)),color(accent,pressed==i?.22f:.13f));
+            if(over&&look.highlight)rt->FillRoundedRectangle(RoundedRect(D2D1::RectF(pad,y+1,width-pad,y+row-1),px(5),px(5)),color(accent,pressed==i?.22f:.13f));
             if(checked)mark(Tick,px(20),cy,color(accent),1.7f);
             float right=float(width-px(17));
-            label(a.name,normal.Get(),px(34),y,right,ink,a.enabled()?1.f:.5f);
+            label(a.name,normal.Get(),px(34),y,right,over?accent:ink,a.enabled()?1.f:.5f);
             if(a.hint==L"Download"){
                 mark(Download,right-px(7),cy,color(over?accent:muted),1.35f);
             }else if(a.hint==L"\u203a"){

@@ -28,7 +28,7 @@
 
 ## Choose a document converter
 
-Right-click the tray icon and select **Settings > Document converter**.
+Right-click the tray icon and select **Settings > General > Document converter**.
 **Automatic** uses Word, Excel, or PowerPoint when the corresponding app
 is installed. Otherwise, Oryn uses LibreOffice. Select a specific app to
 override this choice. **Download LibreOffice** opens the official download page.
@@ -45,7 +45,7 @@ store cells as text to preserve values such as leading zeros.
 
 ## Conversion requirements
 
-Media conversions, WebP, and AVIF use FFmpeg. Install it in **General** or make
+Media conversions, WebP, and AVIF use FFmpeg. Select **Install** when prompted or make
 `ffmpeg` and `ffprobe` available on `PATH`. HEIC support depends on installed
 decoders. Oryn renders SVG files with resvg and reads PDFs on demand with PDFium.
 Each input PDF must be smaller than 4 GiB.
@@ -166,8 +166,8 @@ image sets the crop as a proportion of each image's width and height.
 
 ## Download a video
 
-1. In **Settings > Languages and components > General**, enable **Video downloads (yt-dlp)**.
-   Add **FFmpeg media tools** to choose a specific format or combine separate video and audio tracks.
+1. If you skipped **Video downloads (yt-dlp)** during setup, select **Install** when prompted and retry your download.
+   Add **FFmpeg and ffprobe** to choose a specific format or combine separate video and audio tracks.
 2. On a public media page, open the browser ring and select **Download**.
    For a copied link, select **Download media** in **Smart Paste** or search for **Download video**.
 3. Check the site name. Select the pencil to edit the link.

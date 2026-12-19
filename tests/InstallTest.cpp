@@ -12,14 +12,25 @@ static void exercise(){
     auto link=folder(CSIDL_PROGRAMS)/L"Oryn.lnk";
     require(!fs::exists(dest)&&!fs::exists(link),L"Expected a fresh profile.");
     fs::create_directories(link.parent_path());
+    auto bin=testProfile/L"mock-bin";fs::create_directories(bin);
+    writeText(bin/L"yt-dlp.exe",L"fixture");writeText(bin/L"ffmpeg.exe",L"fixture");
+    auto local=findTool(bin,L"ffmpeg");
+    require(!mediaPair(local),L"Missing ffprobe");
+    writeText(bin/L"ffprobe.exe",L"fixture");
+    require(mediaPair(local)&&findTool(bin,L"yt-dlp")==bin/L"yt-dlp.exe",L"Media discovery");
     Setup first;first.init();
-    for(auto chord:first.keys)require(chord&Keys::disabled,L"Unexpected opt-in.");
+    require(first.keys[0]==Keys::chord(VK_SPACE),L"Ring shortcut should default to Ctrl+Alt+Space.");
+    for(size_t i=1;i<_countof(first.keys);i++)require(first.keys[i]&Keys::disabled,L"Unexpected opt-in.");
     first.W=464;first.H=528;
     Bitmap image(first.W,first.H,PixelFormat32bppPARGB);
     Graphics graphics(&image);
     auto render=[&]{first.hits.clear();first.draw(graphics);};
     render();
     require(first.hit(232,398)==24&&first.hit(232,452)==26,L"Welcome actions");
+    first.click(24);render();
+    require(first.extras&&!first.working&&first.hit(410,380)==190,L"Standard setup tools");
+    first.message(WM_KEYDOWN,VK_ESCAPE,0);render();
+    require(!first.extras&&!first.customizing,L"Back to welcome");
     first.message(WM_KEYDOWN,VK_TAB,0);
     first.message(WM_KEYDOWN,VK_TAB,0);
     first.message(WM_KEYDOWN,VK_RETURN,0);
@@ -27,14 +38,20 @@ static void exercise(){
     require(first.customizing&&first.hit(35,38)==27,L"Customize navigation");
     first.click(first.hit(392,104));render();
     require(first.page==3&&first.hit(180,160)==200,L"Shortcut controls");
-    first.click(200);first.click(12);render();
-    require(first.hit(410,160)==114&&catalog.at(14).files.front().path==L"yt-dlp.exe",L"Missing video downloads option");
+    first.click(200);first.click(24);render();
+    require(first.extras&&catalog.at(videoPack).files.front().path==L"yt-dlp.exe"&&
+        catalog.at(mediaPack).files.front().path==L"ffmpeg.zip"&&catalog.at(speechPack).files.front().path==L"whisper.zip",L"Media options");
+    first.detected[0]=true;first.detected[2]=false;render();
+    require(first.hit(410,135)<0&&first.hit(410,215)==100+mediaPack,L"Detected tool");
+    first.click(100+mediaPack);require(first.selected[mediaPack],L"Media selection");first.click(100+mediaPack);
+    first.suggest(mediaPack);require(first.offer==mediaPack&&first.selected[mediaPack]&&!first.working,L"Download requires confirmation");
+    first.offer=-1;first.selected[mediaPack]=false;
     for(size_t i=14;i<first.selected.size();++i)require(!first.selected[i],L"Unexpected media pack opt-in");
     auto startRow=std::find_if(first.hits.begin(),first.hits.end(),[](const auto& item){return item.second==190;});
     require(startRow!=first.hits.end(),L"Missing launch at sign-in switch");
     first.click(first.hit(410,startRow->first.Y+startRow->first.Height/2));
     first.message(WM_KEYDOWN,VK_ESCAPE,0);render();
-    require(!first.customizing&&first.start&&!(first.keys[0]&Keys::disabled),L"Lost custom settings");
+    require(!first.extras&&first.customizing&&first.start&&(first.keys[0]&Keys::disabled),L"Lost custom settings");
     first.apply();
     first.done=true;render();
     require(first.hit(232,430)==24&&first.hits.size()==1,L"Open Oryn action");
@@ -65,6 +82,6 @@ int main(){
         catch(const std::exception& e){std::cerr<<e.what()<<std::endl;}
         RegOverridePredefKey(HKEY_CURRENT_USER,nullptr);RegCloseKey(key);RegDeleteTreeW(HKEY_CURRENT_USER,name.c_str());
     }catch(...){}
-    if(!status)std::cout<<"Fresh install, shortcut opt-in, upgrade, uninstall and preserved preferences OK\n";
+    if(!status)std::cout<<"Fresh install, ring default and opt-out, upgrade, uninstall and preserved preferences OK\n";
     GdiplusShutdown(token);OleUninitialize();return status;
 }

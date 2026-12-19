@@ -35,9 +35,9 @@ struct Painter {
     HBITMAP bmp=nullptr,prev=nullptr;
     void* bits=nullptr;
     int side=0;
-    float scale=1,zoom=1,opacity=1;
+    float scale=1,zoom=1,opacity=1,originX=0;
     Matrix3x2F transform() const{
-        return Matrix3x2F::Scale(zoom,zoom,Point2F(180,180))*Matrix3x2F::Scale(scale,scale);
+        return Matrix3x2F::Scale(zoom,zoom,Point2F(180,180))*Matrix3x2F::Translation(originX,0)*Matrix3x2F::Scale(scale,scale);
     }
     bool light=false,opaque=false,motion=true,contrast=false;
     ColorF ink=ColorF(ColorF::White),accent=ColorF(0x50c2ff),base=ColorF(0x222225);

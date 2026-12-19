@@ -17,8 +17,8 @@ background. To add the current clipboard item manually, select **+** or press
 | To do this | Use this control |
 | --- | --- |
 | Keep an item after restarting | Select the star on its row. Select the footer star to switch between favorites and recent items. Unstar an item to remove it from favorites. |
-| Pause or resume history | Toggle **History** in the panel or **Clipboard > Background clipboard history** in the tray. |
-| Clear recent items | Select **Clipboard > Clear clipboard history** in the tray. Oryn keeps your favorites and the current clipboard item. |
+| Pause or resume history | Toggle **History** in the panel or **Settings > Features > Clipboard > Background clipboard history** in the tray. |
+| Clear recent items | Select **Settings > Features > Clipboard > Clear clipboard history** in the tray. Oryn keeps your favorites and the current clipboard item. |
 
 History and favorites each hold up to 40 entries or 8 MiB. Oryn skips
 oversized items and removes the oldest history entries as the list fills.
@@ -55,7 +55,7 @@ For example, if you copy `https://open.spotify.com/track/123?si=abc`, use
   links that use a parameter to identify content, such as `watch?v=123`.
 - **Paste domain** pastes only the host, such as `open.spotify.com`.
 
-Turn on **Clipboard > Auto-clean links** in the tray to remove trackers from
+Turn on **Settings > Features > Clipboard > Auto-clean links** in the tray to remove trackers from
 copied HTTP and HTTPS links. Oryn replaces each cleaned link on the clipboard
 with plain text. This setting works independently of clipboard history.
 

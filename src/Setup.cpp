@@ -8,6 +8,22 @@ static void checkpoint(){if(cancelled)throw Str(L"Cancelled");}
 struct Asset{Str path,url,hash;uint64_t bytes;};
 struct Pack{Str title;vector<Asset> files;};
 #include "Catalog.hpp"
+#include "ToolLookup.hpp"
+static constexpr int videoPack=14,speechPack=15,mediaPack=16;
+static Str packName(int i){
+    if(i==videoPack)return L"Video downloads (yt-dlp)";
+    if(i==mediaPack)return L"FFmpeg and ffprobe";
+    if(catalog[i].title==L"Devanagari")return L"Hindi, Marathi, Nepali (Devanagari)";
+    return catalog[i].title;
+}
+static Str purpose(int i){
+    if(i==videoPack)return L"Save videos from browser links.";
+    if(i==mediaPack)return L"Record your screen, convert video and extract audio.";
+    return L"Turn voice notes into text on this PC.";
+}
+static uint64_t packBytes(int i){
+    uint64_t bytes=0;for(auto& f:catalog[i].files)bytes+=f.bytes;return bytes;
+}
 static Path dest,self;
 static bool setup=false,removing=false;
 static const wchar_t *runKey=L"Software\\Microsoft\\Windows\\CurrentVersion\\Run",
@@ -192,7 +208,15 @@ static void toggle(Graphics& g,int x,int y,bool on){
 }
 struct Setup:View{
     Pic logo;
-    bool customizing=false;
+    bool customizing=false,extras=false;
+    int offer=-1;
+    bool detected[3]{};
+    bool found(int i)const{return i>=videoPack&&i<=mediaPack&&detected[i-videoPack];}
+    void suggest(int i){
+        offer=i;
+        if(prior[i]||found(i))done=true;
+        else selected[i]=true;
+    }
     int focusId=-1,lastPack=-2;
     float entrance=1,fill=0;
     ULONGLONG entered=0,lastTick=0;
@@ -209,13 +233,16 @@ struct Setup:View{
     DWORD keys[_countof(Keys::list)]{},original[_countof(Keys::list)]{};
     void init(){
         start=startup();
+        if(removing)return;
+        detected[0]=!findTool(dest,L"yt-dlp").empty();
+        detected[2]=mediaPair(findTool(dest,L"ffmpeg"));
         if(setup)for(int i=0;i<int(_countof(keys));++i){
             auto& entry=Keys::list[i];
             DWORD value=0,n=4;
             auto name=Keys::name(entry.id);
             if(RegGetValueW(HKEY_CURRENT_USER,AppPaths::key,name.c_str(),RRF_RT_REG_DWORD,nullptr,&value,&n)&&
                RegGetValueW(HKEY_CURRENT_USER,AppPaths::legacy,name.c_str(),RRF_RT_REG_DWORD,nullptr,&value,&n))
-                value=entry.initial|Keys::disabled;
+                value=Keys::freshValue(entry);
             keys[i]=original[i]=value;
         }
         for(int i=0;i<int(catalog.size());i++)prior[i]=selected[i]=installed(catalog[i]);
@@ -251,6 +278,7 @@ struct Setup:View{
             registry(unKey,L"UninstallString",quoted(dest/L"Oryn.Packs.exe")+L" --uninstall");
             registry(unKey,L"ModifyPath",quoted(dest/L"Oryn.Packs.exe")+L" --manage");
         }
+        if(offer>=0){progress=100;return;}
         if(start)registry(runKey,L"Oryn",quoted(dest/L"Oryn.exe")+L" --quiet");
         else if(startup())RegDeleteKeyValueW(HKEY_CURRENT_USER,runKey,L"Oryn");
         progress=100;
@@ -267,8 +295,8 @@ struct Setup:View{
         auto action=[&](int id,Str label,int y,bool primary){
             Rect r(mid-146,y,292,primary?46:38);
             hits.emplace_back(r,id);
-            if(primary||hover==id)roundBox(g,r,10,primary?(hover==id?(light?Color(255,65,73,188):Color(255,162,221,255)):tint):Color(22,134,152,246));
-            text(g,label,r,15,primary?bg:hover==id?ink:muted,true,true);
+            if(primary)roundBox(g,r,10,hover==id?(light?Color(255,65,73,188):Color(255,162,221,255)):tint);
+            text(g,label,r,15,primary?bg:hover==id?tint:muted,true,true);
         };
         int top=222+int(10*(1-t));
         center(failed?L"Setup paused":done?L"Oryn is ready":working?L"Installing Oryn":L"Welcome to Oryn",top,48,32,ink,true);
@@ -308,19 +336,66 @@ struct Setup:View{
             Str summary=bytes?sizeText(bytes)+L" download":L"";
             if(removed)summary+=(bytes?Str(L"   "):Str())+L"Remove "+to_wstring(removed)+(removed==1?L" pack":L" packs");
             center(summary,337,24,13,muted);
-            action(24,L"Install Oryn",376,true);
+            action(24,L"Continue",376,true);
             action(26,L"Customize installation",434,false);
         }
     }
     void draw(Graphics& g)override{
         if(setup)tint=light?Color(255,53,61,161):Color(255,131,208,255);
-        if(setup&&(!customizing||working||done||!failure.empty()))welcome(g);
+        if(offer>=0)prompt(g);
+        else if(extras&&!working&&!done&&failure.empty())general(g);
+        else if(setup&&(!customizing||working||done||!failure.empty()))welcome(g);
         else options(g);
         for(auto& item:hits)if(item.second==focusId){
             auto r=item.first;
             Pen outline(tint,1.5f);
             g.DrawRectangle(&outline,r.X-2,r.Y-2,r.Width+4,r.Height+4);
         }
+    }
+    void prompt(Graphics& g){
+        Str title=done?L"Ready to use":working?L"Installing":failure.empty()?L"Install "+packName(offer)+L"?":L"Download paused";
+        text(g,title,{24,26,W-48,34},19,ink,true);
+        Str message=done?packName(offer)+L" is ready. Try your action again.":working?
+            (cancelled?L"Cancelling...":packName(offer)+L"   "+to_wstring(progress.load())+L"%"):
+            failure.empty()?purpose(offer)+L"\n"+sizeText(packBytes(offer))+L" download":failure;
+        text(g,message,{24,64,W-48,78},14,muted,false,false,true);
+        if(working){
+            int width=(W-48)*progress.load()/100;
+            roundBox(g,{24,147,W-48,4},2,panel);
+            if(width>=4)roundBox(g,{24,147,width,4},2,tint);
+        }
+        if(!done)btn(g,25,working?L"Cancel":L"Not now",{W-230,H-54,96,34});
+        if(!working)btn(g,24,done?L"Done":failure.empty()?L"Install":L"Retry",{W-124,H-54,100,34},true);
+    }
+    void general(Graphics& g){
+        hits.emplace_back(Rect(14,17,42,42),27);
+        Pen back(hover==27?tint:ink,1.8f);
+        g.DrawLine(&back,39,31,32,38);g.DrawLine(&back,32,38,39,45);
+        text(g,L"Tools and startup",{60,16,W-85,44},21,ink,true);
+        text(g,L"Optional. You can add these later in Settings.",{25,65,W-50,25},14,muted);
+        int top=105;
+        for(int i:{videoPack,mediaPack,speechPack}){
+            bool ready=prior[i]||found(i);
+            if(!ready){
+                hits.emplace_back(Rect(14,top,W-28,76),100+i);
+
+                toggle(g,W-60,top+12,selected[i]);
+            }
+            text(g,packName(i),{25,top+3,254,34},15,hover==100+i?tint:ink,true);
+            text(g,ready?(prior[i]?L"Installed":L"Detected"):sizeText(packBytes(i)),
+                {W-163,top+4,92,32},13,ready?tint:muted,false,true);
+            text(g,purpose(i),{25,top+34,W-50,27},14,muted);
+            top+=80;
+        }
+        Pen rule(panel);g.DrawLine(&rule,24,top,W-24,top);
+        hits.emplace_back(Rect(14,top+7,W-28,54),190);
+        text(g,L"Launch at sign-in",{25,top+10,W-94,46},15,ink,true);
+        toggle(g,W-60,top+24,start);
+        g.DrawLine(&rule,24,H-72,W-24,H-72);
+        uint64_t total=0;
+        for(int i=0;i<int(catalog.size());i++)if(selected[i]&&!prior[i])total+=packBytes(i);
+        text(g,total?sizeText(total)+L" download":L"No extra downloads",{24,H-62,W-180,48},14,muted);
+        btn(g,24,L"Install Oryn",{W-153,H-56,130,39},true);
     }
     void options(Graphics& g){
         if(!setup&&!logo){
@@ -348,17 +423,18 @@ struct Setup:View{
             return;
         }
         Str tabs[]={L"Recognition",L"Translation",L"General",L"Shortcuts"};
-        int tabsCount=setup?4:3,cell=(W-32)/tabsCount;
+        int tabsCount=3,cell=(W-32)/tabsCount;
         for(int i=0;i<tabsCount;i++){
-            Rect r(16+i*cell,85,cell-2,38);hits.emplace_back(r,10+i);
-            text(g,tabs[i],r,14,page==i?tint:hover==10+i?ink:muted,true,true);
-            if(page==i)roundBox(g,{r.X+15,124,cell-32,2},1,tint);
+            int tab=setup&&i==2?3:i;
+            Rect r(16+i*cell,85,cell-2,38);hits.emplace_back(r,10+tab);
+            text(g,tabs[tab],r,14,page==tab?tint:hover==10+tab?ink:muted,true,true);
+            if(page==tab)roundBox(g,{r.X+15,124,cell-32,2},1,tint);
         }
         int y=141;
         auto row=[&](int i,Str title,Str detail,bool on){
             int step=page==1?38:44;Rect r(14,y,W-28,step-1);if(i>=0)hits.emplace_back(r,100+i);
-            if(i>=0&&hover==100+i)roundBox(g,r,5,panel);
-            text(g,title,{25,y,248,step},15,ink);
+
+            text(g,title,{25,y,248,step},15,i>=0&&hover==100+i?tint:ink);
             text(g,detail,{W-161,y,91,step},13,muted,false,true);
             if(i>=0)toggle(g,W-60,y+(step-18)/2,on);
             else {Pen p(tint,2);g.DrawLine(&p,W-51,y+21,W-46,y+26);g.DrawLine(&p,W-46,y+26,W-37,y+16);}
@@ -369,13 +445,16 @@ struct Setup:View{
         for(int i=0;i<int(catalog.size());i++){
             auto& p=catalog[i];uint64_t bytes=0;for(auto& f:p.files)bytes+=f.bytes;
             if(selected[i]&&!prior[i]){total+=bytes;add++;}if(!selected[i]&&prior[i])del++;
-            if(page==(i<6?0:i+3<int(catalog.size())?1:2))row(i,p.title,prior[i]?(selected[i]?L"Installed":L"Remove"):sizeText(bytes),selected[i]);
+            if(page==(i<6?0:i<videoPack?1:2)){
+                bool external=found(i)&&!prior[i];
+                row(external?-1:i,packName(i),external?L"Detected":prior[i]?(selected[i]?L"Installed":L"Remove"):sizeText(bytes),selected[i]);
+            }
         }
         if(page==3)for(int i=0;i<int(_countof(keys));++i){
             int x=16+i/6*218,top=137+i%6*51;
             Rect r(x,top,214,49);hits.emplace_back(r,200+i);
-            if(hover==200+i)roundBox(g,r,5,panel);
-            text(g,Keys::list[i].title,{x+10,top+3,155,23},14,ink);
+
+            text(g,Keys::list[i].title,{x+10,top+3,155,23},14,hover==200+i?tint:ink);
             text(g,Keys::label(keys[i]),{x+10,top+24,155,21},12,muted);
             toggle(g,x+169,top+15,!(keys[i]&Keys::disabled));
         }
@@ -384,14 +463,17 @@ struct Setup:View{
         Str label=add?sizeText(total)+L" download":setup?L"Core included":L"No downloads";
         if(del)label+=L"    Remove "+to_wstring(del);
         text(g,label,{22,H-61,W-164,44},13,muted);
-        btn(g,24,setup?L"Install Oryn":L"Apply",{W-132,H-55,110,36},true);
+        btn(g,24,setup?L"Continue":L"Apply",{W-132,H-55,110,36},true);
     }
     void click(int id)override{
         if(id==25){close();return;}
         if(working)return;
-        if(setup&&(id==26||id==27)){customizing=id==26;enter();return;}
+        if(setup&&(id==26||id==27)&&!done&&failure.empty()){
+            if(extras)extras=false;else customizing=id==26;
+            enter();return;
+        }
         if(id==24){
-            if(!failure.empty()){failure.clear();focusId=-1;repaint();return;}
+            if(!failure.empty()){failure.clear();focusId=-1;if(offer<0){repaint();return;}}
             if(done){
                 if(setup&&(INT_PTR)ShellExecuteW(nullptr,L"open",(dest/L"Oryn.exe").c_str(),nullptr,nullptr,SW_SHOWNORMAL)<=32){
                     report(L"Could not open Oryn. Try opening it from the Start menu.");
@@ -399,6 +481,7 @@ struct Setup:View{
                 }
                 close();return;
             }
+            if(setup&&!extras){extras=true;focusId=hover=-1;KillTimer(h,2);repaint();return;}
             KillTimer(h,2);entrance=1;hover=-1;
             cancelled=false;progress=0;current=-1;working=true;fill=0;focusId=-1;
             entered=lastTick=GetTickCount64();
@@ -434,8 +517,8 @@ struct Setup:View{
             if(!IsIconic(h))repaint();
             return 0;
         }
-        if(m==WM_KEYDOWN&&setup){
-            if(w==VK_ESCAPE&&customizing&&!working&&!done&&failure.empty()){click(27);return 0;}
+        if(m==WM_KEYDOWN&&(setup||offer>=0)){
+            if(w==VK_ESCAPE&&(extras||customizing)&&!working&&!done&&failure.empty()){click(27);return 0;}
             if(w==VK_TAB&&!hits.empty()){
                 int count=int(hits.size()),step=GetKeyState(VK_SHIFT)<0?-1:1;
                 int at=step==1?-1:0;
@@ -481,12 +564,12 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR cmd,int){
             auto checks=home/L"checks";fs::create_directories(checks);ofstream log(checks/L"setup.log");
             ui.init();ui.W=464;ui.H=528;
             ui.customizing=setup;
-            for(int i=0;i<(setup?4:3);i++){
-                ui.hits.clear();ui.page=i;ui.selected[0]=ui.selected[6]=true;
+            for(int i=0;i<3;i++){
+                ui.hits.clear();ui.page=setup&&i==2?3:i;ui.selected[0]=ui.selected[6]=true;
                 auto pic=canvas(ui.W,ui.H);
                 {Graphics g(pic.get());g.Clear(bg);g.SetSmoothingMode(SmoothingModeAntiAlias);g.SetTextRenderingHint(TextRenderingHintClearTypeGridFit);ui.draw(g);}
                 savePic(pic,checks/(L"Setup"+to_wstring(i)+L".png"));
-                if(i==2)require(ui.hit(418,160)==114&&catalog[14].files[0].path==L"yt-dlp.exe",L"Video downloads option");
+                if(i==2&&setup)require(ui.hit(180,160)==200,L"Shortcut options");
                 if(i==1)for(int k=6;k<int(catalog.size())-3;++k)
                     require(ui.hit(418,160+38*(k-6))==100+k,L"Translation switch mapping");
             }
@@ -534,8 +617,14 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR cmd,int){
         }else
 #endif
         {
-            ui.init();if(string(cmd)=="--translation"){ui.page=1;ui.customizing=true;}
-            ui.create(removing?L"Oryn Uninstall":setup?L"Oryn Setup":L"Oryn Languages",464,removing?300:528);
+            ui.init();if(!setup&&string(cmd)=="--general")ui.page=2;
+            if(string(cmd)=="--translation"){ui.page=1;ui.customizing=true;}
+            if(!setup&&!removing){
+                if(string(cmd)=="--offer-video")ui.suggest(videoPack);
+                if(string(cmd)=="--offer-media")ui.suggest(mediaPack);
+                if(string(cmd)=="--offer-speech")ui.suggest(speechPack);
+            }
+            ui.create(removing?L"Oryn Uninstall":setup?L"Oryn Setup":ui.offer>=0?L"Oryn":L"Oryn Languages",464,removing?300:ui.offer>=0?226:528);
             if(setup){ui.entrance=ui.motion?0.f:1.f;ui.show();ui.enter();}
             ui.loop();
         }

@@ -36,7 +36,7 @@ issues and sorts reports by ring response. Hardware details are optional.
 
 ## Report a problem
 
-Right-click the Oryn tray icon and select **Report a problem**. The same
+Right-click the Oryn tray icon and select **Settings > About > Report a problem**. The same
 action is available in Oryn Benchmark. The draft includes your Windows
 build, screen resolution and display scale. Add steps to reproduce the
 problem and describe what you expected.

@@ -73,6 +73,22 @@ int wmain(int argc,wchar_t** argv){
         example[0]=example[1];if(Home::save(example))return 11;
         if(!Home::save(Home::defaults))return 12;
     }
+    // Exercise a hidden Settings window under the disposable profile.
+    if(!wcscmp(argv[2],L"write")){
+        AppearancePanel panel;
+        panel.window=CreateWindowW(L"STATIC",L"",WS_POPUP,32,48,1072,514,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
+        if(!panel.window)return 41;
+        panel.canvas.rows=514;
+        panel.rememberPosition();
+        panel.toggleRail();panel.railFrame(true);
+        RECT bounds{};GetWindowRect(panel.window,&bounds);
+        if(bounds.right-bounds.left!=panel.w+panel.narrow||panel.railTime)return 42;
+        DestroyWindow(panel.window);panel.window=nullptr;
+    }else{
+        DWORD compact=0,bytes=sizeof compact;AppearancePanel::Placement placement{};
+        if(!placement.read()||!placement.screen.resolve(nullptr)||
+            RegGetValueW(HKEY_CURRENT_USER,Appearance::key,L"SettingsCompact",RRF_RT_REG_DWORD,nullptr,&compact,&bytes)||compact!=1)return 43;
+    }
     RegOverridePredefKey(HKEY_CURRENT_USER,nullptr);RegCloseKey(root);
     return 0;
 }

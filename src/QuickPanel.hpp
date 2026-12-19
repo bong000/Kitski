@@ -13,7 +13,7 @@ static wstring menu(int id,LPCWSTR title){
     auto keys=hint(id);return keys.empty()?wstring(title):wstring(title)+L"\t"+keys;
 }
 static void start(){
-    // Existing profiles keep their established shortcuts. Fresh profiles opt in.
+    // Existing profiles keep their established shortcuts. New profiles start with only the ring enabled.
     DWORD old=0,n=4;
     bool upgrading=RegGetValueW(HKEY_CURRENT_USER,Appearance::key,L"Appearance",RRF_RT_REG_DWORD,nullptr,&old,&n)==ERROR_SUCCESS;
     bool conflict=false;
@@ -21,7 +21,7 @@ static void start(){
         e.value=read(e);
         n=4;
         if(RegGetValueW(HKEY_CURRENT_USER,Appearance::key,name(e.id).c_str(),RRF_RT_REG_DWORD,nullptr,&old,&n)!=ERROR_SUCCESS){
-            if(!upgrading)e.value|=disabled;
+            if(!upgrading)e.value=freshValue(e);
             RegSetKeyValueW(HKEY_CURRENT_USER,Appearance::key,name(e.id).c_str(),REG_DWORD,&e.value,sizeof e.value);
         }
         if(e.value&disabled)continue;
@@ -109,18 +109,18 @@ struct Panel {
         constexpr auto close="M5 5L19 19M19 5L5 19";
         p.symbol(outline(L"Keys"),28,29,.92f,accent);
         text(L"Shortcuts",50,29,210,ink);
-        if(hot==1)dot(332,29,14,ink,.1f);
-        p.symbol(close,332,29,.72f,hot==1?ink:sub);
+        if(p.look.highlight&&hot==1)dot(332,29,14,ink,.1f);
+        p.symbol(close,332,29,.72f,hot==1?accent:sub);
         pill(18,52,324,1,0,ink,.12f);
         int n=count();
         for(int j=0;j<rows&&j+scroll<n;j++){
             int i=scroll+j;float y=top+rowHeight()*(j+.5f);
             auto& e=Keys::list[i];
-            if(i==listen||hot==100+i||hot==200+i)pill(10,y-17,340,34,7,ink,.06f);
+            if(p.look.highlight&&(i==listen||hot==100+i||hot==200+i))pill(10,y-17,340,34,7,ink,.06f);
             text(e.title,21,y,131,ink);
             bool failed=!e.active&&!(e.value&Keys::disabled);
-            auto c=i==listen?accent:failed?ColorF(0xff877e):sub;
-            pill(156,y-13,139,26,6,i==listen?accent:ink,i==listen?.16f:.055f);
+            auto c=i==listen||hot==100+i||hot==200+i?accent:failed?ColorF(0xff877e):sub;
+            if(p.look.highlight)pill(156,y-13,139,26,6,i==listen?accent:ink,i==listen?.16f:.055f);
             text(i==listen?L"Press shortcut":Keys::label(e.value),165,y,127,c);
             pill(307,y-9,34,18,9,e.active?accent:sub,e.active?1.f:.52f);
             dot(e.active?332:316,y,6,e.active?p.base:ink);

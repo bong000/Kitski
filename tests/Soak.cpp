@@ -19,7 +19,7 @@ int main(int argc,char** argv){
             a.track.stamp=GetTickCount64();a.loading=false;a.mode=Music::Card;a.width=360;a.height=142;
             a.scale=1;a.p.surface(360,142);a.p.scale=1;
             for(int i=0;i<6;++i){render();a.draw();palette.query=i%2?L"voice notes":L"capture";palette.collect();}
-            auto m=TrayMenu::build(TrayMenu::Main);DestroyMenu(m);
+            auto m=TrayMenu::build();DestroyMenu(m);
             ++cycles;
         }
         GdiFlush();PROCESS_MEMORY_COUNTERS_EX mem{};DWORD count=0;auto p=GetCurrentProcess();

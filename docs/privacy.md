@@ -31,6 +31,7 @@ Browser actions read the current page address, title, or selected text when you 
 
 ## When Oryn uses the network
 
+- **Update checks:** Oryn requests the latest release header from GitHub once a day. You can turn off automatic checks in **Settings > About**.
 - **Video downloads:** Once you confirm the link and destination, yt-dlp contacts the video site and its media hosts.
 - **Component downloads:** Setup downloads optional packs over HTTPS and
   verifies each download against its expected SHA-256 digest.

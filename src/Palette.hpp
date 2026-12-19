@@ -170,6 +170,7 @@ struct Palette {
         add(L"QuickRecord",L"Quick Record",L"Capture",L"Capture",L"screen record recording video clip screencast microphone");
         add(L"SmartCapture",L"Smart Capture",L"SmartCapture",L"Screen",L"recognize calculate prices measurements links email");
         add(L"TableCapture",L"Copy table",L"Pages",L"Screen",L"extract spreadsheet excel cells tsv");
+        add(L"Settings",L"Settings",L"Settings",L"Oryn",L"preferences options configuration startup components");
         add(L"BaseCurrency",L"Base currency",L"Tools",L"Settings",L"settings home money exchange prices");
         add(L"ReadScreen",L"Copy text from screen",L"OCR",L"Capture",L"ocr grab words extract recognize scan read text screenshot image picture copy words");
         add(L"ReadQR",L"Scan QR code",L"Scan",L"Capture",L"read qr");
@@ -361,7 +362,7 @@ struct Palette {
         for(int j=int(offset);j<offset+limit&&j<int(rows.size());j++){
             auto& r=rows[j];bool picked=j==selected;
             float cy=t+80+roundf(44*(j-offset));
-            if(picked)rt->FillRoundedRectangle(RoundedRect(RectF(19,cy-20,341,cy+20),7,7),p.color(p.ink,(p.light?.07f:.10f)*a));
+            if(picked&&(p.look.highlight||p.contrast))rt->FillRoundedRectangle(RoundedRect(RectF(19,cy-20,341,cy+20),7,7),p.color(p.ink,(p.light?.07f:.10f)*a));
             if(r.op==L"Calculation"){
                 auto ink=p.color(p.accent,a);
                 for(float dy:{-2.5f,2.5f})rt->DrawLine(Point2F(31,cy+dy),Point2F(44,cy+dy),ink,1.7f);
@@ -369,7 +370,7 @@ struct Palette {
                 float mid=r.detail.empty()?cy:cy-8;
                 auto font=r.title.size()>23?resultFont.Get():inputFont.Get();
                 rt->DrawText(r.title.data(),UINT32(r.title.size()),font,RectF(59,mid-14,right,mid+14),
-                            p.color(p.ink,a*(answer.valid?1.f:.68f)),D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                            p.color(picked?p.accent:p.ink,a*(answer.valid?1.f:.68f)),D2D1_DRAW_TEXT_OPTIONS_CLIP);
                 if(!r.detail.empty()){
                     auto& detail=r.detail;
                     rt->DrawText(detail.data(),UINT32(detail.size()),resultFont.Get(),RectF(59,cy+1,299,cy+21),
@@ -379,7 +380,7 @@ struct Palette {
                 continue;
             }
             p.symbol(outline(r.icon),38,cy,.81f,picked?p.accent:p.ink,a);
-            rt->DrawText(r.title.data(),UINT32(r.title.size()),resultFont.Get(),RectF(59,cy-19,240,cy+19),p.color(p.ink,a),D2D1_DRAW_TEXT_OPTIONS_CLIP);
+            rt->DrawText(r.title.data(),UINT32(r.title.size()),resultFont.Get(),RectF(59,cy-19,240,cy+19),p.color(picked?p.accent:p.ink,a),D2D1_DRAW_TEXT_OPTIONS_CLIP);
             p.label(r.detail,285,cy,p.ink,100,a*(picked?.8f:.56f));
         }
         rt->PopAxisAlignedClip();

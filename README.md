@@ -18,13 +18,12 @@ Select a file for relevant actions, or start typing to find a tool.</p>
 
 ## Get started
 
-1. **Install Oryn.** Open `Oryn-Setup.exe` and select **Install Oryn**. See the [setup guide](docs/setup.md) for other options.
-2. **Open the ring.** Click the Oryn icon in the system tray.
+1. **Install Oryn.** Open `Oryn-Setup.exe`, select **Continue**, choose optional tools, then select **Install Oryn**. See the [setup guide](docs/setup.md) for other options.
+2. **Open the ring.** Press **Ctrl+Alt+Space** or click the Oryn icon in the system tray.
 3. **Start a timer.** Type `timer`, press **Enter**, set a duration, and press **Space**. Select the minimize icon to dock the clock. Hover over it to check the time left.
 
-To open the ring from the keyboard, right-click the tray icon and select
-**Settings > Shortcuts**. Enable **Oryn ring** to use **Ctrl+Alt+Space** or
-choose your own shortcut.
+To change or disable the shortcut, right-click the tray icon and select
+**Settings > Shortcuts > Oryn ring**.
 
 To [calculate in Search](docs/setup.md#calculate-in-search), open the ring and type
 `15% of 840`, `180 cm in ft`, or `100 USD to GBP`. Press **Enter** to copy the answer.
@@ -33,10 +32,8 @@ To [calculate in Search](docs/setup.md#calculate-in-search), open the ring and t
 <details>
 <summary><strong>Choose optional components during setup</strong></summary>
 
-<p align="center"><img src="assets/screenshots/installer.png" alt="Oryn installer with Install Oryn and Customize installation options" width="390"></p>
-
-Select **Customize installation** to add languages, offline transcription,
-or FFmpeg for video recording and media conversion. You can also
+Choose **Customize installation** for recognition, translation and shortcuts.
+Both setup paths offer video downloads, FFmpeg, offline transcription and launch at sign-in. You can also
 [add components later](docs/setup.md#add-or-remove-components).
 
 </details>
@@ -109,14 +106,14 @@ In our Windows x64 tests, the Bubble ring opened in **146 ms** and Oryn used
 [Run the benchmark on your PC](docs/Benchmarking.md) or
 [browse community results](https://github.com/bong000/Oryn/issues?q=is%3Aissue%20in%3Atitle%20%22Oryn%20Benchmark%22%20-%22Bug%22).
 
-To report a problem, right-click the Oryn tray icon and select **Report a problem**.
+To report a problem, right-click the Oryn tray icon and select **Settings > About > Report a problem**.
 You can also [open an issue on GitHub](https://github.com/bong000/Oryn/issues/new/choose).
 
 ## Privacy
 
 **Clipboard history is on by default.** Recent items stay in memory until
 you clear them or quit Oryn. To pause collection, right-click the tray icon
-and turn off **Clipboard > Background clipboard history**.
+and turn off **Settings > Features > Clipboard > Background clipboard history**.
 
 Oryn uses Windows data protection for starred clipboard items, saved
 signatures, notes, and voice clips. Installed translation models run locally.

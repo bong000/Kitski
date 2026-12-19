@@ -15,7 +15,7 @@ the saved location. Drag the tab to save a new location.
 ## Take notes
 
 Open **Notes** at the top of the default ring, search for `notes`, or select
-**Tools > Notes** in the tray. Start typing. Oryn saves your changes locally
+**Settings > Features > Notes > Open Notes**. Start typing. Oryn saves your changes locally
 and uses the first nonblank line as the tab title.
 
 | Task | Action |
@@ -82,7 +82,7 @@ alarms on startup. Keep Oryn running and your PC awake for an on-time alert.
 
 ## Keep the display awake
 
-Search for **Stay awake** or select **Tools > Keep awake** in the tray.
+Search for **Stay awake**.
 Oryn asks Windows to keep the display and computer awake during inactivity.
 Search for **Allow sleep**, toggle the tray option again, or quit Oryn to
 return to normal power settings.

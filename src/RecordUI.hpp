@@ -42,7 +42,7 @@ struct Review:Look {
             if(GetSaveFileNameW(&d)&&file!=Path(name))require(CopyFileW(file.c_str(),name,FALSE),L"Could not save that copy.");
         }
         if(id==124){
-            require(fs::exists(home/L"speech/whisper-cli.exe")&&fs::exists(home/L"speech/base.bin"),L"Install Offline transcription under Languages and components > General.");
+            require(fs::exists(home/L"speech/whisper-cli.exe")&&fs::exists(home/L"speech/base.bin"),Components::speech);
             failure.clear();words.clear();cancelled=false;
             task=thread([this]{
                 try{

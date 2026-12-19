@@ -17,6 +17,7 @@ struct AppearancePanel {
     void invalidate(){cached=false;if(window)InvalidateRect(window,nullptr,FALSE);}
     static constexpr DWORD style=Flow::frameStyle;
     void transition(bool close){
+        if(railTime)railFrame(true);
         if(close&&IsIconic(window)){DestroyWindow(window);return;}
         if(exiting)return;
         BOOL enabled=TRUE;SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION,0,&enabled,0);
@@ -43,7 +44,7 @@ struct AppearancePanel {
     }
     Appearance prefs=Appearance::read();
     Painter canvas,preview;
-    ComPtr<IDWriteTextFormat> body,heading;
+    ComPtr<IDWriteTextFormat> body,heading,small;
     ComPtr<ID2D1Bitmap> scene,examples[Appearance::Solid],overlay;
     std::vector<DWORD> wave;
     float dpi=1;
@@ -51,6 +52,7 @@ struct AppearancePanel {
     bool drag=false,disabled=false;
     #include "AccentEditor.hpp"
     #include "HomeEditor.hpp"
+    #include "Settings.hpp"
     // Generate the full-resolution backdrop once per panel. The two waves share
     // column and row factors so each pixel can interpolate the falloff.
     struct BackdropRows {
@@ -80,16 +82,24 @@ struct AppearancePanel {
         auto props=BitmapProperties(PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,D2D1_ALPHA_MODE_PREMULTIPLIED));
         b.Reset();return SUCCEEDED(canvas.rt->CreateBitmap(SizeU(width,height),data,width*4,props,&b));
     }
-    bool init(UINT resolution,bool home=false){
-        editing=home;
+    bool init(UINT resolution,int requested=Look){
+        page=requested; editing=page==HomePage;
         dpi=resolution/96.f;
-        if(!canvas.init()||!canvas.surface(MulDiv(w,resolution,96),MulDiv(h,resolution,96))||!preview.init()||!preview.resize(resolution))return false;
+        if(!canvas.init()||!canvas.surface(MulDiv(total,resolution,96),MulDiv(h,resolution,96)))return false;
         auto font=[&](ComPtr<IDWriteTextFormat>& f,float size,DWRITE_FONT_WEIGHT weight){
             if(FAILED(canvas.dw->CreateTextFormat(L"Segoe UI",nullptr,weight,DWRITE_FONT_STYLE_NORMAL,DWRITE_FONT_STRETCH_NORMAL,size,L"en-us",&f)))return false;
             f->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);return true;
         };
         if(!font(body,15,DWRITE_FONT_WEIGHT_NORMAL)||!font(heading,21,DWRITE_FONT_WEIGHT_SEMI_BOLD))return false;
-        return assets();
+        if(!font(small,13.5f,DWRITE_FONT_WEIGHT_NORMAL))return false;
+        canvas.originX=rail;
+        preview.theme(prefs);
+        readOptions();
+        return !hasPreview()||loadPreview();
+    }
+    bool loadPreview(){
+        if(!preview.rt&&!preview.init())return false;
+        return preview.resize(UINT(dpi*96+.5f))&&assets();
     }
     bool assets(){
         std::vector<DWORD> pixels(456*h);wave.resize(360*360);
@@ -122,17 +132,20 @@ struct AppearancePanel {
         }
         preview.theme(prefs);
         disabled=preview.systemOpaque||prefs.reduced||prefs.style==Appearance::Solid;
-        preview.prepare(wave.data());preview.begin(true);
+        preview.prepare(wave.data());return drawRing();
+    }
+    bool drawRing(){
+        preview.begin(true);
         for(int i=0;i<8;i++){
             auto& tool=Home::catalog[layout[i]];
             // Show the hover accent on the top slot in the material preview.
-            preview.item(i,8,tool.icon,tool.title,i==(editing?chosen:0)?1.f:0.f);
+            preview.item(i,8,tool.icon,tool.title,i==(editing?chosen:0)||(editing&&hot==10+i)?1.f:0.f);
         }
         preview.center(L"",L"");GdiFlush();
         return bitmap(overlay,preview.bits,preview.side,preview.side);
     }
     void draw(){
-        drawOnce();if(canvas.recovered&&assets())drawOnce();
+        drawOnce();if(canvas.recovered){scene.Reset();overlay.Reset();for(auto& im:examples)im.Reset();if(!hasPreview()||assets())drawOnce();}
     }
     void drawOnce(){
         auto rt=canvas.rt.Get();
@@ -140,7 +153,11 @@ struct AppearancePanel {
         if(preview.light){fg=ColorF(0x101923);muted=ColorF(0x445063);accent=ColorF(0x00539f);dim=ColorF(0x586577);}
         accent=preview.accent;
         canvas.scale=dpi;
-        rt->BeginDraw();rt->SetTransform(Matrix3x2F::Scale(dpi,dpi));rt->Clear(ColorF(prefs.surfaceRGB(preview.light),prefs.surfaceAlpha(preview.light,acrylic)));
+        rt->BeginDraw();rt->SetTransform(canvas.transform());
+        rt->Clear(preview.contrast?preview.base:ColorF(prefs.surfaceRGB(preview.light),prefs.surfaceAlpha(preview.light,acrylic)));
+        if(preview.contrast){fg=preview.ink;muted=fg;}
+        drawSettings(fg,muted,accent);
+        if(!hasPreview()){canvas.end();return;}
         auto text=[&](wstring s,float x,float y,ColorF c,bool big=false){
             rt->DrawText(s.data(),UINT32(s.size()),big?heading.Get():body.Get(),RectF(x,y-17,410,y+17),canvas.color(c));
         };
@@ -150,8 +167,8 @@ struct AppearancePanel {
         rt->DrawBitmap(overlay.Get(),RectF(472,77,832,437));
         for(int i=0;i<2;++i){
             float x=856-i*38.f;
-            if(hot==90+i)rt->FillEllipse(Ellipse(Point2F(x,21),14,14),canvas.color(ColorF(0xffffff),.18f));
-            canvas.symbol(i?"M5 12L19 12":"M5 5L19 19M19 5L5 19",x,21,.72f,ColorF(0xffffff));
+
+            canvas.symbol(i?"M5 12L19 12":"M5 5L19 19M19 5L5 19",x,21,.72f,hot==90+i?accent:ColorF(0xffffff));
         }
         if(editing){drawEditor();canvas.end();return;}
         text(L"Home ring",302,40,hot==9||focusId==9?fg:accent);
@@ -207,6 +224,7 @@ struct AppearancePanel {
     }
     int hit(float x,float y){
         if(y<38&&x>=799)return x<837?91:90;
+        if(x<0||!hasPreview())return settingsHit(x,y);
         if(editing)return editorHit(x,y);
         if(y>=16&&y<63&&x>=292&&x<404)return 9;
         if(x<22||x>402)return -1;
@@ -285,26 +303,26 @@ struct AppearancePanel {
         if(msg==WM_DPICHANGED){
             RECT bounds=*(RECT*)l;
             UINT next=HIWORD(wParam);
-            if(p->canvas.surface(MulDiv(w,next,96),MulDiv(h,next,96))&&p->preview.resize(next)){
-                p->dpi=next/96.f;p->update(true);
-                RECT r{0,0,MulDiv(w,next,96),MulDiv(h,next,96)};
+            if(p->canvas.surface(MulDiv(total,next,96),MulDiv(h,next,96))&&(!p->scene||p->preview.resize(next))){
+                p->dpi=next/96.f;if(p->scene)p->update(true);
+                RECT r{0,0,MulDiv(w+p->rail,next,96),MulDiv(h,next,96)};
                 SetWindowPos(hwnd,nullptr,bounds.left,bounds.top,r.right-r.left,r.bottom-r.top,SWP_NOZORDER|SWP_NOACTIVATE);
                 p->invalidate();
             }
             return 0;
         }
-        float x=GET_X_LPARAM(l)/p->dpi,y=GET_Y_LPARAM(l)/p->dpi;
+        float x=GET_X_LPARAM(l)/p->dpi-p->rail,y=GET_Y_LPARAM(l)/p->dpi;
         int id=p->hit(x,y);
         switch(msg){
         // A standard top-level frame gives DWM a taskbar target. Keep our
         // edge-to-edge client but never change the region during minimization.
-        case WM_SYSKEYDOWN:if(wParam==VK_F4){PostMessageW(hwnd,WM_CLOSE,0,0);return 0;}break;
         case WM_NCCALCSIZE:return 0;
         case WM_NCACTIVATE:return DefWindowProcW(hwnd,msg,wParam,-1);
         case WM_SYSCOMMAND:
             if((wParam&0xfff0)==SC_SIZE)return 0;
             if((wParam&0xfff0)==SC_MINIMIZE){
                 if(p->exiting)return 0;
+                if(p->railTime)p->railFrame(true);
                 p->hot=-1;
                 if(p->moving){
                     DockMotion::end(hwnd,71);p->moving=false;p->visibility=1;
@@ -313,14 +331,20 @@ struct AppearancePanel {
                 p->invalidate();UpdateWindow(hwnd);
             }
             break;
-        case WM_ENTERSIZEMOVE:p->flow.linked=false;break;
+        case WM_ENTERSIZEMOVE:if(p->railTime)p->railFrame(true);p->flow.linked=false;break;
+        case WM_EXITSIZEMOVE:p->rememberPosition();break;
         case WM_CLOSE:p->transition(true);return 0;
-        case WM_TIMER:if(wParam==71){p->step();return 0;}break;
+        case WM_TIMER:if(wParam==72){if(p->railTime)p->railFrame();return 0;}if(wParam==71){p->step();return 0;}break;
         case WM_NCHITTEST:{
             POINT pt{GET_X_LPARAM(l),GET_Y_LPARAM(l)};ScreenToClient(hwnd,&pt);
-            float px=pt.x/p->dpi,py=pt.y/p->dpi;
-            return px>=424&&p->hit(px,py)<0?HTCAPTION:HTCLIENT;
+            float px=pt.x/p->dpi-p->rail,py=pt.y/p->dpi;
+            return (py<58||(p->hasPreview()&&px>=424))&&p->hit(px,py)<0?HTCAPTION:HTCLIENT;
         }
+        case WM_ACTIVATE:
+            if(LOWORD(wParam)==WA_INACTIVE)p->listening=-1;
+            else p->readOptions();
+            p->invalidate();break;
+        case Updates::done:p->invalidate();return 0;
         case WM_ERASEBKGND:return 1;
         case WM_PAINT:{
             PAINTSTRUCT ps;HDC dc=BeginPaint(hwnd,&ps);
@@ -332,16 +356,18 @@ struct AppearancePanel {
             if(p->colorDrag){p->sampleColor(x,y);return 0;}
             if(p->drag)p->slide(int(roundf((x-35)/3.54f)));
             if(p->hot!=id){
-                p->hot=id;p->invalidate();
+                bool refresh=p->editing&&((id>=10&&id<18)||(p->hot>=10&&p->hot<18));
+                p->hot=id;if(refresh)p->drawRing();p->invalidate();
                 TRACKMOUSEEVENT e{sizeof(e),TME_LEAVE,hwnd,0};TrackMouseEvent(&e);
             }
             if(id>=0)SetCursor(LoadCursor(nullptr,IDC_HAND));
             return 0;
-        case WM_MOUSELEAVE:p->hot=-1;p->invalidate();return 0;
+        case WM_MOUSELEAVE:p->hot=-1;if(p->editing)p->drawRing();p->invalidate();return 0;
         case WM_LBUTTONDOWN:
             if(id==90){p->transition(true);return 0;}
             if(id==91){PostMessageW(hwnd,WM_SYSCOMMAND,SC_MINIMIZE,0);return 0;}
             p->focusId=-1;
+            if(id>=1000||!p->hasPreview()){p->settingsAction(id);return 0;}
             if(p->editing){
                 if(id>=10&&id<18){p->grab=id;SetCapture(hwnd);}
                 p->editAction(id);return 0;
@@ -364,7 +390,23 @@ struct AppearancePanel {
             }else if(p->drag)ReleaseCapture();
             return 0;
         case WM_CAPTURECHANGED:p->colorDrag=0;p->grab=-1;if(p->drag){p->drag=false;p->commit();}return 0;
-        case WM_KEYDOWN:{
+        case WM_SYSKEYDOWN:case WM_KEYDOWN:{
+            if(p->listening>=0){if(!(l&(1LL<<30)))p->bindKey(UINT(wParam));return 0;}
+            if(msg==WM_SYSKEYDOWN){if(wParam==VK_F4)PostMessageW(hwnd,WM_CLOSE,0,0);else break;return 0;}
+            if(wParam=='B'&&GetKeyState(VK_CONTROL)<0){if(!(l&(1LL<<30)))p->toggleRail();return 0;}
+            if(wParam==VK_TAB&&GetKeyState(VK_CONTROL)<0){
+                p->navigate((p->page+(GetKeyState(VK_SHIFT)<0?6:1))%7);return 0;
+            }
+            if(!p->hasPreview()){
+                if(wParam==VK_ESCAPE){p->transition(true);return 0;}
+                if(wParam==VK_TAB||wParam==VK_DOWN||wParam==VK_UP){
+                    auto& list=p->controls;int count=int(list.size());if(!count)return 0;
+                    bool back=wParam==VK_UP||(wParam==VK_TAB&&GetKeyState(VK_SHIFT)<0);
+                    int i=back?0:-1;for(int j=0;j<count;j++)if(list[j].id==p->focusId)i=j;
+                    p->focusId=list[(i+(back?count-1:1))%count].id;p->invalidate();
+                }else if((wParam==VK_RETURN||wParam==VK_SPACE)&&p->focusId>=0&&!(l&(1LL<<30)))p->settingsAction(p->focusId);
+                return 0;
+            }
             if(p->picking){p->colorKey(wParam);return 0;}
             if(p->editing){p->editKey(wParam);return 0;}
             auto& f=p->focusId;
@@ -384,20 +426,31 @@ struct AppearancePanel {
             }
             return 0;
         }
-        case WM_THEMECHANGED:case WM_SETTINGCHANGE:p->acrylic=Flow::material(hwnd,p->prefs);p->update(true);p->invalidate();return 0;
-        case WM_NCDESTROY:DockMotion::end(hwnd,71);SetWindowLongPtrW(hwnd,GWLP_USERDATA,0);if(p->owned)delete p;break;
+        case WM_THEMECHANGED:case WM_SETTINGCHANGE:p->acrylic=Flow::material(hwnd,p->prefs);if(p->scene)p->update(true);else p->preview.theme(p->prefs);p->invalidate();return 0;
+        case WM_NCDESTROY:DockMotion::end(hwnd,72);DockMotion::end(hwnd,71);SetWindowLongPtrW(hwnd,GWLP_USERDATA,0);if(p->owned)delete p;break;
         }
         return DefWindowProcW(hwnd,msg,wParam,l);
     }
 };
-static void appearanceWindow(bool home){
+static bool settingsCapture(int id){
+    HWND h=GetForegroundWindow();
+    if(!h||GetWindowThreadProcessId(h,nullptr)!=GetCurrentThreadId()||
+       (WNDPROC)GetClassLongPtrW(h,GCLP_WNDPROC)!=AppearancePanel::proc)return false;
+    auto p=(AppearancePanel*)GetWindowLongPtrW(h,GWLP_USERDATA);
+    if(!p||p->listening<0)return false;
+    auto& entry=Keys::list[p->listening];
+    p->warning=Keys::change(entry,(Keys::get(id).value&~Keys::disabled)|(entry.value&Keys::disabled));
+    if(p->warning.empty())p->listening=-1;
+    p->invalidate();return true;
+}
+static void settingsWindow(int section){
     constexpr auto cls=L"Oryn.Appearance";
     if(HWND current=FindWindowW(cls,nullptr)){
         auto panel=GetWindowThreadProcessId(current,nullptr)==GetCurrentThreadId()?
             (AppearancePanel*)GetWindowLongPtrW(current,GWLP_USERDATA):nullptr;
         if(panel&&panel->exiting)DestroyWindow(current);
         else{
-            if(panel)panel->editor(home);
+            if(panel)panel->navigate(section);
             ShowWindow(current,SW_RESTORE);SetForegroundWindow(current);return;
         }
     }
@@ -405,18 +458,30 @@ static void appearanceWindow(bool home){
     wc.hCursor=LoadCursor(nullptr,IDC_ARROW);wc.hIcon=orbitIcon();wc.lpfnWndProc=AppearancePanel::proc;
     RegisterClassW(&wc);
     POINT pt;GetCursorPos(&pt);auto monitor=MonitorFromPoint(pt,MONITOR_DEFAULTTONEAREST);
+    AppearancePanel::Placement pos{};
+    auto saved=pos.read()?pos.screen.resolve(nullptr):nullptr;
+    if(saved)monitor=saved;
     MONITORINFO mi{sizeof(mi)};GetMonitorInfoW(monitor,&mi);auto work=mi.rcWork;
-    UINT dpi=std::min<UINT>(monitorDpi(monitor),std::max(72L,std::min((work.right-work.left-18)*96/880,(work.bottom-work.top-18)*96/514)));
+    UINT dpi=std::min<UINT>(monitorDpi(monitor),std::max(72L,std::min((work.right-work.left-18)*96/AppearancePanel::total,(work.bottom-work.top-18)*96/514)));
     auto p=new AppearancePanel();
-    if(!p->init(dpi,home)){delete p;note(L"Appearance preview unavailable.");return;}
+    DWORD compact=0,n=sizeof compact;
+    if(!RegGetValueW(HKEY_CURRENT_USER,Appearance::key,L"SettingsCompact",RRF_RT_REG_DWORD,nullptr,&compact,&n)&&compact)
+        p->rail=p->targetRail=p->narrow;
+    if(!p->init(dpi,section)){delete p;note(L"Appearance preview unavailable.");return;}
     DWORD style=AppearancePanel::style;
-    RECT r{0,0,MulDiv(p->w,dpi,96),MulDiv(p->h,dpi,96)};
+    RECT r{0,0,MulDiv(p->w+p->rail,dpi,96),MulDiv(p->h,dpi,96)};
     int width=r.right-r.left,height=r.bottom-r.top;
-    HWND hwnd=CreateWindowExW(WS_EX_APPWINDOW,cls,home?L"Oryn Home ring":L"Oryn Appearance",style,(work.left+work.right-width)/2,(work.top+work.bottom-height)/2,width,height,nullptr,nullptr,wc.hInstance,p);
+    HWND hwnd=CreateWindowExW(WS_EX_APPWINDOW,cls,L"Oryn Settings",style,(work.left+work.right-width)/2,(work.top+work.bottom-height)/2,width,height,nullptr,nullptr,wc.hInstance,p);
     if(!hwnd){delete p;return;}
     p->owned=true;
     p->acrylic=Flow::material(hwnd,p->prefs);
-    p->flow.read();p->flow.place(hwnd);
+    p->flow.read();
+    if(saved){
+        p->flow.linked=false;
+        LONG x=std::max(work.left,std::min(work.left+pos.left,work.right-width));
+        LONG y=std::max(work.top,std::min(work.top+pos.screen.offset,work.bottom-height));
+        SetWindowPos(hwnd,nullptr,x,y,0,0,SWP_NOACTIVATE|SWP_NOZORDER|SWP_NOSIZE);
+    }else p->flow.place(hwnd);
     p->draw();p->cached=true;
     p->transition(false);
     Flow::showPanel(hwnd);SetForegroundWindow(hwnd);
@@ -425,9 +490,54 @@ static void appearanceWindow(bool home){
 #ifdef ORYN_ENABLE_TESTS
 static int testAppearance(){
     CreateDirectoryW(L"checks",nullptr);
+    for(auto& entry:Keys::list){entry.value=Keys::freshValue(entry);entry.active=!(entry.value&Keys::disabled);}
+    if(Updates::parse(L"https://github.com/bong000/Oryn/releases/tag/v0.10.1")!=10001||
+        Updates::parse(L"https://github.com/bong000/Oryn/releases/tag/v1.0.0-rc")||
+        Updates::parse(L"https://other.example/v1.0.0"))return 48;
     AppearancePanel p;
-    if(!p.init(96))return 1;
-    p.editor(true);
+    if(!p.init(96,AppearancePanel::General)||p.scene||p.preview.rt)return 1;
+    for(int i:{0,3,4,5,6,1,2}){
+        p.navigate(i);p.draw();GdiFlush();
+        if(p.hit(33-p.rail,i==6?476:96+i*45)!=1000+i)return 30+i;
+        std::ofstream out("checks/settings"+std::to_string(i)+".bgra",std::ios::binary);
+        out.write((char*)p.canvas.bits,p.total*p.h*4);
+    }
+    p.hot=1010;p.draw();GdiFlush();
+    {std::ofstream out("checks/settings8.bgra",std::ios::binary);
+     out.write((char*)p.canvas.bits,p.total*p.h*4);}
+    p.hot=-1;p.settingsAction(1010);p.draw();GdiFlush();
+    {std::ofstream out("checks/settingsCompact.bgra",std::ios::binary);
+     for(int y=0;y<p.h;y++)out.write((char*)p.canvas.bits+y*p.total*4,(p.w+p.rail)*4);}
+    if(p.rail!=p.narrow||p.hit(33-p.rail,39)!=1010||p.hit(33-p.rail,141)!=1001)return 46;
+    p.settingsAction(1010);p.draw();if(p.rail!=p.wide)return 47;
+    p.navigate(AppearancePanel::Features);
+    for(int group=0;group<5;group++){
+        p.settingsAction(1100+group);p.draw();
+        if(p.group!=group||p.hit(45,150)<0)return 43;
+    }
+    p.navigate(AppearancePanel::Bindings);p.draw();
+    if(p.hit(200,132)!=1200||p.hit(395,132)!=1300)return 44;
+    // Hover changes the label, leaving the padding at the edge of the hit area untouched.
+    auto checkHover=[&](int id,int x,int y,int sample){
+        p.hot=-1;p.draw();GdiFlush();
+        auto pixel=[&](){return ((DWORD*)p.canvas.bits)[y*p.total+p.rail+x];};
+        auto before=pixel();
+        p.hot=id;p.draw();GdiFlush();
+        std::ofstream out("checks/settings"+std::to_string(sample)+".bgra",std::ios::binary);
+        out.write((char*)p.canvas.bits,p.total*p.h*4);
+        return pixel()==before;
+    };
+    auto highlight=p.prefs.highlight;p.prefs.highlight=false;
+    if(!checkHover(1201,190,188,9))return 49;
+    p.navigate(AppearancePanel::Features);p.settingsAction(1103);
+    if(!checkHover(1103,511,90,10))return 50;
+    p.prefs.highlight=highlight;p.navigate(AppearancePanel::Bindings);
+    p.settingsAction(1200);p.bindKey(VK_ESCAPE);if(p.listening!=-1)return 45;
+    p.navigate(AppearancePanel::General);p.prefs.style=Appearance::Frost;
+    p.preview.theme(p.prefs);p.draw();GdiFlush();
+    {std::ofstream out("checks/settings7.bgra",std::ios::binary);
+     out.write((char*)p.canvas.bits,p.total*p.h*4);}
+    p.prefs=Appearance::read();p.editor(true);
     if(p.hit(652,141)!=10||p.hit(768,257)!=12||p.hit(652,257)!=-1)return 11;
     p.layout=Home::defaults;
     p.editAction(21);if(p.layout[0]!=1||p.layout[1]!=Home::defaults[0])return 12;
@@ -438,7 +548,7 @@ static int testAppearance(){
     p.editAction(52);if(p.layout!=Home::defaults)return 14;
     p.draw();GdiFlush();
     {std::ofstream f("checks/home.bgra",std::ios::binary);
-    for(int y=0;y<p.h;y++)f.write((char*)p.canvas.bits+y*p.canvas.side*4,p.w*4);}
+    for(int y=0;y<p.h;y++)f.write((char*)p.canvas.bits+(y*p.canvas.side+p.rail)*4,p.w*4);}
     p.editor(false);
     for(int hue=0;hue<8;hue++){
         p.prefs.hue=hue;
@@ -452,7 +562,7 @@ static int testAppearance(){
     }
     p.setRGB(0xcc55fa);p.formatHex();p.update(false);p.draw();GdiFlush();
     {std::ofstream f("checks/accent.bgra",std::ios::binary);
-    for(int y=0;y<p.h;y++)f.write((char*)p.canvas.bits+y*p.canvas.side*4,p.w*4);}
+    for(int y=0;y<p.h;y++)f.write((char*)p.canvas.bits+(y*p.canvas.side+p.rail)*4,p.w*4);}
     p.endColor(false);if(p.prefs.hue!=7)return 20;
     if(p.materials[0]!=Appearance::Liquid||p.materials[1]!=Appearance::Smoke||p.hit(138,107)!=1)return 24;
     for(int i=0;i<5;i++)if(p.slotFor(p.materials[i])!=i)return 25;
@@ -463,7 +573,7 @@ static int testAppearance(){
         if(!p.update(true))return 4;
         p.draw();GdiFlush();
         std::ofstream f("checks/look"+std::to_string(i)+".bgra",std::ios::binary);
-        for(int y=0;y<p.h;y++)f.write((char*)p.canvas.bits+y*p.canvas.side*4,p.w*4);
+        for(int y=0;y<p.h;y++)f.write((char*)p.canvas.bits+(y*p.canvas.side+p.rail)*4,p.w*4);
         if(!f)return 5;
         if((i==0||i==4)&&p.preview.finish)return 6;
         for(int percent:{0,33,100})for(int flags=0;flags<16;flags++){

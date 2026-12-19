@@ -52,8 +52,8 @@ void drawMixer(){
         float y=firstY()+rowHeight()*(j+.5f);
         if(outputs){
             auto& a=sound.outputs[i];bool selected=a.first==sound.current;
-            if(hot==300+i||selected)rt->FillRoundedRectangle(RoundedRect(RectF(7,y-16,239,y+16),6,6),p.color(selected?accent:ink,.1f));
-            text(a.second,14,y,191,selected?accent:ink);
+            if(p.look.highlight&&(hot==300+i||selected))rt->FillRoundedRectangle(RoundedRect(RectF(7,y-16,239,y+16),6,6),p.color(selected?accent:ink,.1f));
+            text(a.second,14,y,191,selected||hot==300+i?accent:ink);
             if(selected)p.symbol("M4 12L10 18L21 6",222,y,.78f,accent);
             continue;
         }

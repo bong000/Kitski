@@ -43,7 +43,8 @@ static HICON orbitIcon(){
 #include <sstream>
 #include <fstream>
 #include <psapi.h>
-static void appearanceWindow(bool home=false);
+static bool settingsCapture(int);
+static void settingsWindow(int section=0);
 static void musicPlayer(bool tucked=false);
 static UINT monitorDpi(HMONITOR);
 #include "Flow.hpp"
@@ -51,6 +52,7 @@ static UINT monitorDpi(HMONITOR);
 #include "DockMotion.hpp"
 #include "DockPosition.hpp"
 #include "ShortcutConfig.hpp"
+#include "ComponentOffer.hpp"
 #include "Peek.hpp"
 #include "QuickPanel.hpp"
 #include "Countdown.hpp"
@@ -151,9 +153,11 @@ static void action(int id){
     case Protocol::Music:dismiss();musicPlayer();break;
     case Protocol::Peek:Peek::begin(GetForegroundWindow(),true);break;
     case Protocol::PinPeek:Peek::begin(GetForegroundWindow(),false);break;
-    case Protocol::Mixer:case Protocol::Shortcuts:dismiss();QuickPanel::open(id==Protocol::Shortcuts);break;
-    case Protocol::Customize:dismiss();appearanceWindow(true);break;
-    case Protocol::Appearance:dismiss();appearanceWindow();break;
+    case Protocol::Mixer:dismiss();QuickPanel::open(false);break;
+    case Protocol::Settings:dismiss();settingsWindow();break;
+    case Protocol::Shortcuts:dismiss();settingsWindow(3);break;
+    case Protocol::Customize:dismiss();settingsWindow(2);break;
+    case Protocol::Appearance:dismiss();settingsWindow(1);break;
     case Protocol::BaseCurrency:dismiss();pending=L"BaseCurrency\n0";launch(Protocol::Dispatch);break;
     case Protocol::Smart:case Protocol::Compress:{
         auto target=GetForegroundWindow();dismiss();
@@ -185,7 +189,7 @@ static void action(int id){
     case RING:case TOOLS:case DRAG:openRing(id);break;
     case BROWSE:browse();break;
     case QUIT:quitFromTray();break;
-    case PAUSE:paused=!paused;scheduleDrag();break;
+    case PAUSE:{paused=!paused;DWORD v=!paused;RegSetKeyValueW(HKEY_CURRENT_USER,Appearance::key,L"DragEnabled",REG_DWORD,&v,4);scheduleDrag();break;}
     case NOTES:dismiss();Notes::open();break;
     case COUNTDOWN:dismiss();Countdown::open();break;
     case AWAKE:
@@ -198,6 +202,7 @@ static void action(int id){
 static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
     if(msg==restart && restart){addIcon();return 0;}
     switch(msg){
+    case Updates::done:Updates::finish(h,DWORD(w));return 0;
     case WM_COPYDATA:return Notes::receive((HWND)w,(COPYDATASTRUCT*)l);
     case Protocol::ImportNote:Notes::importNote();return 0;
     case WM_CLIPBOARDUPDATE:History::notify();return 0;
@@ -213,11 +218,12 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
     case CONTROL:if(w==COUNTDOWN||w==AWAKE||w==NOTES)action((int)w);return 0;
     case Peek::wheelMsg:Peek::scroll(int(w),bool(l));return 0;
     case WM_HOTKEY:
-        if(QuickPanel::captureHotkey(int(w)))return 0;
+        if(settingsCapture(int(w))||QuickPanel::captureHotkey(int(w)))return 0;
         if(w>=51&&w<=53){action(int(w));return 0;}
         if((w>=RING&&w<=LOOK)||w==Protocol::Capture||w==Protocol::LiveInk||(w==Protocol::Ruler||w==Protocol::Smart)||w==Protocol::Compress||w==Protocol::Translate)action((int)w);return 0;
     case WM_TIMECHANGE:case WM_POWERBROADCAST:Countdown::syncTime();break;
     case WM_TIMER:
+        if(w==Updates::timer){if(Updates::enabled)Updates::check(h);return 0;}
         if(w==Peek::motionId){Peek::tick();return 0;}
         if(w==Peek::releaseId){Peek::poll();return 0;}
         if(w==99){KillTimer(h,99);DestroyWindow(h);return 0;}
@@ -248,7 +254,8 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
             int id=TrayMenu::choose(h,p);
             if(!id)return 0;
             PostMessageW(h,WM_NULL,0,0);
-            if(id==RING)openFromShell(source);
+            if(id==Updates::show)settingsWindow(6);
+            else if(id==RING)openFromShell(source);
             else if(id==Protocol::Convert){dismiss();pending=L"Universal\n"+std::to_wstring((uintptr_t)source);launch(Protocol::Dispatch);}
             else action(id);
         }return 0;
@@ -270,8 +277,8 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
     return DefWindowProcW(h,msg,w,l);
 }
 #include "Ring.hpp"
-#include "Appearance.hpp"
 #include "Music.hpp"
+#include "Appearance.hpp"
 #ifdef ORYN_ENABLE_TESTS
 #include "MaterialBench.hpp"
 #include "MusicVisibilityTest.hpp"
@@ -316,6 +323,7 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE prev,LPSTR cmd,int show){
     if(strstr(cmd,"--test-spectrum")||strstr(cmd,"--bench-spectrum"))return Music::checkSpectrum(strstr(cmd,"--bench-spectrum")!=nullptr);
     if(strstr(cmd,"--test-hide"))return Music::visibilityTest(inst);
     if(strstr(cmd,"--test-media"))return Music::test(inst);
+    if(strstr(cmd,"--test-update"))return Updates::request()?0:1;
     if(strstr(cmd,"--test-look"))return testAppearance();
     if(strstr(cmd,"--test")||strstr(cmd,"--bench")||strstr(cmd,"--smoke"))
         return testRing(inst,strstr(cmd,"--bench")!=nullptr,strstr(cmd,"--smoke")!=nullptr);
@@ -334,22 +342,26 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE prev,LPSTR cmd,int show){
     restart=RegisterWindowMessageW(L"TaskbarCreated");
     icon.cbSize=sizeof(icon);icon.hWnd=host;icon.uID=1;icon.uCallbackMessage=TRAY;icon.hIcon=orbitIcon();
     wcscpy(icon.szTip,L"Oryn");addIcon();
+    Updates::start(host);
     History::begin(host);
     loadBrowsers();
     DWORD browserSize=sizeof browserRingEnabled;
     RegGetValueW(HKEY_CURRENT_USER,History::pref,L"BrowserRing",RRF_RT_REG_DWORD,nullptr,&browserRingEnabled,&browserSize);
     DWORD prefSize=sizeof selectionHints;
     RegGetValueW(HKEY_CURRENT_USER,History::pref,L"ArabicSelection",RRF_RT_REG_DWORD,nullptr,&selectionHints,&prefSize);
+    DWORD dragEnabled=1,dragBytes=4;
+    if(!RegGetValueW(HKEY_CURRENT_USER,Appearance::key,L"DragEnabled",RRF_RT_REG_DWORD,nullptr,&dragEnabled,&dragBytes))paused=!dragEnabled;
     Keys::start();
     Countdown::restore();
     dragEvents=SetWinEventHook(EVENT_SYSTEM_DRAGDROPSTART,EVENT_SYSTEM_DRAGDROPEND,nullptr,
                               dragEvent,0,0,WINEVENT_OUTOFCONTEXT|WINEVENT_SKIPOWNPROCESS);
     scheduleDrag();
-    if(strstr(cmd,"--notes-pill")||Notes::pinned())Notes::dock(nullptr);
+    if(strstr(cmd,"--notes-pill")||(Music::pref(L"RestoreNotes",1)&&Notes::pinned()))Notes::dock(nullptr);
     if(!strstr(cmd,"--no-player")&&!strstr(cmd,"--music")&&Music::pref(L"StartMusic",0))musicPlayer(true);
     if(strstr(cmd,"--music"))musicPlayer();
-    else if(strstr(cmd,"--home"))appearanceWindow(true);
-    else if(strstr(cmd,"--appearance"))appearanceWindow();
+    else if(strstr(cmd,"--settings"))settingsWindow();
+    else if(strstr(cmd,"--home"))settingsWindow(2);
+    else if(strstr(cmd,"--appearance"))settingsWindow(1);
     else if(!strstr(cmd,"--quiet"))openRing(TOOLS);
     for(;;){
         MSG msg;

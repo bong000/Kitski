@@ -287,6 +287,7 @@ struct ConvertPanel:ToolView{
         if(m==Protocol::ConversionDone){
             worker.join();done=true;KillTimer(h,1);
             if(cancelled){close();return 0;}
+            if(!job.error.empty()&&Components::offer(job.error)){close();return 0;}
             if(loadingPoster){loadingPoster=false;before=move(pendingPoster);repaint();return 0;}
             if(job.error.empty()&&!job.outputs.empty()){
                 if(saving)success=true;
@@ -824,14 +825,14 @@ struct Shelf:ToolView{
             auto& f=paths[i];Rect r(0,y,W,70);
             bool over=hover==100+i||hover==100000+i||hover==200000+i;
             bool selected=selection.count(f)!=0;
-            if(over||selected){
+            if((over&&look.highlight)||selected){
                 SolidBrush fill(selected?Color(38,tint.GetR(),tint.GetG(),tint.GetB()):Color(17,ink.GetR(),ink.GetG(),ink.GetB()));
                 g.FillRectangle(&fill,r);
                 if(selected){Pen mark(tint,2);g.DrawLine(&mark,1,y+13,1,y+57);}
             }else if(i>top&&!priorHighlight){
                 Pen line(Color(28,ink.GetR(),ink.GetG(),ink.GetB()));g.DrawLine(&line,83,y,W-18,y);
             }
-            priorHighlight=over||selected;
+            priorHighlight=(over&&look.highlight)||selected;
             hits.emplace_back(r,100+i);
             auto link=links.entries.find(f);
             if(link!=links.entries.end()){
@@ -843,7 +844,7 @@ struct Shelf:ToolView{
                 g.FillEllipse(&badge,22,y+13,42,42);
                 text(g,initial,{22,y+12,42,42},19,tint,true,true);
                 int width=W-(over?179:109);
-                text(g,page.label(),{83,y+10,width,24},15,ink,true);
+                text(g,page.label(),{83,y+10,width,24},15,over?tint:ink,true);
                 text(g,domain,{83,y+35,width,21},12,muted);
                 if(over){
                     toolChip(*this,g,200000+i,22,{W-86,y+17,32,34},false,3);
@@ -869,7 +870,7 @@ struct Shelf:ToolView{
                 }
                 g.Restore(state);
             }
-            text(g,f.filename().wstring(),{83,y+10,W-142,24},15,ink,true);
+            text(g,f.filename().wstring(),{83,y+10,W-142,24},15,over?tint:ink,true);
             text(g,f.parent_path().filename().empty()?f.parent_path().wstring():f.parent_path().filename().wstring(),{83,y+35,W-142,21},12,muted);
             if(over)toolChip(*this,g,100000+i,44,{W-50,y+17,32,34},false,3);
         }

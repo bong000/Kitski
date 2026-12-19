@@ -195,7 +195,8 @@ static void copyPic(HWND owner,Pic pic,const vector<BYTE>* png=nullptr,bool sens
     pic->UnlockBits(&data);clipboard(owner,CF_DIB,bytes.data(),bytes.size(),png,sensitive);
 }
 #include "Notice.hpp"
-static void report(Str s){Notice::show(s);}
+#include "ComponentOffer.hpp"
+static void report(Str s){if(!Components::offer(s))Notice::show(s);}
 template<class Fn> void safe(Fn f){
     try{f();}catch(const Str& s){if(!s.empty())report(s);}catch(const exception& e){report(wide(e.what()));}catch(...){report(L"Could not complete that operation.");}
 }
@@ -364,9 +365,9 @@ struct View {
     int hit(int x,int y){for(auto it=hits.rbegin();it!=hits.rend();++it)if(it->first.Contains(x,y))return it->second;return -1;}
     void btn(Graphics& g,int id,Str title,Rect r,bool primary=false,bool active=false){
         hits.emplace_back(r,id);
-        roundBox(g,r,5,primary?(hover==id?Color(255,(tint.GetR()*3+ink.GetR())/4,(tint.GetG()*3+ink.GetG())/4,(tint.GetB()*3+ink.GetB())/4):tint):active?Color(64,tint.GetR(),tint.GetG(),tint.GetB()):Color(hover==id?38:16,ink.GetR(),ink.GetG(),ink.GetB()));
+        if(primary||look.highlight)roundBox(g,r,5,primary?(hover==id?Color(255,(tint.GetR()*3+ink.GetR())/4,(tint.GetG()*3+ink.GetG())/4,(tint.GetB()*3+ink.GetB())/4):tint):active?Color(64,tint.GetR(),tint.GetG(),tint.GetB()):Color(hover==id?38:16,ink.GetR(),ink.GetG(),ink.GetB()));
         bool bright=54*tint.GetR()+183*tint.GetG()+19*tint.GetB()>128*256;
-        text(g,title,r,13,primary?Color(bright?0xff111214u:0xffffffffu):active?tint:ink,primary,true);
+        text(g,title,r,13,primary?Color(bright?0xff111214u:0xffffffffu):active||hover==id?tint:ink,primary,true);
     }
     virtual void draw(Graphics& g)=0;
     virtual void click(int id){}

@@ -24,7 +24,7 @@ with the source tree, upstream releases, and published advisories.
 ## Update the optional media tools
 
 To update FFmpeg, open **Languages and components**, deselect **FFmpeg
-media tools** under **General**, and apply the change. Select it again and
+and ffprobe** under **General**, and apply the change. Select it again and
 apply. For an external installation, use its own updater.
 
 ## What matched

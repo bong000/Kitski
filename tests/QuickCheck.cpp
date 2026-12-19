@@ -19,6 +19,14 @@ struct FakeVolume final: ISimpleAudioVolume{
 };
 int main(){
     OleInitialize(nullptr);
+    if(Updates::parse(L"https://github.com/bong000/Oryn/releases/tag/v0.10.0")!=10000||
+       Updates::parse(L"https://github.com/bong000/Oryn/releases/tag/v1.0.0-rc1")||
+       Updates::parse(L"https://github.com/bong000/Oryn/releases/tag/benchmark-v1.1.0"))return 102;
+    Updates::latest=Updates::current+1;
+    HMENU withUpdate=TrayMenu::build();
+    bool hasUpdate=GetMenuState(withUpdate,Updates::show,MF_BYCOMMAND)!=UINT(-1);
+    DestroyMenu(withUpdate);Updates::latest=0;
+    if(!hasUpdate)return 103;
     {
         using Countdown::parse;
         if(parse(L"remind me in 5 minutes").seconds!=300||parse(L"timer 1h30m").seconds!=5400||
@@ -122,24 +130,16 @@ int main(){
     };
     for(auto& e:Keys::list){e.value=e.initial;e.active=!(e.value&Keys::disabled);}
     std::vector<int> commands;
-    for(int page=TrayMenu::Main;page<=TrayMenu::Documents;++page){
-        HMENU m=TrayMenu::build(page);OrynMenu::Popup popup;
+    {
+        HMENU m=TrayMenu::build();OrynMenu::Popup popup;
         if(!m||!popup.init(m,1024,600)||popup.limit()||!popup.draw())return 30;
         DestroyMenu(m);
-        for(auto& i:popup.items)if(i.enabled()&&i.id<TrayMenu::Main)commands.push_back(i.id);
-        if(page==TrayMenu::Main){
-            std::cout<<"tray "<<popup.width<<"x"<<popup.height<<std::endl;
-            if(popup.height>300||popup.items.size()!=9||popup.items[7].id!=TrayMenu::FeedbackIssue)return 31;
-            std::ofstream out("checks/tray-small.bgra",std::ios::binary);
-            GdiFlush();out.write((const char*)popup.bits,popup.width*popup.height*4);
-        }else if(page==TrayMenu::Documents){
-            if(popup.items.front().id!=TrayMenu::Settings)return 32;
-            for(int id:{int(TrayMenu::AutoOffice),int(TrayMenu::UseMicrosoft),int(TrayMenu::UseLibre)})
-                if(std::none_of(popup.items.begin(),popup.items.end(),[&](const auto& item){return item.enabled()&&item.id==id;}))return 34;
-        }else if(popup.items.front().id!=TrayMenu::Main)return 32;
+        for(auto& i:popup.items)if(i.enabled())commands.push_back(i.id);
+        if(popup.height>200||popup.items.size()!=6)return 31;
+        std::ofstream out("checks/tray-small.bgra",std::ios::binary);
+        GdiFlush();out.write((const char*)popup.bits,popup.width*popup.height*4);
     }
-    std::sort(commands.begin(),commands.end());
-    if(commands!=std::vector<int>{1,2,3,5,7,8,9,10,12,14,15,16,17,18,20,23,24,25,27,28,29,49,50,52,54,Protocol::BrowserRing,Protocol::BaseCurrency})return 33;
+    if(commands!=std::vector<int>{RING,Protocol::Capture,Protocol::Clipboard,Protocol::Settings,QUIT})return 33;
     std::cout<<commands.size()<<" tray commands OK"<<std::endl;
     if(!sample(true)||!sample(false)||!sample(false,true))return 8;
     memory("rendered");
@@ -160,11 +160,16 @@ int main(){
     if(RegCreateKeyExW(HKEY_CURRENT_USER,path.c_str(),0,nullptr,REG_OPTION_NON_VOLATILE,KEY_ALL_ACCESS,nullptr,&temp,nullptr))return 10;
     if(RegOverridePredefKey(HKEY_CURRENT_USER,temp))return 11;
     for(auto& entry:Keys::list)entry.active=false;
+    auto& ring=Keys::get(Protocol::Ring);
+    if(Keys::freshValue(ring)!=Keys::chord(VK_SPACE))return 13;
+    // Avoid claiming the user's ring shortcut during tests.
+    ring.initial=Keys::chord(VK_F22);
     Keys::start();
-    for(auto& entry:Keys::list)if(entry.active||!(Keys::read(entry)&Keys::disabled))return 13;
+    if(!ring.active||Keys::read(ring)!=ring.initial)return 13;
+    for(auto& entry:Keys::list)if(entry.id!=Protocol::Ring&&(entry.active||!(Keys::read(entry)&Keys::disabled)))return 13;
     QuickPanel::Panel panel;panel.keys=true;panel.listen=1;panel.assign(Keys::chord(VK_F23));
     if(Keys::get(51).active||!(Keys::read(Keys::get(51))&Keys::disabled))return 14;
-    auto& e=Keys::get(1);e.active=false;
+    auto& e=Keys::get(1);
     auto saved=Keys::chord(VK_F23);
     auto first=Keys::change(e,saved);
     std::wcout<<L"Shortcut test "<<first<<L" saved "<<Keys::read(e)<<L" expected "<<saved<<std::endl;

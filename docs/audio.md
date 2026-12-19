@@ -3,7 +3,7 @@
 ## Open the music player
 
 Start playback in a media app, then search for **Music player** or select
-**Tools > Music player** in the tray. Oryn uses the playback controls and
+**Settings > Features > Music > Open Music**. Oryn uses the playback controls and
 cover art the app shares with Windows.
 
 | Task | Action |
@@ -39,7 +39,7 @@ pattern.
 
 ## Adjust volume for one app
 
-1. Search for **Audio mixer** or select **Tools > Audio mixer** in the tray.
+1. Search for **Audio mixer** or click the album cover in Music.
 2. Hover over an app icon to see its name and volume. Drag its slider or
    scroll over it. Hold **Ctrl** to adjust volume in a scrolling list.
 3. Select the icon or name to mute or unmute that app.

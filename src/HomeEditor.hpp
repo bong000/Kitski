@@ -4,10 +4,10 @@ int chosen=0,section=0,grab=-1;
 Home::Layout layout=Home::current;
 void editor(bool enable){
     if(picking)endColor(false);
-    editing=enable;hot=focusId=grab=-1;
+    page=enable?HomePage:Look;editing=enable;hot=focusId=grab=-1;
     update(false);
     if(window){
-        SetWindowTextW(window,enable?L"Oryn Home ring":L"Oryn Appearance");
+        SetWindowTextW(window,L"Oryn Settings");
         invalidate();
     }
 }
@@ -70,17 +70,19 @@ void drawEditor(){
         float x=21+(i%2)*192,y=118+(i/2+.5f)*rowHeight();
         auto found=std::find(layout.begin(),layout.end(),k);
         bool active=layout[chosen]==k;
-        if(active||over(choiceId(i)))rt->FillRoundedRectangle(RoundedRect(RectF(x,y-17,x+188,y+17),5,5),canvas.color(accent,active?.18f:.08f));
+        if(prefs.highlight&&(active||over(choiceId(i))))rt->FillRoundedRectangle(RoundedRect(RectF(x,y-17,x+188,y+17),5,5),canvas.color(accent,active?.18f:.08f));
+        active=active||over(choiceId(i));
         canvas.symbol(outline(t.icon),x+19,y,.79f,active?accent:fg);
         text(t.title,x+39,y,active?accent:fg);
         if(found!=layout.end())canvas.label(std::to_wstring(found-layout.begin()+1),x+170,y,active?accent:muted,20);
     }
     for(int i=0;i<2;i++){
         float x=i*192+20;
-        canvas.label(i?L"More tools":L"Everyday",x+96,87,i==section?accent:over(i+53)?fg:muted,170);
+        canvas.label(i?L"More tools":L"Everyday",x+96,87,i==section||over(i+53)?accent:muted,170);
         float size=i==section?2.f:1.f;
         rt->FillRectangle(RectF(x,107-size,x+192,107),canvas.color(i==section?accent:muted,i==section?1.f:.2f));
     }
+    if(!prefs.highlight&&!preview.contrast)return;
     for(int i=0;i<8;i++){
         if(i!=chosen&&hot!=10+i)continue;
         float angle=i*6.2831853f/8,x=652+116*sinf(angle),y=257-116*cosf(angle);

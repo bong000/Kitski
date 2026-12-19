@@ -91,7 +91,7 @@ software encoding. Availability depends on your hardware and driver.
 
 ## Draw over a presentation
 
-Select **Annotate** on the ring or **Tools > Live Ink** in the tray. You can
+Select **Annotate** on the ring or search for **Live Ink**. You can
 also search for an individual mode, such as **Laser pointer** or **Whiteboard**.
 Drag the toolbar by its margins. Open **Tools** for additional drawing modes
 or **Colour and stroke** to change the appearance of your marks.

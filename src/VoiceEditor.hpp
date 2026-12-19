@@ -57,7 +57,7 @@ void voiceAction(int id){
     if(id==8&&attached()&&!voice.mic){
         voice.transcribe();
         if(voice.job)SetTimer(h,3,140,nullptr);
-        else note(L"Install Offline transcription in Languages and components > General.");
+        else if(!Components::offer(Components::speech))note(Components::speech);
     }
     if(id==9&&attached()&&!voice.mic){
         stopVoice();auto id=book.audio.at(book.index);book.audio.erase(book.index);
@@ -70,8 +70,8 @@ void voicePaint(ColorF gold){
     auto r=p.rt.Get();bool recording=voice.mic!=nullptr;
     const char* micIcon="M9 6A3 3 0 0 1 15 6V12A3 3 0 0 1 9 12Z M5 11V12A7 7 0 0 0 19 12V11 M12 19V22";
     auto glyph=[&](int id,float x,float y,const char* path,ColorF c){
-        if(hot==id)r->FillEllipse(Ellipse(Point2F(x,y),14,14),p.color(p.ink,.1f));
-        p.symbol(path,x,y,.84f,c);
+        if(p.look.highlight&&hot==id)r->FillEllipse(Ellipse(Point2F(x,y),14,14),p.color(p.ink,.1f));
+        p.symbol(path,x,y,.84f,hot==id?p.accent:c);
     };
     if(!attached()){glyph(7,59,257,micIcon,gold);return;}
     auto red=ColorF(0xff626c);

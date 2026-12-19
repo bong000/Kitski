@@ -95,8 +95,8 @@ static void toolChip(View& view,Graphics& g,int action,int id,Rect r,bool active
     if(id==120){
         SolidBrush disk(Color(view.hover==action?62:32,tint.GetR(),tint.GetG(),tint.GetB()));
         g.FillEllipse(&disk,r);
-    }else if(!flat&&(active||view.hover==action))roundBox(g,r,5,active?Color(65,tint.GetR(),tint.GetG(),tint.GetB()):Color(34,ink.GetR(),ink.GetG(),ink.GetB()));
-    auto c=(active||(flat&&view.hover==action))?tint:secondary&&view.hover!=action?muted:ink;
+    }else if(view.look.highlight&&!flat&&(active||view.hover==action))roundBox(g,r,5,active?Color(65,tint.GetR(),tint.GetG(),tint.GetB()):Color(34,ink.GetR(),ink.GetG(),ink.GetB()));
+    auto c=(active||view.hover==action)?tint:secondary&&view.hover!=action?muted:ink;
     auto save=g.Save();g.TranslateTransform(float(r.X+r.Width/2),float(r.Y+r.Height/2));
     Pen pen(c,1.75f);pen.SetLineJoin(LineJoinRound);pen.SetStartCap(LineCapRound);pen.SetEndCap(LineCapRound);
     if(id==Arrow){g.DrawLine(&pen,-8,8,6,-6);softGlyph(g,pen,{{-3,-7},{7,-7},{7,3}});}

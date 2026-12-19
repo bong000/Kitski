@@ -11,6 +11,9 @@ static Entry list[]={
     {Protocol::Translate,L"Translate",chord('T')},{Protocol::Smart,L"Smart Paste",chord('V')},{Protocol::Compress,L"Compress",chord('J')},
     {Protocol::StopRecording,L"Stop recording",chord('R')},{Protocol::PinPeek,L"Pin Peek",chord('O')|disabled}
 };
+constexpr DWORD freshValue(const Entry& e){
+    return e.id==Protocol::Ring?e.initial:e.initial|disabled;
+}
 static Entry& get(int id){for(auto& e:list)if(e.id==id)return e;return list[0];}
 static std::wstring name(int id){return L"Shortcut"+std::to_wstring(id);}
 static DWORD read(const Entry& e){

@@ -4,24 +4,48 @@
 
 1. If Oryn is running, quit it from the tray menu.
 2. Run `Oryn-Setup.exe`.
-3. Select **Install Oryn** to install the core app. To choose language packs,
-   media tools, or keyboard shortcuts first, select **Customize installation**.
-   Setup shows the additional download size before you install.
-4. Select **Open Oryn**. Right-click its tray icon and select **Open Oryn**
-   to show the ring. If you enabled the ring shortcut, you can also press
-   the keys shown on the completion screen.
+3. Select **Continue**. To choose recognition models, translation languages,
+   or shortcuts first, select **Customize installation**.
+4. On **Tools and startup**, choose any extras and select **Install Oryn**.
+   Setup checks for yt-dlp and the FFmpeg tools in the app folder and on
+   your PATH. You can skip all downloads and add tools when prompted.
+5. Select **Open Oryn**. Press **Ctrl+Alt+Space** or click the tray icon to open the ring.
+   New installs enable only the ring shortcut. Upgrades keep your saved shortcuts.
 
 Setup installs Oryn for your account in `%LOCALAPPDATA%\Programs\Oryn` and
 adds a Start menu shortcut. To start the app when you sign in to Windows,
-select **Customize installation > General > Launch at sign-in** during setup.
+select **Tools and startup > Launch at sign-in** during setup.
 
 For a portable installation, keep the executables, libraries, `ocr`, and
 `licenses` together. Quit any running copy of Oryn, then open `Oryn.exe` in
 that folder.
 
+| Optional tool | What it does |
+| --- | --- |
+| Video downloads (yt-dlp) | Save videos from supported links. |
+| FFmpeg and ffprobe | Record your screen, convert media and extract audio. Choose both media tools for MP4 and audio downloads. |
+| Offline transcription | Turn voice notes into text locally. |
+
+## Open Settings
+
+Right-click the tray icon and select **Settings**, or type **settings** in the ring.
+Press **Ctrl+Tab** to move between sections. Select the sidebar icon or press **Ctrl+B** to show or hide section names. Oryn remembers the sidebar layout and the window position when you move Settings.
+
+Oryn checks GitHub for a new release once a day. If an update is available, select **Update available** in the tray, then **View update**. Download and run the installer to update Oryn in place. To check manually or turn off daily checks, go to **Settings > About**.
+
+| Section | What you can change |
+| --- | --- |
+| General | Launch at sign-in, base currency, document converter, browser ring, Arabic translation prompts and file dragging. |
+| Appearance | Ring material, accent color, transparency and contrast. |
+| Home ring | Choose and reorder your eight tools. |
+| Shortcuts | Select a key combination to change it, or use the switch to enable it. |
+| Features | Manage clipboard history, Music, Notes, alert sounds and Peek. |
+| Languages | Add recognition models, language pairs, media tools and offline transcription. |
+| About | Find updates, benchmarks, the manual, source code and the issue tracker. |
+
 ## Add or remove components
 
-Right-click the tray icon and select **Settings > Languages and components**.
+Right-click the tray icon and select **Settings > Languages**. Select **Text recognition**, **Offline translation**, or **Media and speech**.
 Turn each component on to download it or off to remove it, then select **Apply**.
 Setup lists the download size of each component.
 
@@ -29,7 +53,7 @@ Setup lists the download size of each component.
 | --- | --- |
 | **Recognition** | English optical character recognition (OCR) is included. Add Arabic, Latin scripts, Cyrillic, Greek, Devanagari, or Korean to read images in those scripts. |
 | **Translation** | Add each direction you use. For example, English to Spanish and Spanish to English are separate downloads. |
-| **General** | Choose video downloads, FFmpeg media tools, offline transcription, or launch at sign-in. |
+| **General** | Choose video downloads, FFmpeg and ffprobe, offline transcription, or launch at sign-in. |
 
 Recognition reads characters in an image. Translation changes the language.
 For example, to translate an Arabic screenshot into English, install **Arabic**
@@ -57,7 +81,7 @@ Click the tray icon or use the ring shortcut. The default home ring starts with
 Compress, Crop, and Sign. The submenu skips tools already on the main ring.
 You can find every tool in Search.
 
-In a browser, use the [browser ring](files.md#save-a-page-or-selection) to save a link, copy a clean URL, save video or audio, or clip text to Notes. To keep your home layout in browsers, turn off **Settings > Browser ring** in the tray menu.
+In a browser, use the [browser ring](files.md#save-a-page-or-selection) to save a link, copy a clean URL, save video or audio, or clip text to Notes. To keep your home layout in browsers, turn off **Settings > General > Browser ring** in the tray menu.
 
 ## Calculate in Search
 
@@ -118,14 +142,14 @@ after 24 hours. Your expression stays on your PC. Offline conversions
 use the last saved table.
 
 To change your base currency, search for **Base currency** or open
-**Settings > Base currency** from the tray. Enter a currency name or
+**Settings > General > Base currency** from the tray. Enter a currency name or
 code such as `PKR`. Oryn starts with the currency from your Windows
 region. Type a price such as `GBP 25` in Search or select it with
 [Smart Capture](screen.md#use-smart-capture) to convert it.
 
 ## Customize the home ring
 
-1. In the tray menu, select **Settings > Customize home ring**.
+1. In the tray menu, select **Settings > Home ring**.
 2. Select a slot, then select a tool under **Everyday** or **More tools**.
 3. To swap two tools, drag one onto the other. Selecting an already assigned
    tool also swaps the slots. Select **Reset** to restore the eight defaults.
@@ -160,7 +184,7 @@ to turn it on or off. If another app uses the combination, choose a different on
 
 Global shortcuts are optional. Keys listed inside a tool's guide work while
 that tool has focus. To open the ring while dragging files, turn on
-**Settings > Alt while dragging** in the tray menu, then hold **Alt** during the drag.
+**Settings > General > Alt while dragging** in the tray menu, then hold **Alt** during the drag.
 
 ## Change the appearance
 

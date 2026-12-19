@@ -156,10 +156,10 @@ struct Editor {
             int j=i+firstTab;
             bool active=size_t(j)==book.index;
             float x=tabEdge()+span*i;
-            if(active||hot==20+j)r->FillRectangle(RectF(x+1,40,x+span-1,72),p.color(active?gold:p.ink,active?.075f:.045f));
+            if(p.look.highlight&&(active||hot==20+j))r->FillRectangle(RectF(x+1,40,x+span-1,72),p.color(active?gold:p.ink,active?.075f:.045f));
             auto label=book.title(j);
             if(book.pages[j].empty()&&!book.audio.count(j))label=L"Note "+std::to_wstring(j+1);
-            p.label(label,x+span/2,55,active?gold:p.ink,span-14,active||hot==20+j?1:.72f);
+            p.label(label,x+span/2,55,active||hot==20+j?gold:p.ink,span-14,active||hot==20+j?1:.72f);
             if(active)r->FillRoundedRectangle(RoundedRect(RectF(x+9,70,x+span-9,72),1,1),p.color(gold));
         }
         if(book.pages.size()>3){
@@ -297,8 +297,8 @@ struct Editor {
             p.label(label,86,20,failed?ColorF(0xf57971):p.ink,100,.85f);
         }
         auto button=[&](int id,int x,int y,const char* path){
-            if(hot==id)r->FillEllipse(Ellipse(Point2F(x,y),14,14),p.color(p.ink,.10f));
-            p.symbol(path,x,y,.83f,id==3?gold:id==6&&hot==6?ColorF(0xff8686):p.ink,hot==id||id==3?1:.8f);
+            if(p.look.highlight&&hot==id)r->FillEllipse(Ellipse(Point2F(x,y),14,14),p.color(p.ink,.10f));
+            p.symbol(path,x,y,.83f,id==3?gold:id==6&&hot==6?ColorF(0xff8686):hot==id?gold:p.ink,hot==id||id==3?1:.8f);
         };
         voicePaint(gold);
         button(1,271,20,"M5 12H19");button(2,304,20,"M5 5L19 19 M5 19L19 5");

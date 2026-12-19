@@ -40,7 +40,7 @@ Offline translation supports English paired with Arabic, French, German, or
 Spanish in either direction. Arabic script selects Arabic to English
 automatically. For other scripts, Oryn uses your last language pair.
 
-For a prompt when you select Arabic text, turn on **Settings > Translate on Arabic selection** in the tray. After a mouse selection in a supported app,
+For a prompt when you select Arabic text, turn on **Settings > General > Translate on Arabic selection** in the tray. After a mouse selection in a supported app,
 select the temporary globe to translate. This option is off by default.
 
 The local translation worker uses MarianMT and ONNX Runtime. Keep each line
