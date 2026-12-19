@@ -148,7 +148,7 @@ image sets the crop as a proportion of each image's width and height.
 4. Choose **Auto** for the available video format or **MP4** for MP4 video.
    For music, choose **MP3**, **M4A**, **Opus**, or **WAV** to save audio only.
 5. For video, select **Best**, **1080p**, or **720p**. Available qualities depend on the source.
-6. Select **Choose folder** and confirm the destination. Oryn opens the saved file's location in File Explorer.
+6. Select the folder icon or press **Enter** and confirm the destination. Oryn opens the saved file's location in File Explorer.
 
 Oryn can also use an existing `yt-dlp.exe` on your PATH.
 

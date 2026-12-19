@@ -128,13 +128,26 @@ struct Player{
         // Soft contact shadow, with no unmoving artwork under the spinning rim.
         for(int i=5;i>=0;i--)circle(x,y+1,r+i*.7f,ColorF(0),.018f+(5-i)*.011f);
     }
+    ComPtr<ID2D1PathGeometry> playShape;
     void triangle(float x,float y,float s,ColorF c,float a){
-        ComPtr<ID2D1PathGeometry> path;ComPtr<ID2D1GeometrySink> sink;
-        if(FAILED(p.factory->CreatePathGeometry(&path))||FAILED(path->Open(&sink)))return;
-        sink->BeginFigure(Point2F(x-s*.68f,y-fabsf(s)),D2D1_FIGURE_BEGIN_FILLED);
-        sink->AddLine(Point2F(x+s,y));sink->AddLine(Point2F(x-s*.68f,y+fabsf(s)));
-        sink->EndFigure(D2D1_FIGURE_END_CLOSED);sink->Close();
-        p.rt->FillGeometry(path.Get(),p.color(c,a));
+        // Reuse the same rounded play mark for both skip directions.
+        if(!playShape){
+            ComPtr<ID2D1GeometrySink> sink;
+            if(FAILED(p.factory->CreatePathGeometry(&playShape)))return;
+            if(FAILED(playShape->Open(&sink))){playShape.Reset();return;}
+            sink->BeginFigure(Point2F(-.68f,-.66f),D2D1_FIGURE_BEGIN_FILLED);
+            sink->AddQuadraticBezier(QuadraticBezierSegment(Point2F(-.68f,-1.06f),Point2F(-.34f,-.86f)));
+            sink->AddLine(Point2F(.82f,-.19f));
+            sink->AddQuadraticBezier(QuadraticBezierSegment(Point2F(1.13f,0),Point2F(.82f,.19f)));
+            sink->AddLine(Point2F(-.34f,.86f));
+            sink->AddQuadraticBezier(QuadraticBezierSegment(Point2F(-.68f,1.06f),Point2F(-.68f,.66f)));
+            sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+            if(FAILED(sink->Close())){playShape.Reset();return;}
+        }
+        D2D1_MATRIX_3X2_F old;p.rt->GetTransform(&old);
+        p.rt->SetTransform(Matrix3x2F::Scale(s,fabsf(s))*Matrix3x2F::Translation(x,y)*old);
+        p.rt->FillGeometry(playShape.Get(),p.color(c,a));
+        p.rt->SetTransform(old);
     }
     bool enabled(int id)const{return id==1?track.previous:id==2?track.toggle:id==3?track.next:id==4?track.seek:true;}
     void controls(float x,float y,float gap,float span){

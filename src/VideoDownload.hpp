@@ -91,6 +91,7 @@ static Path fetch(const Str& url,Path dir,int height,Transfer& task,Format forma
     throw Str(L"No matching media found at this link.");
 }
 struct Options:ToolView{
+    static constexpr int width=420,height=148;
     Str url;
     Format format=Format::Video;
     int quality=0;
@@ -101,29 +102,42 @@ struct Options:ToolView{
         if(id==10)return L"Original video format";
         if(id==11)return L"MP4 video";
         if(id>=12&&id<=15)return L"Audio only";
+        if(id>=20&&id<=22)return L"Video quality";
         return {};
     }
     void draw(Graphics& g)override{
         auto host=url.find(L"://")+3;
-        text(g,url.substr(host,url.find_first_of(L"/?#",host)-host),{20,4,W-84,34},16,ink,true);
-        toolChip(*this,g,1,PenTool,{W-52,4,32,34},false,3);
-        auto row=[&](int base,int y,int current,initializer_list<const wchar_t*> names){
-            int width=(W-40)/int(names.size()),i=0;
-            Pen line(tint,2);
+        Str domain=url.substr(host,url.find_first_of(L"/?#",host)-host);
+        int length=typography?typography->widthOf(domain,15,true):int(domain.size()*8);
+        int titleWidth=min(W-72,length+4);
+        text(g,domain,{18,0,titleWidth,34},15,ink,true);
+        toolChip(*this,g,1,PenTool,{18+titleWidth,0,32,34},false,3,true);
+
+        auto row=[&](int base,int y,int width,int current,initializer_list<const wchar_t*> names){
+            int i=0,n=int(names.size());
             for(auto name:names){
-                int x=20+width*i;
-                hits.emplace_back(Rect(x,y,width,40),base+i);
-                text(g,name,{x,y,width,38},14,i==current||hover==base+i?tint:ink,i==current,true);
-                if(i==current)g.DrawLine(&line,x+10,y+38,x+width-10,y+38);
+                int left=10+width*i/n,right=10+width*(i+1)/n;
+                bool chosen=i==current,over=hover==base+i;
+                hits.emplace_back(Rect(left,y,right-left,38),base+i);
+                text(g,name,{left,y,right-left,34},14,chosen||over?ink:muted,chosen,true);
+                if(chosen||over){
+                    Pen mark(chosen?tint:Color(95,ink.GetR(),ink.GetG(),ink.GetB()),chosen?2.f:1.f);
+                    mark.SetStartCap(LineCapRound);mark.SetEndCap(LineCapRound);
+                    g.DrawLine(&mark,left+12,y+35,right-12,y+35);
+                }
                 ++i;
             }
         };
-        row(10,52,int(format),{L"Auto",L"MP4",L"MP3",L"M4A",L"Opus",L"WAV"});
-        Pen rule(Color(38,ink.GetR(),ink.GetG(),ink.GetB()));
-        g.DrawLine(&rule,20,93,W-20,93);
-        if(audio(format))text(g,L"Audio only",{20,109,W-40,38},14,muted,false,true);
-        else row(20,105,quality,{L"Best",L"1080p",L"720p"});
-        btn(g,2,L"Choose folder",{W-160,H-52,140,34},true);
+        Pen rule(Color(36,ink.GetR(),ink.GetG(),ink.GetB()));
+        g.DrawLine(&rule,18,77,W-18,77);
+        row(10,42,W-20,int(format),{L"Auto",L"MP4",L"MP3",L"M4A",L"Opus",L"WAV"});
+        if(audio(format)){
+            Pen wave(muted,1.7f);wave.SetStartCap(LineCapRound);wave.SetEndCap(LineCapRound);
+            int x=20;
+            for(int height:{2,5,8,4,2}){g.DrawLine(&wave,x,113-height,x,113+height);x+=4;}
+            text(g,L"Audio only",{48,96,W-126,34},14,muted);
+        }else row(20,95,239,quality,{L"Best",L"1080p",L"720p"});
+        toolChip(*this,g,2,120,{W-56,93,40,40},true,3);
     }
     void click(int id)override{
         if(id==1){
@@ -155,7 +169,7 @@ static void start(Str link){
     Options options;
     options.url=valid(link)?link:Prompt().ask(L"Media link",L"");
     require(valid(options.url),L"Enter an HTTP or HTTPS link.");
-    options.create(L"Oryn Download",420,224);
+    options.create(L"Oryn Download",Options::width,Options::height);
     options.loop();
     if(options.folder.empty())return;
     Temp work(options.folder);Transfer task;Path saved;

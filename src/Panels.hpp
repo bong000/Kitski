@@ -709,7 +709,7 @@ struct Shelf:ToolView{
         if(selection.empty())return paths;
         Items data;for(auto& f:paths)if(selection.count(f))data.push_back(f);return data;
     }
-    int preferredHeight()const{return paths.empty()?174:76+min(6,int(paths.size()))*70;}
+    int preferredHeight()const{return paths.empty()?174:68+min(6,int(paths.size()))*70;}
     void resizeShelf(){
         if(!h||H==preferredHeight())return;
         RECT r;GetWindowRect(h,&r);
@@ -734,24 +734,32 @@ struct Shelf:ToolView{
             stroke.SetStartCap(LineCapRound);stroke.SetEndCap(LineCapRound);
             Point rim[]={{-26,1},{-20,-15},{-11,-15}};
             Point rest[]={{11,-15},{20,-15},{26,1},{26,18},{-26,18},{-26,1},{-10,1},{-6,8},{6,8},{10,1},{26,1}};
-            g.DrawLines(&stroke,rim,3);g.DrawLines(&stroke,rest,11);
+            softGlyph(g,stroke,rim,false,6);softGlyph(g,stroke,rest,false,6);
             stroke.SetColor(tint);g.DrawLine(&stroke,-7,-13,7,-13);g.DrawLine(&stroke,0,-20,0,-6);
             g.Restore(state);
             text(g,L"Add files",{x-66,92,132,32},15,hover==1?tint:ink,true,true);
-            toolChip(*this,g,5,98,{12,H-50,32,34},temporary,3);
-            toolChip(*this,g,6,83,{W-50,H-50,32,34},false,3);
+            toolChip(*this,g,5,121,{12,H-46,32,34},temporary,3);
+            toolChip(*this,g,6,83,{W-50,H-46,32,34},false,3);
             return;
         }
         const auto& paths=rows();
         if(paths.empty())text(g,L"No matches",{16,10,W-32,50},14,muted,false,true);
         top=clamp(top,0,max(0,int(paths.size())-6));
         requestTiles();
+        bool priorHighlight=false;
         for(int i=top;i<min(int(paths.size()),top+6);i++){
             int y=8+(i-top)*70;
-            auto& f=paths[i];Rect r(10,y,W-20,68);
+            auto& f=paths[i];Rect r(0,y,W,70);
             bool over=hover==100+i||hover==100000+i||hover==200000+i;
-            if(over||selection.count(f))roundBox(g,r,5,selection.count(f)?Color(55,100,186,255):Color(19,ink.GetR(),ink.GetG(),ink.GetB()));
-            if(i>top){Pen line(Color(25,255,255,255));g.DrawLine(&line,93,y-2,W-18,y-2);}
+            bool selected=selection.count(f)!=0;
+            if(over||selected){
+                SolidBrush fill(selected?Color(38,tint.GetR(),tint.GetG(),tint.GetB()):Color(17,ink.GetR(),ink.GetG(),ink.GetB()));
+                g.FillRectangle(&fill,r);
+                if(selected){Pen mark(tint,2);g.DrawLine(&mark,1,y+13,1,y+57);}
+            }else if(i>top&&!priorHighlight){
+                Pen line(Color(28,ink.GetR(),ink.GetG(),ink.GetB()));g.DrawLine(&line,83,y,W-18,y);
+            }
+            priorHighlight=over||selected;
             hits.emplace_back(r,100+i);
             auto link=links.entries.find(f);
             if(link!=links.entries.end()){
@@ -760,47 +768,54 @@ struct Shelf:ToolView{
                 auto initial=domain.substr(domain.rfind(L"www.",0)==0&&domain.size()>4?4:0,1);
                 CharUpperBuffW(initial.data(),1);
                 SolidBrush badge(Color(28,tint.GetR(),tint.GetG(),tint.GetB()));
-                g.FillEllipse(&badge,25,y+12,44,44);
-                text(g,initial,{25,y+11,44,44},19,tint,true,true);
-                int width=W-(over?192:120);
-                text(g,page.label(),{94,y+10,width,24},15,ink,true);
-                text(g,domain,{94,y+35,width,21},12,muted);
+                g.FillEllipse(&badge,22,y+13,42,42);
+                text(g,initial,{22,y+12,42,42},19,tint,true,true);
+                int width=W-(over?179:109);
+                text(g,page.label(),{83,y+10,width,24},15,ink,true);
+                text(g,domain,{83,y+35,width,21},12,muted);
                 if(over){
                     toolChip(*this,g,200000+i,22,{W-86,y+17,32,34},false,3);
                     toolChip(*this,g,100000+i,44,{W-50,y+17,32,34},false,3);
                 }
                 continue;
             }
-            Str ext=f.extension().wstring();
-            if(!ext.empty())ext.erase(0,1);
-            if(ext.empty())ext=L"FILE";
-            ext=ext.substr(0,4);CharUpperBuffW(ext.data(),DWORD(ext.size()));
-            auto shade=light?tint:ext==L"PDF"?Color(255,255,155,144):ext==L"PNG"||ext==L"JPG"?Color(255,121,226,189):tint;
             auto tile=tiles.find(f);
-            if(tile!=tiles.end()&&tile->second)fit(g,tile->second,{17,y+5,65,58});
-            else {
-                roundBox(g,{23,y+10,48,48},5,Color(25,shade.GetR(),shade.GetG(),shade.GetB()));
-                text(g,ext,{23,y+10,48,48},11,shade,true,true);
+            if(tile!=tiles.end()&&tile->second)fit(g,tile->second,{14,y+7,58,54});
+            else{
+                auto state=g.Save();g.TranslateTransform(43.f,y+34.f);
+                Pen outline(tint,1.7f);outline.SetLineJoin(LineJoinRound);outline.SetStartCap(LineCapRound);outline.SetEndCap(LineCapRound);
+                if(PathMatchSpecW(f.c_str(),L"*.png;*.jpg;*.jpeg;*.webp;*.heic;*.avif;*.bmp;*.tif;*.tiff")){
+                    glyphBox(g,outline,-13,-11,26,22);
+                    g.DrawEllipse(&outline,-8,-6,4,4);
+                    Point peaks[]={{-12,8},{-5,2},{-1,5},{6,-2},{13,5}};
+                    softGlyph(g,outline,peaks);
+                }else{
+                    Point sheet[]={{-10,-13},{3,-13},{10,-6},{10,13},{-10,13}};
+                    softGlyph(g,outline,sheet,true,3.6f);
+                    softGlyph(g,outline,{{3,-12},{3,-6},{9,-6}});
+                    g.DrawLine(&outline,-5,1,5,1);g.DrawLine(&outline,-5,6,2,6);
+                }
+                g.Restore(state);
             }
-            text(g,f.filename().wstring(),{94,y+10,W-155,24},15,ink,true);
-            text(g,f.parent_path().filename().empty()?f.parent_path().wstring():f.parent_path().filename().wstring(),{94,y+35,W-155,21},12,muted);
+            text(g,f.filename().wstring(),{83,y+10,W-142,24},15,ink,true);
+            text(g,f.parent_path().filename().empty()?f.parent_path().wstring():f.parent_path().filename().wstring(),{83,y+35,W-142,21},12,muted);
             if(over)toolChip(*this,g,100000+i,44,{W-50,y+17,32,34},false,3);
         }
         if(paths.size()>6){
             int track=6*70-4,length=max(12,int(track*6/paths.size()));
             roundBox(g,{W-6,8+int((track-length)*top/(paths.size()-6)),3,length},1,muted);
         }
-        Pen line(Color(255,55,56,62));g.DrawLine(&line,0,H-66,W,H-66);
-        toolChip(*this,g,1,86,{12,H-50,32,34},false,3);
+        Pen line(Color(37,ink.GetR(),ink.GetG(),ink.GetB()));g.DrawLine(&line,0,H-58,W,H-58);
+        toolChip(*this,g,1,86,{12,H-46,32,34},false,3);
         if(!query.empty()){
-            text(g,query,{56,H-50,W-198,34},14,tint);
-            toolChip(*this,g,8,44,{W-124,H-50,32,34},false,3);
-            if(!paths.empty())toolChip(*this,g,2,22,{W-86,H-50,32,34},false,3);
+            text(g,query,{56,H-46,W-198,34},14,tint);
+            toolChip(*this,g,8,44,{W-142,H-46,32,34},false,3);
+            if(!paths.empty())toolChip(*this,g,2,22,{W-102,H-46,32,34},false,3);
             return;
         }
-        int x=W-126;
-        auto feature=[&](int action,int symbol){toolChip(*this,g,action,symbol,{x,H-50,32,34},false,3);x-=40;};
-        toolChip(*this,g,5,98,{52,H-50,32,34},temporary,3);
+        int x=W-142;
+        auto feature=[&](int action,int symbol){toolChip(*this,g,action,symbol,{x,H-46,32,34},false,3);x-=40;};
+        toolChip(*this,g,5,121,{52,H-46,32,34},temporary,3);
         feature(6,83);
         auto hasLink=[&](const auto& keys){
             return any_of(keys.begin(),keys.end(),[&](auto& key){return links.entries.count(key);});
@@ -813,8 +828,9 @@ struct Shelf:ToolView{
                 return PathMatchSpecW(p.filename().c_str(),L"*.png;*.jpg;*.jpeg;*.webp;*.heic;*.avif;*.bmp;*.tiff");
             }))feature(7,96);
         }
-        toolChip(*this,g,2,22,{W-86,H-50,32,34},false,3);
-        toolChip(*this,g,3,33,{W-48,H-50,32,34},false,3);
+        toolChip(*this,g,2,22,{W-102,H-46,32,34},false,3);
+        g.DrawLine(&line,W-59,H-39,W-59,H-19);
+        toolChip(*this,g,3,33,{W-48,H-46,32,34},false,3);
     }
     void click(int id)override{
         if(id==1)add(pick());

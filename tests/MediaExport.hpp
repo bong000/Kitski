@@ -5,12 +5,19 @@ static int mediaExportCheck(bool localDownload){
             require(!VideoDownload::valid(url),L"Link validation");
         require(VideoDownload::valid(L"https://x.com/example/status/1?s=12"),L"Post link");
         VideoDownload::Options setup;
-        setup.W=420;setup.H=224;setup.url=L"https://example.com/music";
+        setup.W=setup.width;setup.H=setup.height;setup.url=L"https://example.com/music";
         setup.click(12);
         require(setup.format==VideoDownload::Format::MP3,L"MP3 selection");
         auto image=canvas(setup.W,setup.H);
         {Graphics g(image.get());g.Clear(bg);g.SetSmoothingMode(SmoothingModeAntiAlias);setup.draw(g);}
+        require(setup.hit(setup.W-36,113)==2&&setup.toolName(2).find(L"Enter")!=Str::npos,L"Folder icon");
+        require(setup.hit(34,113)==-1,L"Hide video quality for audio");
         savePic(image,home/L"download-audio.png");
+        setup.click(11);setup.hits.clear();
+        {PaintPalette palette(true,Appearance{Appearance::Frost});Graphics g(image.get());
+            g.Clear(bg);g.SetSmoothingMode(SmoothingModeAntiAlias);setup.draw(g);}
+        require(setup.hit(34,113)==20&&setup.hit(setup.W-36,113)==2,L"Video controls");
+        savePic(image,home/L"download-video.png");
         Temp work;
         Path clip=work.root/L"video.mp4";
         require(!run(L"ffmpeg",{L"-v",L"error",L"-f",L"lavfi",L"-i",L"testsrc2=s=640x360:d=2",clip}),L"Test input");

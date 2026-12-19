@@ -89,19 +89,22 @@ struct Mark {
         }
     }
 };
-static void toolChip(View& view,Graphics& g,int action,int id,Rect r,bool active,int weight){
+static void toolChip(View& view,Graphics& g,int action,int id,Rect r,bool active,int weight,bool secondary=false,bool flat=false){
     view.hits.emplace_back(r,action);
-    if(active||view.hover==action)roundBox(g,r,5,active?Color(65,tint.GetR(),tint.GetG(),tint.GetB()):Color(34,ink.GetR(),ink.GetG(),ink.GetB()));
-    auto c=active?tint:ink;
+    if(id==120){
+        SolidBrush disk(Color(view.hover==action?62:32,tint.GetR(),tint.GetG(),tint.GetB()));
+        g.FillEllipse(&disk,r);
+    }else if(!flat&&(active||view.hover==action))roundBox(g,r,5,active?Color(65,tint.GetR(),tint.GetG(),tint.GetB()):Color(34,ink.GetR(),ink.GetG(),ink.GetB()));
+    auto c=active?tint:secondary&&view.hover!=action?muted:ink;
     auto save=g.Save();g.TranslateTransform(float(r.X+r.Width/2),float(r.Y+r.Height/2));
     Pen pen(c,1.75f);pen.SetLineJoin(LineJoinRound);pen.SetStartCap(LineCapRound);pen.SetEndCap(LineCapRound);
-    if(id==Arrow){g.DrawLine(&pen,-8,8,7,-7);g.DrawLine(&pen,-3,-7,7,-7);g.DrawLine(&pen,7,-7,7,3);}
-    if(id==Box)g.DrawRectangle(&pen,-8,-7,16,14);
+    if(id==Arrow){g.DrawLine(&pen,-8,8,6,-6);softGlyph(g,pen,{{-3,-7},{7,-7},{7,3}});}
+    if(id==Box)glyphBox(g,pen,-8,-7,16,14);
     if(id==CircleTool)g.DrawEllipse(&pen,-8,-8,16,16);
     if(id==Step){g.DrawEllipse(&pen,-9,-9,18,18);text(g,L"1",{-9,-10,18,20},12,c,true,true);}
     if(id==PenTool||id==Marker){
         auto rotated=g.Save();g.RotateTransform(39);int a=id==PenTool?3:5;
-        g.DrawRectangle(&pen,-a,-9,2*a,13);g.DrawLine(&pen,-a,4,0,9);g.DrawLine(&pen,a,4,0,9);
+        softGlyph(g,pen,{{-a,-9},{a,-9},{a,4},{0,10},{-a,4}},true);g.DrawLine(&pen,-a,4,a,4);
         g.Restore(rotated);if(id!=PenTool)g.DrawLine(&pen,-8,9,8,9);
     }
     if(id==Type){g.DrawLine(&pen,-7,-7,7,-7);g.DrawLine(&pen,0,-7,0,8);g.DrawLine(&pen,-4,8,4,8);}
@@ -110,63 +113,73 @@ static void toolChip(View& view,Graphics& g,int action,int id,Rect r,bool active
         if(id==12)g.DrawEllipse(&pen,-9,-9,18,18);
         else for(int t=0;t<8;t++){g.DrawLine(&pen,7,0,10,0);g.RotateTransform(45);}
     }
-    if(id==0){Point pts[]={{-6,-9},{8,2},{1,2},{-3,9}};g.DrawPolygon(&pen,pts,4);}
+    if(id==0){Point pts[]={{-6,-9},{8,2},{1,2},{-3,9}};softGlyph(g,pen,pts,true);}
     auto line=[&](int a,int b,int x,int y){g.DrawLine(&pen,a,b,x,y);};
     switch(id){
-        case 9:{Point eraser[]={{-9,3},{2,-8},{9,-1},{0,8},{-4,8}};g.DrawPolygon(&pen,eraser,5);line(-4,-2,3,5);line(0,8,9,8);break;}
-        case 10:g.DrawRectangle(&pen,-8,-7,16,11);line(-10,-8,10,-8);line(0,4,-5,9);line(0,4,5,9);break;
+        case 82:case 120:{
+            softGlyph(g,pen,{{-10,-8},{-3,-8},{0,-5},{10,-5},{10,8},{-10,8}},true,3.2f);
+            if(id==120){line(0,-2,0,4);softGlyph(g,pen,{{-3,1},{0,4},{3,1}});}
+            else line(-10,-3,9,-3);
+            break;
+        }
+        case 121:{
+            line(-7,-8,7,-8);line(-7,8,7,8);
+            g.DrawBezier(&pen,-5,-8,-5,1,5,-1,5,8);
+            g.DrawBezier(&pen,5,-8,5,1,-5,-1,-5,8);break;
+        }
+        case 9:{Point eraser[]={{-9,3},{2,-8},{9,-1},{0,8},{-4,8}};softGlyph(g,pen,eraser,true);line(-4,-2,3,5);line(0,8,9,8);break;}
+        case 10:glyphBox(g,pen,-8,-7,16,11);line(-10,-8,10,-8);line(0,4,-5,9);line(0,4,5,9);break;
         case 20:{g.RotateTransform(40);Point pin[]={{-5,-8},{5,-8},{4,-7},{4,-1},{7,3},{-7,3},{-4,-1},{-4,-7}};
-            g.DrawPolygon(&pen,pin,8);line(0,3,0,10);break;}
-        case 21:line(0,-9,0,3);line(-5,-2,0,3);line(0,3,5,-2);line(-8,4,-8,8);line(-8,8,8,8);line(8,8,8,4);break;
-        case 22:g.DrawRectangle(&pen,-4,-4,12,13);line(-8,4,-8,-8);line(-8,-8,4,-8);line(-8,4,-7,4);line(4,-8,4,-7);break;
-        case 33:line(-9,-5,9,-5);line(-3,-8,3,-8);line(-6,-4,-5,8);line(-5,8,5,8);line(5,8,6,-4);line(-2,-1,-2,4);line(2,-1,2,4);break;
+            softGlyph(g,pen,pin,true);line(0,3,0,10);break;}
+        case 21:line(0,-9,0,2);softGlyph(g,pen,{{-5,-2},{0,3},{5,-2}});softGlyph(g,pen,{{-8,4},{-8,8},{8,8},{8,4}});break;
+        case 22:glyphBox(g,pen,-4,-4,12,13);softGlyph(g,pen,{{-8,4},{-8,-8},{4,-8}});break;
+        case 33:line(-9,-5,9,-5);line(-3,-8,3,-8);softGlyph(g,pen,{{-6,-4},{-5,8},{5,8},{6,-4}});line(-2,-1,-2,4);line(2,-1,2,4);break;
         case 36:line(-6,-8,6,-8);line(-6,8,6,8);line(-5,-6,5,6);line(5,-6,-5,6);break;
         case 37:pen.SetWidth(3);line(-4,-7,-4,7);line(4,-7,4,7);break;
-        case 80:line(3,-6,-3,0);line(-3,0,3,6);break;
-        case 81:line(-3,-6,3,0);line(3,0,-3,6);break;
-        case 82:{Point path[]={{-9,-5},{-9,7},{9,7},{9,-5},{4,-5},{1,-8},{-9,-8},{-9,-5},{9,-5}};g.DrawLines(&pen,path,9);break;}
-        case 83:line(-9,0,-9,8);line(-9,8,9,8);line(9,8,9,0);line(-9,0,-4,0);line(-4,0,-2,3);line(-2,3,2,3);line(2,3,4,0);line(4,0,9,0);line(0,-9,0,-2);line(-3,-6,3,-6);break;
-        case 84:{Point triangle[]={{-5,-8},{8,0},{-5,8}};g.DrawPolygon(&pen,triangle,3);break;}
+        case 80:softGlyph(g,pen,{{3,-6},{-3,0},{3,6}});break;
+        case 81:softGlyph(g,pen,{{-3,-6},{3,0},{-3,6}});break;
+        case 83:softGlyph(g,pen,{{-9,0},{-4,0},{-2,3},{2,3},{4,0},{9,0},{9,8},{-9,8}},true);line(0,-9,0,-2);line(-3,-6,3,-6);break;
+        case 84:{Point triangle[]={{-5,-8},{8,0},{-5,8}};softGlyph(g,pen,triangle,true);break;}
         case 85:line(-6,0,6,0);break;
-        case 90:line(-5,-6,5,-6);line(0,-6,0,6);line(-3,6,3,6);for(int i=0;i<4;i++){line(-9,-5,-9,-9);line(-9,-9,-5,-9);g.RotateTransform(90);}break;
-        case 91:g.DrawRectangle(&pen,-8,-8,6,6);g.DrawRectangle(&pen,2,-8,6,6);g.DrawRectangle(&pen,-8,2,6,6);line(2,2,5,2);line(5,2,5,6);line(3,8,8,8);break;
-        case 92:{Point path[]={{0,-9},{8,-6},{7,3},{0,9},{-7,3},{-8,-6}};g.DrawPolygon(&pen,path,6);line(-3,0,-1,3);line(-1,3,4,-3);break;}
-        case 93:g.RotateTransform(-40);g.DrawRectangle(&pen,-10,-4,20,8);for(int i=-6;i<=6;i+=4)line(i,-4,i,-1);break;
+        case 90:line(-5,-6,5,-6);line(0,-6,0,6);line(-3,6,3,6);for(int i=0;i<4;i++){softGlyph(g,pen,{{-9,-5},{-9,-9},{-5,-9}});g.RotateTransform(90);}break;
+        case 91:glyphBox(g,pen,-8,-8,6,6);glyphBox(g,pen,2,-8,6,6);glyphBox(g,pen,-8,2,6,6);softGlyph(g,pen,{{2,2},{5,2},{5,6}});line(3,8,8,8);break;
+        case 92:{Point path[]={{0,-9},{8,-6},{7,3},{0,9},{-7,3},{-8,-6}};softGlyph(g,pen,path,true);softGlyph(g,pen,{{-3,0},{-1,3},{4,-3}});break;}
+        case 93:g.RotateTransform(-40);glyphBox(g,pen,-10,-4,20,8);for(int i=-6;i<=6;i+=4)line(i,-4,i,-1);break;
         case 94:g.DrawEllipse(&pen,-8,-8,13,13);line(4,4,9,9);break;
-        case 95:{Point star[10];for(int i=0;i<10;i++){float r=i%2?4.6f:10;star[i]={int(round(sin(i*.6283185)*r)),int(round(-cos(i*.6283185)*r))};}g.DrawPolygon(&pen,star,10);break;}
+        case 95:{Point star[10];for(int i=0;i<10;i++){float r=i%2?4.6f:10;star[i]={int(round(sin(i*.6283185)*r)),int(round(-cos(i*.6283185)*r))};}softGlyph(g,pen,star,true);break;}
         case 103:g.DrawEllipse(&pen,-9,-9,18,18);line(0,-8,0,8);{SolidBrush fill(c);g.FillPie(&fill,-7,-7,14,14,-90,180);}break;
-        case 96:line(-8,7,8,-7);line(-8,-2,-8,7);line(-8,7,1,7);line(8,2,8,-7);line(-1,-7,8,-7);break;
-        case 97:g.DrawRectangle(&pen,-9,-6,18,12);line(-5,2,5,2);for(int x=-6;x<=6;x+=4)line(x,-2,x+1,-2);break;
-        case 101:line(-8,-4,8,-4);line(8,-4,4,-8);line(8,4,-8,4);line(-8,4,-4,8);break;
-        case 102:line(-6,-6,-9,-6);line(-9,-6,-9,8);line(-9,8,4,8);line(4,8,4,5);g.DrawRectangle(&pen,-5,-9,8,5);line(-1,0,9,0);line(9,0,5,-4);line(9,0,5,4);break;
+        case 96:line(-7,6,7,-6);softGlyph(g,pen,{{-8,-2},{-8,7},{1,7}});softGlyph(g,pen,{{8,2},{8,-7},{-1,-7}});break;
+        case 97:glyphBox(g,pen,-9,-6,18,12);line(-5,2,5,2);for(int x=-6;x<=6;x+=4)line(x,-2,x+1,-2);break;
+        case 101:softGlyph(g,pen,{{-8,-4},{8,-4},{4,-8}});softGlyph(g,pen,{{8,4},{-8,4},{-4,8}});break;
+        case 102:softGlyph(g,pen,{{-6,-6},{-9,-6},{-9,8},{4,8},{4,5}});glyphBox(g,pen,-5,-9,8,5);line(-1,0,8,0);softGlyph(g,pen,{{5,-4},{9,0},{5,4}});break;
         case 99:g.DrawEllipse(&pen,-9,-9,18,18);g.DrawEllipse(&pen,-4,-9,8,18);line(-8,-3,8,-3);line(-8,3,8,3);break;
         case 98:g.DrawEllipse(&pen,-8,-8,16,16);line(0,-4,0,4);line(-4,0,4,0);break;
-        case 87:line(-8,0,-2,6);line(-2,6,8,-6);break;
+        case 87:softGlyph(g,pen,{{-8,0},{-2,6},{8,-6}});break;
         case 86:line(-6,0,6,0);line(0,-6,0,6);break;
-        case 60:line(-7,0,7,0);line(-7,0,-1,-6);line(-7,0,-1,6);break;
-        case 61:for(int x:{-8,2})for(int y:{-8,2})g.DrawRectangle(&pen,x,y,6,6);break;
+        case 60:line(-7,0,7,0);softGlyph(g,pen,{{-1,-6},{-7,0},{-1,6}});break;
+        case 61:for(int x:{-8,2})for(int y:{-8,2})glyphBox(g,pen,x,y,6,6);break;
         case 62:pen.SetWidth(float(weight));line(-7,0,7,0);break;
         case 40:pen.SetWidth(1);line(-7,-7,7,-7);pen.SetWidth(2);line(-7,-2,7,-2);
             pen.SetWidth(float(min(7,weight)));line(-7,5,7,5);break;
         case 42:g.ScaleTransform(-1,1);[[fallthrough]];
-        case 41:line(-8,-4,-3,-9);line(-8,-4,-3,1);line(-8,-4,2,-4);g.DrawArc(&pen,-4,-4,12,12,-90,180);line(2,8,-3,8);break;
-        case 43:line(-5,-9,-5,5);line(-5,5,9,5);line(-9,-5,5,-5);line(5,-5,5,9);break;
+        case 41:softGlyph(g,pen,{{-3,-9},{-8,-4},{-3,1}});line(-8,-4,2,-4);g.DrawArc(&pen,-4,-4,12,12,-90,180);line(2,8,-3,8);break;
+        case 43:softGlyph(g,pen,{{-5,-9},{-5,5},{9,5}});softGlyph(g,pen,{{-9,-5},{5,-5},{5,9}});break;
         case 44:line(-6,-6,6,6);line(-6,6,6,-6);break;
         case 110:{
-            g.DrawRectangle(&pen,-9,-6,12,12);line(3,-2,9,-6);line(9,-6,9,6);line(9,6,3,2);
+            glyphBox(g,pen,-9,-6,12,12);softGlyph(g,pen,{{3,-2},{9,-6},{9,6},{3,2}});
             SolidBrush dot(Color(255,255,96,105));g.FillEllipse(&dot,-6,-3,6,6);break;
         }
         case 111:g.DrawArc(&pen,-3,-9,6,6,180,180);line(-3,-6,-3,0);line(3,-6,3,0);g.DrawArc(&pen,-3,-3,6,6,0,180);g.DrawArc(&pen,-6,-6,12,12,0,180);line(0,6,0,9);break;
         case 113:g.DrawBezier(&pen,-10,0,-5,-10,5,-10,10,0);g.DrawBezier(&pen,-10,0,-5,10,5,10,10,0);g.DrawEllipse(&pen,-3,-3,6,6);break;
-        case 112:line(-9,-3,-6,-3);line(-6,-3,-1,-7);line(-1,-7,-1,7);line(-1,7,-6,3);line(-6,3,-9,3);line(-9,3,-9,-3);g.DrawArc(&pen,-3,-5,9,10,-55,110);g.DrawArc(&pen,-5,-8,15,16,-55,110);break;
+        case 112:softGlyph(g,pen,{{-9,-3},{-6,-3},{-1,-7},{-1,7},{-6,3},{-9,3}},true);g.DrawArc(&pen,-3,-5,9,10,-55,110);g.DrawArc(&pen,-5,-8,15,16,-55,110);break;
         case 114:{SolidBrush b(Color(255,255,85,95));g.FillEllipse(&b,-6,-6,12,12);pen.SetColor(Color(255,255,100,106));g.DrawEllipse(&pen,-9,-9,18,18);break;}
         case 115:roundBox(g,{-6,-6,12,12},2,Color(255,255,91,99));break;
         case 116:line(-7,0,-7,5);line(-3,-5,-3,8);line(1,-9,1,4);line(5,-4,5,8);line(9,0,9,3);break;
-        case 117:line(-9,-9,-2,-2);line(-2,-8,-2,-2);line(-8,-2,-2,-2);line(9,9,2,2);line(8,2,2,2);line(2,8,2,2);break;
-        case 51:for(int i=0;i<4;i++){line(-8,-3,-8,-8);line(-8,-8,-3,-8);g.RotateTransform(90);}break;
-        case 52:g.DrawRectangle(&pen,-9,-7,18,14);line(-9,-3,9,-3);break;
-        case 53:g.DrawRectangle(&pen,-9,-7,18,12);line(0,5,0,8);line(-4,8,4,8);break;
-        case 54:g.DrawRectangle(&pen,-10,-6,8,11);g.DrawRectangle(&pen,2,-6,8,11);line(-7,8,7,8);break;
+        case 117:line(-9,-9,-3,-3);softGlyph(g,pen,{{-2,-8},{-2,-2},{-8,-2}});line(9,9,3,3);softGlyph(g,pen,{{8,2},{2,2},{2,8}});break;
+        case 51:for(int i=0;i<4;i++){softGlyph(g,pen,{{-8,-3},{-8,-8},{-3,-8}});g.RotateTransform(90);}break;
+        case 52:glyphBox(g,pen,-9,-7,18,14);line(-9,-3,9,-3);break;
+        case 53:glyphBox(g,pen,-9,-7,18,12);line(0,5,0,8);line(-4,8,4,8);break;
+        case 54:glyphBox(g,pen,-10,-6,8,11);glyphBox(g,pen,2,-6,8,11);line(-7,8,7,8);break;
     }
     g.Restore(save);
 }
@@ -184,7 +197,7 @@ struct Strip{
             roundBox(g,{x+2,y+5,16,24},4,colors[i]);
             if(selected==i){
                 Pen p(i==5||i==0?Color::White:Color::Black,1.7f);
-                g.DrawLine(&p,x+5,y+17,x+9,y+21);g.DrawLine(&p,x+9,y+21,x+15,y+13);
+                softGlyph(g,p,{{x+5,y+17},{x+9,y+21},{x+15,y+13}});
             }
         }
     }
@@ -287,20 +300,38 @@ struct Prompt:ToolView{
     HFONT editFont=nullptr;
     ~Prompt(){if(edit&&IsWindow(edit))DestroyWindow(edit);if(editFont)DeleteObject(editFont);}
     Str toolName(int id)override{return id==1?L"Cancel   Esc":L"Apply   Enter";}
-    LRESULT message(UINT m,WPARAM w,LPARAM l)override{track(m,l,w);return View::message(m,w,l);}
+    Color field()const{return Color(0xff000000u|look.surfaceRGB(light));}
+    LRESULT message(UINT m,WPARAM w,LPARAM l)override{
+        if(m==WM_CTLCOLOREDIT){
+            auto dc=(HDC)w;auto c=field().ToCOLORREF();
+            SetTextColor(dc,light?RGB(19,28,42):RGB(248,248,250));
+            SetBkColor(dc,c);SetDCBrushColor(dc,c);
+            return (LRESULT)GetStockObject(DC_BRUSH);
+        }
+        track(m,l,w);return View::message(m,w,l);
+    }
     Str label,value;HWND edit=nullptr;bool ok=false;
     void draw(Graphics& g)override{
-        text(g,label,{22,8,W-44,54},15,ink,true);
-        toolChip(*this,g,1,44,{W-104,123,36,34},false,3);toolChip(*this,g,2,87,{W-58,123,36,34},true,3);
+        text(g,label,{18,0,W-36,32},15,ink,true);
+        SolidBrush fill(field());g.FillRectangle(&fill,18,42,W-92,38);
+        Pen rule(tint,2);g.DrawLine(&rule,18,80,W-74,80);
+        toolChip(*this,g,2,87,{W-56,42,38,38},true,3);
     }
     void click(int id)override{
         if(id==2){value.resize(GetWindowTextLengthW(edit)+1);GetWindowTextW(edit,value.data(),int(value.size()));value.resize(wcslen(value.c_str()));ok=true;}
         close();
     }
-    bool pre(MSG& m)override{if(m.message==WM_KEYDOWN&&(m.wParam==VK_RETURN||m.wParam==VK_ESCAPE)){click(m.wParam==VK_RETURN?2:1);return true;}return false;}
+    bool pre(MSG& m)override{
+        if(m.message!=WM_KEYDOWN)return false;
+        if(m.wParam=='A'&&GetKeyState(VK_CONTROL)<0){SendMessageW(edit,EM_SETSEL,0,-1);return true;}
+        if(m.wParam==VK_RETURN||m.wParam==VK_ESCAPE){click(m.wParam==VK_RETURN?2:1);return true;}
+        return false;
+    }
     Str ask(Str title,Str initial){
-        label=title;create(L"Oryn",480,188);
-        edit=CreateWindowW(L"EDIT",initial.c_str(),WS_CHILD|WS_VISIBLE|ES_AUTOHSCROLL|WS_BORDER,px(22),px(header+68),px(W-44),px(34),h,nullptr,instance,nullptr);
+        label=title;create(L"Oryn",440,102);
+        edit=CreateWindowW(L"EDIT",initial.c_str(),WS_CHILD|WS_VISIBLE|ES_AUTOHSCROLL,px(20),px(header+51),px(W-96),px(24),h,nullptr,instance,nullptr);
+        require(edit!=nullptr,L"Could not open the input field.");
+        SetWindowTextW(h,(L"Oryn "+label).c_str());
         editFont=CreateFontW(-px(16),0,0,0,FW_NORMAL,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
         if(editFont)SendMessageW(edit,WM_SETFONT,(WPARAM)editFont,TRUE);
         SendMessageW(edit,EM_SETMARGINS,EC_LEFTMARGIN|EC_RIGHTMARGIN,MAKELPARAM(7,7));

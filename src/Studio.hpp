@@ -4,6 +4,7 @@
 #define _WIN32_WINNT 0x0A00
 #define NOMINMAX
 #include <windows.h>
+#include "IconCorners.hpp"
 #include <windowsx.h>
 #include <objidl.h>
 #include <gdiplus.h>
@@ -172,6 +173,28 @@ template<class Fn> void safe(Fn f){
     try{f();}catch(const Str& s){if(!s.empty())report(s);}catch(const exception& e){report(wide(e.what()));}catch(...){report(L"Could not complete that operation.");}
 }
 static thread_local Color bg(255,27,28,32),panel(255,40,42,48),muted(255,178,182,192),ink(255,248,248,250),tint(255,124,207,255);
+// Use the same quadratic corners as the ring. GDI+ takes cubic controls.
+template<size_t N>
+static void softGlyph(Graphics& g,Pen& pen,const Point (&points)[N],bool closed=false,float radius=2.8f){
+    struct XY {float x,y;};
+    auto at=[&](size_t i){return XY{float(points[i].X),float(points[i].Y)};};
+    GraphicsPath path;
+    XY previous{};
+    for(size_t i=0;i<N;i++){
+        auto p=at(i);
+        auto turn=closed||(i&&i+1<N)?IconCorners::bend(at((i+N-1)%N),p,at((i+1)%N),radius):IconCorners::Turn<XY>{p,p};
+        XY a=turn.in,b=turn.out;
+        if(i)path.AddLine(previous.x,previous.y,a.x,a.y);
+        if(a.x!=b.x||a.y!=b.y)
+            path.AddBezier(a.x,a.y,(a.x+2*p.x)/3,(a.y+2*p.y)/3,(b.x+2*p.x)/3,(b.y+2*p.y)/3,b.x,b.y);
+        previous=b;
+    }
+    if(closed)path.CloseFigure();
+    g.DrawPath(&pen,&path);
+}
+static void glyphBox(Graphics& g,Pen& pen,int x,int y,int w,int h){
+    softGlyph(g,pen,{{x,y},{x+w,y},{x+w,y+h},{x,y+h}},true);
+}
 static void roundBox(Graphics& g,Rect r,int radius,Color c){
     int d=min(2*radius,min(r.Width,r.Height));if(d<=0)return;
     GraphicsPath p;p.AddArc(r.X,r.Y,d,d,180,90);p.AddArc(r.GetRight()-d,r.Y,d,d,270,90);
@@ -217,6 +240,14 @@ struct PaintPalette {
             muted=Color(255,190,196,206);ink=Color(255,248,248,250);tint=Color(255,148,215,255);
         }
         tint=Color(0xff000000u|setting.accent(light));
+        // Preserve custom hues while keeping small accent marks legible.
+        if(setting.hue==8){
+            int y=(54*tint.GetR()+183*tint.GetG()+19*tint.GetB())>>8;
+            if(light?y>112:y<160){
+                auto adjust=[&](int c){return light?c*112/y:255-(255-c)*95/(255-y);};
+                tint=Color(255,adjust(tint.GetR()),adjust(tint.GetG()),adjust(tint.GetB()));
+            }
+        }
     }
     ~PaintPalette(){bg=old[0];panel=old[1];muted=old[2];ink=old[3];tint=old[4];}
 };
@@ -268,9 +299,9 @@ struct View {
         for(int i=1;i<=(sizable?3:2);++i){
             int x=W-19-(i-1)*32;
             if(capHot==i)roundBox(g,{x-14,3,28,24},5,i==1?Color(210,186,48,60):Color(30,255,255,255));
-            Pen pen(i==capHot?ink:muted,1.35f);
+            Pen pen(i==capHot?ink:muted,1.35f);pen.SetStartCap(LineCapRound);pen.SetEndCap(LineCapRound);
             if(i==1){g.DrawLine(&pen,x-4,11,x+4,19);g.DrawLine(&pen,x+4,11,x-4,19);}
-            else if(i==2&&sizable)g.DrawRectangle(&pen,x-4,11,8,8);
+            else if(i==2&&sizable)glyphBox(g,pen,x-4,11,8,8);
             else g.DrawLine(&pen,x-5,15,x+5,15);
         }
     }

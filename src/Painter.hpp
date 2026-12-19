@@ -1,4 +1,6 @@
 #pragma once
+#include "IconCorners.hpp"
+#include <vector>
 #include <d2d1.h>
 #include <dwrite.h>
 #include <map>
@@ -120,22 +122,42 @@ struct Painter {
         if(FAILED(factory->CreatePathGeometry(&path))||FAILED(path->Open(&sink)))return nullptr;
         auto number=[&](){char* end;float f=strtof(str,&end);str=end;return f;};
         auto point=[&](){float x=number();return Point2F(x,number());};
-        D2D1_POINT_2F p={};bool open=false;
+        // Build each outline once, preserving authored arcs and Beziers.
+        struct Part {char op;D2D1_POINT_2F p,control{};D2D1_ARC_SEGMENT arc{};};
+        std::vector<Part> parts;
+        auto flush=[&](bool closed){
+            if(parts.empty())return;
+            size_t n=parts.size();
+            for(size_t i=0;i<n;i++){
+                auto& seg=parts[i];
+                IconCorners::Turn<D2D1_POINT_2F> turn{seg.p,seg.p};
+                if(n>=3&&(i?seg.op=='L':closed)&&(i+1<n?parts[i+1].op=='L':closed))
+                    turn=IconCorners::bend(parts[(i+n-1)%n].p,seg.p,parts[(i+1)%n].p);
+                if(!i)sink->BeginFigure(turn.in,D2D1_FIGURE_BEGIN_HOLLOW);
+                else if(seg.op=='Q')sink->AddQuadraticBezier(QuadraticBezierSegment(seg.control,seg.p));
+                else if(seg.op=='A')sink->AddArc(seg.arc);
+                else sink->AddLine(turn.in);
+                if(turn.in.x!=turn.out.x||turn.in.y!=turn.out.y)
+                    sink->AddQuadraticBezier(QuadraticBezierSegment(seg.p,turn.out));
+            }
+            sink->EndFigure(closed?D2D1_FIGURE_END_CLOSED:D2D1_FIGURE_END_OPEN);
+            parts.clear();
+        };
+        D2D1_POINT_2F p={};
         while(*str){
             char op=*str++;
-            if(op=='M'){
-                if(open)sink->EndFigure(D2D1_FIGURE_END_OPEN);
-                sink->BeginFigure(p=point(),D2D1_FIGURE_BEGIN_HOLLOW);open=true;
-            }else if(op=='L')sink->AddLine(p=point());
-            else if(op=='H'){p.x=number();sink->AddLine(p);}
-            else if(op=='V'){p.y=number();sink->AddLine(p);}
-            else if(op=='Q'){auto c=point();sink->AddQuadraticBezier(QuadraticBezierSegment(c,p=point()));}
+            if(op=='M'){flush(false);parts.push_back({'M',p=point()});}
+            else if(op=='L')parts.push_back({'L',p=point()});
+            else if(op=='H'){p.x=number();parts.push_back({'L',p});}
+            else if(op=='V'){p.y=number();parts.push_back({'L',p});}
+            else if(op=='Q'){auto c=point();parts.push_back({'Q',p=point(),c});}
             else if(op=='A'){
                 float a=number(),b=number(),rot=number(),large=number(),cw=number();
-                sink->AddArc(ArcSegment(p=point(),SizeF(a,b),rot,cw?D2D1_SWEEP_DIRECTION_CLOCKWISE:D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE,large?D2D1_ARC_SIZE_LARGE:D2D1_ARC_SIZE_SMALL));
-            }else if(op=='Z'){sink->EndFigure(D2D1_FIGURE_END_CLOSED);open=false;}
+                p=point();
+                parts.push_back({'A',p,{},ArcSegment(p,SizeF(a,b),rot,cw?D2D1_SWEEP_DIRECTION_CLOCKWISE:D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE,large?D2D1_ARC_SIZE_LARGE:D2D1_ARC_SIZE_SMALL)});
+            }else if(op=='Z')flush(true);
         }
-        if(open)sink->EndFigure(D2D1_FIGURE_END_OPEN);
+        flush(false);
         sink->Close();return path.Get();
     }
     ID2D1Brush* color(ColorF c,float a=1){c.a=a*opacity;brush->SetColor(c);return brush.Get();}

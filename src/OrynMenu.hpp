@@ -26,6 +26,34 @@ struct Popup{
     ComPtr<IDWriteFactory> dw;
     ComPtr<IDWriteTextFormat> normal,small;
     ComPtr<ID2D1Factory> factory;
+    ComPtr<ID2D1StrokeStyle> rounded;
+    enum Mark {Tick,Arrow,Download};
+    ComPtr<ID2D1PathGeometry> marks[3];
+    void mark(Mark type,float x,float y,ID2D1Brush* brush,float weight){
+        using namespace D2D1;
+        auto& path=marks[type];
+        if(!path){
+            ComPtr<ID2D1GeometrySink> sink;
+            if(FAILED(factory->CreatePathGeometry(&path)))return;
+            if(FAILED(path->Open(&sink))){path.Reset();return;}
+            auto start=[&](float u,float v){sink->BeginFigure(Point2F(u,v),D2D1_FIGURE_BEGIN_HOLLOW);};
+            auto line=[&](float u,float v){sink->AddLine(Point2F(u,v));};
+            auto bend=[&](float a,float b,float u,float v){sink->AddQuadraticBezier(QuadraticBezierSegment(Point2F(a,b),Point2F(u,v)));};
+            auto end=[&]{sink->EndFigure(D2D1_FIGURE_END_OPEN);};
+            if(type==Tick){start(-5,-1);line(-2,2);bend(-1,3,0,2);line(5,-4);}
+            else if(type==Arrow){start(-2,-4);line(1,-1);bend(2,0,1,1);line(-2,4);}
+            else{
+                start(0,-6);line(0,2);end();
+                start(-4,-1);line(-1,2);bend(0,3,1,2);line(4,-1);end();
+                start(-6,3);line(-6,4);bend(-6,6,-4,6);line(4,6);bend(6,6,6,4);line(6,3);
+            }
+            end();
+            if(FAILED(sink->Close())){path.Reset();return;}
+        }
+        rt->SetTransform(Matrix3x2F::Scale(scale,scale)*Matrix3x2F::Translation(x,y));
+        rt->DrawGeometry(path.Get(),brush,weight,rounded.Get());
+        rt->SetTransform(Matrix3x2F::Identity());
+    }
     ComPtr<ID2D1DCRenderTarget> rt;
     ComPtr<ID2D1SolidColorBrush> brush;
     HDC dc=nullptr;
@@ -75,6 +103,8 @@ struct Popup{
         for(auto& a:items){a.y=total;a.height=a.separator?px(9):row;total+=a.height;}
         height=std::min(maxH,total+2*pad);
         if(FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED,factory.GetAddressOf())))return false;
+        auto style=D2D1::StrokeStyleProperties(D2D1_CAP_STYLE_ROUND,D2D1_CAP_STYLE_ROUND,D2D1_CAP_STYLE_ROUND,D2D1_LINE_JOIN_ROUND);
+        factory->CreateStrokeStyle(style,nullptr,0,&rounded);
         auto props=D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_SOFTWARE,
             D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,D2D1_ALPHA_MODE_PREMULTIPLIED),96,96);
         if(FAILED(factory->CreateDCRenderTarget(&props,&rt)))return false;
@@ -108,25 +138,13 @@ struct Popup{
             }
             bool over=i==selected,checked=a.state&MFS_CHECKED;
             if(over)rt->FillRoundedRectangle(RoundedRect(D2D1::RectF(pad,y+1,width-pad,y+row-1),px(5),px(5)),color(accent,pressed==i?.22f:.13f));
-            if(checked){
-                auto p=D2D1::Point2F(px(19),cy+3*scale);
-                rt->DrawLine(D2D1::Point2F(px(15),cy-scale),p,color(accent),1.7f*scale);
-                rt->DrawLine(p,D2D1::Point2F(px(25),cy-4*scale),color(accent),1.7f*scale);
-            }
+            if(checked)mark(Tick,px(20),cy,color(accent),1.7f);
             float right=float(width-px(17));
             label(a.name,normal.Get(),px(34),y,right,ink,a.enabled()?1.f:.5f);
             if(a.hint==L"Download"){
-                float x=right-px(7);
-                auto stroke=[&](float a,float b,float c,float d){
-                    rt->DrawLine(D2D1::Point2F(x+a*scale,cy+b*scale),D2D1::Point2F(x+c*scale,cy+d*scale),
-                        color(over?accent:muted),1.35f*scale);
-                };
-                stroke(0,-6,0,2);stroke(-4,-1,0,3);stroke(0,3,4,-1);
-                stroke(-6,3,-6,6);stroke(-6,5.5f,6,5.5f);stroke(6,3,6,6);
+                mark(Download,right-px(7),cy,color(over?accent:muted),1.35f);
             }else if(a.hint==L"\u203a"){
-                float x=right-4*scale;
-                auto tip=D2D1::Point2F(x+2*scale,cy);
-                for(int sign:{-1,1})rt->DrawLine(D2D1::Point2F(x-2*scale,cy+sign*4*scale),tip,color(over?accent:muted),1.3f*scale);
+                mark(Arrow,right-4*scale,cy,color(over?accent:muted),1.4f);
             }else if(!a.hint.empty())label(a.hint,small.Get(),px(34),y,right,over?accent:muted,.95f);
         }
         rt->PopAxisAlignedClip();

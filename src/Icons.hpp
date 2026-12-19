@@ -3,7 +3,7 @@ static constexpr char captureOutline[]="M3 8V5Q3 3 5 3H8 M16 3H19Q21 3 21 5V8 M3
 static const char* outline(const std::wstring& k){
     if(k==L"WebSave")return "M5 21V5Q5 3 7 3H17Q19 3 19 5V21L12 16Z M9 9H15 M12 6V12";
     if(k==L"WebCopy")return "M8 10L5 13A4.25 4.25 0 0 0 11 19L14 16 M10 8L13 5A4.25 4.25 0 0 1 19 11L16 14 M9 15L15 9";
-    if(k==L"WebDownload")return "M12 3V15 M7 10L12 15L17 10 M3 15V18Q3 20 5 20H19Q21 20 21 18V15";
+    if(k==L"WebDownload")return "M12 3V14 M7 10L12 15L17 10 M3 15V18Q3 20 5 20H19Q21 20 21 18V15";
     if(k==L"WebNote")return "M6 3H18Q21 3 21 6V14L14 21H6Q3 21 3 18V6Q3 3 6 3Z M14 21V16Q14 14 16 14H21 M8 8V10L7 12 M13 8V10L12 12";
     if(k==L"Mixer")return "M3 6H7M11 6H21 M3 12H14M18 12H21 M3 18H6M10 18H21 M11 6A2 2 0 1 1 7 6A2 2 0 1 1 11 6Z M18 12A2 2 0 1 1 14 12A2 2 0 1 1 18 12Z M10 18A2 2 0 1 1 6 18A2 2 0 1 1 10 18Z";
     if(k==L"Peek")return "M2 12Q12 -2 22 12Q12 26 2 12Z M15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12Z";
@@ -26,7 +26,7 @@ static const char* outline(const std::wstring& k){
     if(k==L"Count")return "M3 5H21 M3 11H15 M3 17H10 M18 14V21 M15 17L18 14";
     if(k==L"Level")return "M3 7V17 M8 4V20 M13 8V16 M18 5V19 M22 9V15";
     if(k==L"Contact")return "M4 2H20V22H4Z M4 12H20 M12 2V22";
-    if(k==L"Annotate")return "M4 17L15 6L19 10L8 21H4Z M15 6L18 3Q19 2 20 3L22 5Q23 6 22 7L19 10 M13 21H21";
+    if(k==L"Annotate")return "M4 17L18 3Q19 2 20 3L22 5Q23 6 22 7L8 21H4Z M15 6L19 10 M13 21H21";
     if(k==L"Office")return "M5 3H14L19 8V21H5Z M14 3V8H19 M8 12H16 M8 16H14";
     if(k==L"Universal")return "M3 8H21L16.5 3.5 M21 16H3L7.5 20.5";
     if(k==L"Preview"||k==L"PreviewFile")return "M1.5 12Q12 -4 22.5 12Q12 28 1.5 12Z M15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12Z";
@@ -35,7 +35,7 @@ static const char* outline(const std::wstring& k){
     if(k==L"Code"||k==L"Terminal")return "M4 5L11 12L4 19 M13 19H21";
     if(k==L"Stats")return "M4 20V13 M12 20V4 M20 20V9";
     if(k==L"Format")return "M8 3Q5 3 5 6V9L2 12L5 15V18Q5 21 8 21 M16 3Q19 3 19 6V9L22 12L19 15V18Q19 21 16 21";
-    if(k==L"Downloads")return "M12 3V16 M6 10L12 16L18 10 M3 17V21H21V17";
+    if(k==L"Downloads")return "M12 3V15 M6 10L12 16L18 10 M3 17V21H21V17";
     if(k==L"Browser")return "M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12 M3 12H21 M12 3Q4 12 12 21Q20 12 12 3Z";
     if(k==L"NewTab")return "M3 4H21V20H3Z M3 8H21 M9 14H15 M12 11V17";
     if(k==L"History")return "M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12 M12 6V12L16 14";

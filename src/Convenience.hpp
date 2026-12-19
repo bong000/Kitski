@@ -6,12 +6,17 @@ struct Choices:View{
         text(g,caption,{swatch?50:16,4,W-(swatch?64:30),42},14,muted);
         for(int i=0;i<int(rows.size());i++){
             Rect r(8,46+i*39,W-16,38);
-            if(cursor==i)roundBox(g,r,5,panel);
-            toolChip(*this,g,i,rows[i].second,{14,r.Y+2,32,34},false,3);
+            if(cursor==i){
+                SolidBrush wash(Color(20,tint.GetR(),tint.GetG(),tint.GetB()));
+                g.FillRectangle(&wash,r);
+                Pen mark(tint,2);mark.SetStartCap(LineCapRound);mark.SetEndCap(LineCapRound);
+                g.DrawLine(&mark,r.X+1,r.Y+10,r.X+1,r.Y+28);
+            }
+            toolChip(*this,g,i,rows[i].second,{14,r.Y+2,32,34},false,3,false,true);
             hits.emplace_back(r,i);
             auto& title=rows[i].first;
             auto split=title.find(L"    Ctrl+");
-            text(g,title.substr(0,split),{54,r.Y,W-(split==Str::npos?68:138),38},15,i==cursor?tint:ink);
+            text(g,title.substr(0,split),{54,r.Y,W-(split==Str::npos?68:138),38},15,ink,i==cursor);
             if(split!=Str::npos)text(g,title.substr(split+4),{W-82,r.Y,66,38},13,muted,false,true);
         }
     }
