@@ -1,7 +1,6 @@
 <p align="center">
-  <img src="assets/Oryn.svg" width="82" height="82" alt="Oryn logo">
+  <img src="assets/oryn-midnight.png" width="100%" alt="Oryn, a radial launcher for Windows. The Bubble ring shows eight tools around Search, with Capture highlighted.">
 </p>
-<h1 align="center">Oryn for Windows</h1>
 
 <p align="center">A native Windows launcher that puts tools around your cursor.<br>
 Select a file for relevant actions, or start typing to find a tool.</p>
