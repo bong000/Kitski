@@ -12,12 +12,12 @@ struct Flow {
     static float exitCurve(float t){return (1-t)*(1-t)*(1+2*t);}
     // Let the compositor fade the whole HWND. Do not clip content or run a
     // second Windows frame transition when the already faded window hides.
-    static bool beginFade(HWND h){
+    static bool beginFade(HWND h,BYTE opacity=255){
         BOOL off=TRUE;
         DwmSetWindowAttribute(h,DWMWA_TRANSITIONS_FORCEDISABLED,&off,sizeof off);
         auto flags=GetWindowLongPtrW(h,GWL_EXSTYLE);
         SetWindowLongPtrW(h,GWL_EXSTYLE,flags|WS_EX_LAYERED);
-        return SetLayeredWindowAttributes(h,0,255,LWA_ALPHA)!=FALSE;
+        return SetLayeredWindowAttributes(h,0,opacity,LWA_ALPHA)!=FALSE;
     }
     POINT origin{};
     bool linked=false;

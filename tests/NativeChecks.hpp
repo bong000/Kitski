@@ -232,6 +232,25 @@ static int motionChecks(){
         require(!v.animating&&v.motion,L"Animation timeout");
     };
     try{
+        for(int count:{0,1,6}){
+            Clips clips;
+            for(int i=0;i<count;i++){ClipEntry entry;entry.value=L"Sample";clips.clips.push_back(std::move(entry));}
+            clips.forceMotion=true;clips.openPanel();
+            require(clips.H==clips.preferredHeight(),L"Clipboard initial height");
+            clips.show();
+            RECT before{},after{};GetWindowRect(clips.h,&before);
+            require(clips.animating&&clips.fadeIn,L"Clipboard opening fade");
+            if(count==1){
+                float start=clips.visibility;clips.close();
+                require(clips.visibility<=start,L"Clipboard interrupted fade");
+            }else{
+                settle(clips);GetWindowRect(clips.h,&after);
+                require(EqualRect(&before,&after)&&!(GetWindowLongPtrW(clips.h,GWL_EXSTYLE)&WS_EX_LAYERED),L"Clipboard settled frame");
+                clips.close();
+            }
+            settle(clips);require(clips.finished,L"Clipboard close");
+        }
+        log<<"Clipboard initial sizing, fade and reversal passed"<<endl;
         struct Sample:Shelf{
             int paints=0;
             void draw(Graphics& g)override{paints++;Shelf::draw(g);}

@@ -317,5 +317,15 @@ struct Clips:ToolView{
         return View::message(m,w,l);
     }
     // Opening history must not import a pre-launch or paused clipboard item.
-    void start(){create(L"Oryn Clipboard",478,122);DragAcceptFiles(h,TRUE);activeWindow=h;starFile=localData()/L"favourites.dat";restore();refresh();adjust();loop();}
+    void openPanel(){
+        fadeIn=true;
+        create(L"Oryn Clipboard",478,preferredHeight());
+        DragAcceptFiles(h,TRUE);
+    }
+    void start(){
+        starFile=localData()/L"favourites.dat";
+        restore();refresh();
+        openPanel();activeWindow=h;
+        loop();
+    }
 };

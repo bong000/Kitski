@@ -349,21 +349,32 @@ struct View {
     float visibility=1,initial=0;
     POINT anchor{};
     int travel=6;
-    bool shown=false,forceMotion=false;
+    bool shown=false,forceMotion=false,fadeIn=false;
     virtual void exitFrame(BYTE){}
     void finish(){finished=true;ShowWindow(h,SW_HIDE);}
+    void endFadeIn(){
+        SetWindowLongPtrW(h,GWL_EXSTYLE,GetWindowLongPtrW(h,GWL_EXSTYLE)&~WS_EX_LAYERED);
+        BOOL off=FALSE;
+        DwmSetWindowAttribute(h,DWMWA_TRANSITIONS_FORCEDISABLED,&off,sizeof off);
+    }
     void frame(){
         if(!animating)return;
         float ms=std::chrono::duration<float,std::milli>(Clock::now()-started).count();
-        float t=min(1.f,ms/(sheet?(closing?116.f:162.f):(closing?90.f:140.f)));
+        float t=min(1.f,ms/(sheet?(closing?116.f:fadeIn?130.f:162.f):(closing?90.f:140.f)));
         visibility=closing?initial*Flow::exitCurve(t):1-(1-t)*(1-t)*(1-t);
         BYTE opacity=BYTE(visibility*255+.5f);
-        if(sheet&&!(closing&&header))flow.clip(h,anchor,visibility,closing);
+        if(sheet&&!(header&&(closing||fadeIn)))flow.clip(h,anchor,visibility,closing);
         else SetLayeredWindowAttributes(h,0,opacity,LWA_ALPHA);
         if(!sheet&&travel)SetWindowPos(h,nullptr,anchor.x,anchor.y-int(round(travel*(1-visibility))),0,0,SWP_NOZORDER|SWP_NOSIZE|SWP_NOACTIVATE);
         exitFrame(opacity);
         if(t>=1){
-            KillTimer(h,6);animating=false;discardFrame();
+            KillTimer(h,6);animating=false;
+            if(fadeIn&&!closing){
+                // Return the settled panel to normal DWM glass and shell transitions.
+                endFadeIn();
+                RedrawWindow(h,nullptr,nullptr,RDW_INVALIDATE|RDW_UPDATENOW);
+            }
+            discardFrame();
             if(closing)finish();
         }
     }
@@ -371,9 +382,15 @@ struct View {
         RECT r;GetWindowRect(h,&r);
         if(!animating)anchor={r.left,r.top};
         initial=visibility;closing=exit;animating=true;
-        if(exit&&sheet&&header){
-            initial=1;
-            if(!Flow::beginFade(h)){KillTimer(h,6);animating=false;finish();return;}
+        if(!exit&&fadeIn){
+            if(!Flow::beginFade(h,0)){
+                endFadeIn();
+                animating=false;return;
+            }
+        }else if(exit&&sheet&&header){
+            // Reverse a partial fade at its current opacity, without a bright frame.
+            if(!fadeIn)initial=1;
+            if(!Flow::beginFade(h,BYTE(initial*255+.5f))){KillTimer(h,6);animating=false;finish();return;}
             UpdateWindow(h);
         }
         started=Clock::now();
