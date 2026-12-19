@@ -3,9 +3,14 @@
 #include "Tools.cpp"
 #undef WinMain
 #include <psapi.h>
+#include "BenchLimits.hpp"
+static Path reportDir;
 static int measure(){
-    auto dir=home/L"checks";
+    auto dir=reportDir;
+    for(auto name:{L"skipped.txt",L"operations-error.txt",L"cutout-bench.log"})
+        if(fs::is_regular_file(dir/name))fs::remove(dir/name);
     ofstream out(dir/L"operations.csv");
+    if(!out)return 2;
     out<<"operation,ms,ws_MiB,private_MiB\n";
     auto time=[&](Str name,auto fn,int n=1){
         for(int i=0;i<n;i++){
@@ -20,6 +25,16 @@ static int measure(){
         {Graphics g(scene.get());g.Clear(Color(255,222,234,246));SolidBrush c(Color(255,33,55,87));g.FillEllipse(&c,340,100,400,400);
          text(g,L"Oryn meeting 123456789",{100,525,850,84},40,Color::Black,true,true);}
         Path src=root/L"art.png";savePic(scene,src);
+        auto optional=[&](Str label,auto fn){
+            try{time(label,fn);}catch(...){ofstream(dir/L"skipped.txt",ios::app)<<utf8(label)<<endl;}
+        };
+        optional(L"OCR English",[&]{
+            DWORD rc=99;auto result=Vision::paddle(scene,&rc);
+            require(!rc&&!result.body.empty(),L"OCR failed");
+        });
+        optional(L"Translate EN to AR",[&]{
+            atomic<bool> stop{false};runTranslation(L"The next meeting starts at five.",L"en-ar",stop);
+        });
         auto batch=[&](Str group,Items files,Str op,Str arg=L"",Pic sig=nullptr){
             time(group+op,[&]{Conversion job;job.files=files;job.arg=arg;job.op=op;job.signature=sig;job.process();},3);
         };
@@ -53,6 +68,17 @@ static int measure(){
             batch(L"PDF ",op==L"Merge"?Items{file,file}:Items{file},op,L"2,1",scene);
         auto json=root/L"input.json";writeText(json,L"{\"task\":\"Oryn\"}");
         for(Str op:{L"Format",L"Minify"})batch(L"JSON ",{json},op);
+        optional(L"Record 60 synthetic 1080p frames",[&]{
+            Record::Surface dib;dib.init(1920,1080,true);
+            Record::Encoder encoder;
+            memset(dib.pixels,0,1920*1080*4);
+            encoder.open(root/L"recording.mp4",1920,1080,30,dib.pixels);
+            for(int n=0;n<60;n++){
+                memset(static_cast<void*>((BYTE*)dib.pixels+n*16*1920*4),n*4,16*1920*4);
+                encoder.send(dib.pixels,1920*1080*4);
+            }
+            require(encoder.finish(),L"Encoder failed");
+        });
         auto clip=root/L"clip.mp4";
         require(!run(L"ffmpeg",{L"-v",L"error",L"-f",L"lavfi",L"-i",L"testsrc2=s=640x480:d=3",L"-f",L"lavfi",L"-i",L"sine=duration=3",clip}),L"Generate clip");
         for(Str op:{L"MP4",L"MOV",L"GIF",L"MP3",L"WAV",L"M4A",L"Compress",L"Speed",L"Trim",L"Silent",L"Reverse",L"Mirror",L"Rotate"})
@@ -64,6 +90,11 @@ static int measure(){
     return 1;
 }
 int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR,int){
+    int argc=0;auto args=CommandLineToArgvW(GetCommandLineW(),&argc);
+    Str profile=argc==2?args[1]:L"native";LocalFree(args);
+    if(argc>2||!BenchLimits::apply(profile))return 3;
+    reportDir=fs::current_path()/L"checks"/L"bench"/profile;
+    fs::create_directories(reportDir);
     instance=inst;SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     home=fs::current_path()/L"release";OleInitialize(nullptr);
     GdiplusStartupInput startup;ULONG_PTR token;GdiplusStartup(&token,&startup,nullptr);

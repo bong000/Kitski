@@ -1,5 +1,7 @@
 # Oryn performance
 
+[Benchmark Oryn on your PC](Benchmarking.md)
+
 ## Oryn 0.2.9
 
 Windows x64, December 18, 2026.

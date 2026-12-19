@@ -398,7 +398,7 @@ static bool browser(HWND fg){
     if(PathMatchSpecW(PathFindFileNameW(path),L"chrome.exe;helium.exe;msedge.exe;firefox.exe;brave.exe;vivaldi.exe;opera.exe;chromium.exe;arc.exe;zen.exe;waterfox.exe;librewolf.exe;floorp.exe;thorium.exe;palemoon.exe;minbrowser.exe;duckduckgo.exe;iexplore.exe;maxthon.exe;sidekick.exe;wavebox.exe;orion.exe;epic.exe;whale.exe;slimjet.exe"))return true;
     return std::any_of(registeredBrowsers.begin(),registeredBrowsers.end(),[&](auto& app){return !_wcsicmp(app.c_str(),path);});
 }
-static void openRingFrom(int id,Files supplied,HWND source){
+static void openRingAt(int id,Files supplied,HWND source,POINT cursor){
     if(visible){dismissSmooth();return;}
     if(departing)finishDeparture();
     previous=source;generation++;dragging=id==DRAG;convertOnSelection=false;
@@ -407,7 +407,6 @@ static void openRingFrom(int id,Files supplied,HWND source){
     files=std::move(supplied);
     kind=detect&&!waiting&&browserRingEnabled&&browser(previous)?L"Browser":classify(files);
     menu(kind);
-    POINT cursor;GetCursorPos(&cursor);
     HMONITOR monitor=MonitorFromPoint(cursor,MONITOR_DEFAULTTONEAREST);
     int oldSize=paint.side;if(!paint.resize(monitorDpi(monitor)))return;
     if(oldSize!=paint.side)pristine=false;
@@ -432,6 +431,10 @@ static void openRingFrom(int id,Files supplied,HWND source){
     if(!dragging&&!testing){SetForegroundWindow(ring);SetFocus(ring);}
     if(dragging)SetTimer(ring,2,50,nullptr);
     if(waiting)lookup(previous);else thumb();
+}
+static void openRingFrom(int id,Files supplied,HWND source){
+    POINT cursor{};GetCursorPos(&cursor);
+    openRingAt(id,std::move(supplied),source,cursor);
 }
 static void openRing(int id,Files supplied){openRingFrom(id,std::move(supplied),GetForegroundWindow());}
 static void openRing(int id){openRing(id,{});}
