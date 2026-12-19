@@ -11,7 +11,7 @@ Select a file for relevant actions, or start typing to find a tool.</p>
 </p>
 
 <p align="center">
-  <img src="assets/screenshots/oryn.webp" width="960" alt="Open the ring, select Search, type timer, start a five-minute timer, then minimize it and hover over the clock to see the time left.">
+  <a href="https://github.com/bong000/Oryn/releases/download/v0.4.0/Oryn-in-action.mp4">▶ Watch Oryn in action</a> (1:34, MP4, 40 MB)
 </p>
 
 <!-- /github-gallery -->
