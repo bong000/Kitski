@@ -1,19 +1,41 @@
 #pragma once
 // Source-pixel coordinates, after orientation, rotation and horizontal flip.
 struct CropPlan {
-    int width=0,height=0,turns=0;
+    int width=0,height=0,angle=0;
     bool mirror=false,nativePreview=false;
     Rect box{};
     double start=0,end=0,duration=0;
-    int w()const{return turns%2?height:width;}
-    int h()const{return turns%2?width:height;}
-    void reset(){turns=0;mirror=false;box={0,0,width,height};start=0;end=duration;}
+    int extent(int a,int b)const{
+        if(angle%90==0)return angle%180?b:a;
+        double r=angle*3.141592653589793/180;
+        return int(ceil(abs(a*cos(r))+abs(b*sin(r))));
+    }
+    int w()const{return extent(width,height);}
+    int h()const{return extent(height,width);}
+    void reset(){angle=0;mirror=false;box={0,0,width,height};start=0;end=duration;}
     void orient(Pic& p)const{
-        if(turns||mirror)require(p->RotateFlip(RotateFlipType(turns+(mirror?4:0)))==Ok,L"Cannot rotate this image.");
+        if(mirror)require(p->RotateFlip(RotateNoneFlipX)==Ok,L"Cannot flip this image.");
+        if(!angle)return;
+        if(angle%90==0){
+            require(p->RotateFlip(RotateFlipType(angle/90))==Ok,L"Cannot rotate this image.");
+            return;
+        }
+        int a=p->GetWidth(),b=p->GetHeight(),x=extent(a,b),y=extent(b,a);
+        require(x<=65535&&y<=65535&&int64_t(x)*y<=125000000,L"Rotated image is too large.");
+        auto out=canvas(x,y);
+        {
+            Graphics g(out.get());
+            g.Clear(duration?Color::Black:Color::Transparent);
+            g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
+            g.TranslateTransform(x*.5f,y*.5f);
+            g.RotateTransform(float(angle));
+            require(g.DrawImage(p.get(),-a*.5f,-b*.5f,float(a),float(b))==Ok,L"Cannot rotate this image.");
+        }
+        p=std::move(out);
     }
     void validate()const{
         require(width>0&&height>0&&width<=65535&&height<=65535&&int64_t(width)*height<=125000000&&
-            turns>=0&&turns<4&&box.X>=0&&box.Y>=0&&box.Width>0&&box.Height>0&&
+            angle>=0&&angle<360&&int64_t(w())*h()<=125000000&&box.X>=0&&box.Y>=0&&box.Width>0&&box.Height>0&&
             box.X<=w()-box.Width&&box.Y<=h()-box.Height,L"Invalid crop dimensions.");
         require(isfinite(start)&&isfinite(end)&&isfinite(duration)&&start>=0&&end>=start&&end<=duration&&duration<=1e7&&
             (!duration||(end-start>=.0099&&box.Width>=2&&box.Height>=2&&!(box.Width%2||box.Height%2))),L"Invalid video range or dimensions.");
@@ -30,8 +52,10 @@ struct CropPlan {
     Str filter()const{
         validate();
         Str f;
-        for(int i=0;i<turns;++i)f+=L"transpose=clock,";
         if(mirror)f+=L"hflip,";
+        if(angle%90==0){
+            for(int i=0;i<angle/90;++i)f+=L"transpose=clock,";
+        }else f+=L"rotate="+to_wstring(angle)+L"*PI/180:ow="+to_wstring(w())+L":oh="+to_wstring(h())+L",";
         return f+L"crop="+to_wstring(box.Width)+L":"+to_wstring(box.Height)+L":"+to_wstring(box.X)+L":"+to_wstring(box.Y)+L":exact=1";
     }
     static Args input(const Path& file,double seek){

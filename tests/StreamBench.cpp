@@ -20,7 +20,7 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR,int){
         for(int fps:{30,60}){
             Rect r(0,0,1920,1080);Record::Surface dib;dib.init(r.Width,r.Height,true);
             Record::Encoder encoder;
-            auto t0=Record::seconds();encoder.open(tmp.root/L"test.mp4",1920,1080,fps);
+            auto t0=Record::seconds();encoder.open(tmp.root/L"test.mp4",1920,1080,fps,dib.pixels);
             auto start=Record::seconds();auto proc=encoder.process;
             auto cpu0=cpuMs(self)+cpuMs(proc);
             int sent=0,fresh=0;double top=0,helper=0,codec=0;

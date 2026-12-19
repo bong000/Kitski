@@ -2,31 +2,55 @@
 
 ## Convert a file
 
-1. Select one or more files of the same type in File Explorer or on the desktop.
+1. Select one or more files in File Explorer or on the desktop.
 2. Open the ring and select **Convert**. Without a selection, search for
    **Convert files** and choose the files. You can also type a conversion,
    such as `png to jpg` or `extract audio`.
-3. Choose an output format. Review the preview and use the arrows to move
-   between results.
-4. Press **Ctrl+S** to save all copies beside the original files. Oryn adds a
+3. Choose a format. Oryn shows formats shared by the selection and skips
+   this step when only one applies. Scroll over a row or use its arrows to
+   see more formats. Use the arrow keys and **Enter** to choose a format.
+4. Review the preview. Use the arrows to move between results.
+5. Press **Ctrl+S** to save all copies beside the original files. Oryn adds a
    label and, if necessary, a number to each name. Press **Ctrl+C** to copy a
    displayed image or extracted text, or **Esc** to discard unsaved results.
 
 | Input | Output choices |
 | --- | --- |
 | Images | PNG, JPG, WebP, AVIF, TIFF, BMP, or PDF. Select several images to create a single PDF. |
-| PDF | PNG or JPG for each page, or one TXT file containing embedded text. |
-| Video | MP4, MOV, GIF, MP3, WAV, M4A, or **Frame** for a PNG of the first frame. |
+| PDF | PNG or JPG for each page, TXT for embedded text, or DOCX with Microsoft Word. |
+| Video | MP4, MOV, GIF, MP3, WAV, or M4A. |
 | Audio | MP3, WAV, M4A, or FLAC. |
-| Word, Excel, PowerPoint, or RTF document | PDF. Install the corresponding desktop Office app first. |
+| DOC, DOCX, ODT, RTF | PDF, DOCX, ODT, RTF, TXT, or text-only HTML. |
+| XLS, XLSX, ODS | PDF, XLSX, ODS, CSV, TSV, or JSON. |
+| PPT, PPTX, ODP | PDF, PPTX, ODP, PNG, or JPG. PowerPoint also exports MP4 and GIF. |
+| CSV, TSV, JSON | XLSX, CSV, TSV, or JSON. |
+| Markdown | Basic HTML. Add a document converter for PDF and DOCX. |
+
+## Choose a document converter
+
+Right-click the tray icon and select **Settings > Document converter**.
+**Automatic** uses Word, Excel, or PowerPoint when the corresponding app
+is installed. Otherwise, Oryn uses LibreOffice. Select a specific app to
+override this choice. **Download LibreOffice** opens the official download page.
+
+For spreadsheet exports to CSV, TSV, or JSON, enter a worksheet number
+starting at 1 or enter **all** to create a file per sheet. Oryn includes the
+worksheet name in each filename. Use the same
+numbering for slides when you choose PNG or JPG.
+
+For JSON output, use a unique header for each column and the same number
+of fields in each row. To import JSON, use an array of flat objects.
+Oryn reads tables up to 16 MB and 500,000 cells. XLSX exports from text
+store cells as text to preserve values such as leading zeros.
+
+## Conversion requirements
 
 Media conversions, WebP, and AVIF use FFmpeg. Install it in **General** or make
 `ffmpeg` and `ffprobe` available on `PATH`. HEIC support depends on installed
 decoders. Oryn renders SVG files with resvg and reads PDFs on demand with PDFium.
 Each input PDF must be smaller than 4 GiB.
 
-If Office export times out after 90 seconds,
-check Office for a password request or another prompt. Embed linked images and other external resources in DOCX, XLSX, and PPTX files before exporting. You can keep ordinary hyperlinks.
+If an export times out, check Office for a password request or another prompt. Embed linked images and other external resources in DOCX, XLSX, and PPTX files before exporting. You can keep ordinary hyperlinks.
 
 ## Compress a file or screenshot
 
@@ -106,10 +130,12 @@ Oryn embeds your handwritten signature as an image.
 2. Drag an edge or corner to resize the crop. Drag inside to reposition it.
    Select **Free** to choose a fixed aspect ratio, or select the dimensions
    to enter a width and height in pixels. Video dimensions must be even.
-3. For a video, drag the two timeline handles to select the part to keep.
+3. Select the curved arrow next to the dimensions to rotate or flip the
+   image. Choose **Set angle** to enter a whole number from 0 to 360.
+4. For a video, drag the two timeline handles to select the part to keep.
    Select a time to enter seconds, or scrub between the handles to check
    the framing. Leave the full frame selected to trim without cropping.
-4. Press **Enter** to review the result. Save a copy or copy the image to
+5. Press **Enter** to review the result. Save a copy or copy the image to
    the clipboard. The original stays unchanged.
 
 Oryn exports PNG images and MP4 videos. Video editing requires the optional

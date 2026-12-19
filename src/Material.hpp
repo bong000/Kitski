@@ -4,7 +4,7 @@
 #include <algorithm>
 struct Appearance {
     enum Style {Smoke,Liquid,Frost,Acrylic,Solid};
-    int style=Smoke,transparency=33;
+    int style=Liquid,transparency=33;
     bool adaptive=true,follow=false,reduced=false;
     int hue=0;
     DWORD custom=0x91d5ff;

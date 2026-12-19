@@ -26,7 +26,12 @@ struct Sound {
         WAVEFORMATEX* mix=nullptr;require(SUCCEEDED(client->GetMixFormat(&mix)),error);
         rate=mix->nSamplesPerSec;channels=mix->nChannels;stride=mix->nBlockAlign;
         int tag=mix->wFormatTag;
-        if(tag==WAVE_FORMAT_EXTENSIBLE)tag=((WAVEFORMATEXTENSIBLE*)mix)->SubFormat.Data1;
+        if(tag==WAVE_FORMAT_EXTENSIBLE){
+            if(mix->cbSize<sizeof(WAVEFORMATEXTENSIBLE)-sizeof(WAVEFORMATEX)){
+                CoTaskMemFree(mix);require(false,error);return;
+            }
+            tag=((WAVEFORMATEXTENSIBLE*)mix)->SubFormat.Data1;
+        }
         if(tag==WAVE_FORMAT_IEEE_FLOAT&&mix->wBitsPerSample==32)format=L"f32le";
         if(tag==WAVE_FORMAT_PCM&&(mix->wBitsPerSample==16||mix->wBitsPerSample==24||mix->wBitsPerSample==32))format=L"s"+to_wstring(mix->wBitsPerSample)+L"le";
         auto hr=client->Initialize(AUDCLNT_SHAREMODE_SHARED,system?AUDCLNT_STREAMFLAGS_LOOPBACK:0,3000000,0,mix,nullptr);
@@ -47,6 +52,10 @@ struct Sound {
             auto hr=stream->GetBuffer(&data,&n,&flags,nullptr,&stamp);
             if(hr==AUDCLNT_S_BUFFER_EMPTY)break;
             require(SUCCEEDED(hr),L"Audio device disconnected.");
+            if(!n){stream->ReleaseBuffer(0);break;}
+            if(!data&&!(flags&AUDCLNT_BUFFERFLAGS_SILENT)){
+                stream->ReleaseBuffer(n);require(false,L"Audio device returned an invalid packet.");return;
+            }
             double at=stamp*1e-7-origin;
             if((flags&AUDCLNT_BUFFERFLAGS_TIMESTAMP_ERROR)||at>elapsed+.2||at<elapsed-1)at=elapsed-double(n)/rate;
             int64_t diff=llround(at*rate)-cursor;
@@ -71,17 +80,36 @@ struct Sound {
 // Bounded back pressure: one reusable DIB and a small pipe, no queue of captured frames.
 struct Encoder {
     HANDLE writer=nullptr,process=nullptr;
-    void open(Path dest,int w,int h,int fps){
-        Str dims=to_wstring(w)+L"x"+to_wstring(h),codec=L"libx264";
-        for(Str candidate:{L"h264_nvenc",L"h264_qsv",L"h264_amf"}){
-            if(!run(L"ffmpeg",{L"-v",L"error",L"-nostdin",L"-f",L"lavfi",L"-i",L"color=s="+dims,L"-frames:v",L"1",L"-c:v",candidate,L"-f",L"null",L"-"})){codec=candidate;break;}
+    // Initialize the codec before starting the capture clock. Use real
+    // encoder startup as the hardware probe, reusing the empty capture DIB.
+    static constexpr int warmFrames=6;
+    void open(Path dest,int w,int h,int fps,void* blank){
+        ZeroMemory(blank,size_t(w)*h*4);
+        for(Str codec:{L"h264_nvenc",L"h264_qsv",L"h264_amf",L"libx264"}){
+            launch(dest,w,h,fps,codec);
+            bool primed=true;
+            for(int i=0;i<warmFrames;i++){
+                if(!writeFrame(blank,w*h*4)){primed=false;break;}
+            }
+            if(primed&&WaitForSingleObject(process,0)==WAIT_TIMEOUT)return;
+            finish();
         }
+        throw Str(L"Cannot initialize video recording. Check FFmpeg and available disk space.");
+    }
+    void launch(Path dest,int w,int h,int fps,const Str& codec){
+        Str dims=to_wstring(w)+L"x"+to_wstring(h);
         auto exe=binary(L"ffmpeg");
+        // The first recorded frame must be independent of the discarded
+        // warmup packets. Rebase its timestamp to keep audio aligned.
         Str cmd=quote(exe)+L" -y -loglevel error -filter_threads 2 -threads 1 -probesize 32 -analyzeduration 0 -f rawvideo -pixel_format bgra -video_size "+dims+L" -framerate "+to_wstring(fps)+
             L" -i pipe:0 -an -pix_fmt yuv420p -c:v "+codec+
             (codec==L"libx264"?L" -threads 4 -preset ultrafast -crf 19 -tune zerolatency":
-             (codec==L"h264_nvenc"?Str(L" -surfaces 4 -delay 0 -bf 0 -rc-lookahead 0"):Str())+
-             (fps==60?L" -b:v 16M":L" -b:v 10M"))+L" -movflags +faststart "+quote(dest);
+             (codec==L"h264_nvenc"?Str(L" -surfaces 4 -delay 0 -rc-lookahead 0"):Str())+
+             (fps==60?L" -b:v 16M":L" -b:v 10M"))+
+             (codec==L"h264_qsv"||codec==L"h264_amf"?L" -forced_idr 1":L" -forced-idr 1")+
+             L" -bf 0 -force_key_frames expr:eq(n,"+to_wstring(warmFrames)+
+             L") -bsf:v noise=drop='lt(n,"+to_wstring(warmFrames)+
+             L")' -avoid_negative_ts make_zero -movflags +faststart "+quote(dest);
         SECURITY_ATTRIBUTES sa{sizeof sa,nullptr,TRUE};HANDLE reader=nullptr;
         require(CreatePipe(&reader,&writer,&sa,262144),L"Cannot create video pipe.");
         SetHandleInformation(writer,HANDLE_FLAG_INHERIT,0);
@@ -90,9 +118,12 @@ struct Encoder {
         auto ok=Child::start(exe.c_str(),cmd,home.c_str(),pi,reader,nullptr);
         CloseHandle(reader);require(ok,L"Cannot start FFmpeg.");CloseHandle(pi.hThread);process=pi.hProcess;
     }
-    void send(void* pixels,DWORD bytes){
+    bool writeFrame(void* pixels,DWORD bytes){
         DWORD sent=0;
-        require(WriteFile(writer,pixels,bytes,&sent,nullptr)&&bytes==sent,L"Video encoder stopped. Check free space and FFmpeg.");
+        return WriteFile(writer,pixels,bytes,&sent,nullptr)&&bytes==sent;
+    }
+    void send(void* pixels,DWORD bytes){
+        require(writeFrame(pixels,bytes),L"Video encoder stopped. Check free space and FFmpeg.");
     }
     bool finish(){
         if(writer){CloseHandle(writer);writer=nullptr;}
@@ -130,13 +161,13 @@ struct Surface {
     }
     ~Surface(){if(old)SelectObject(dc,old);if(bitmap)DeleteObject(bitmap);if(dc)DeleteDC(dc);if(src)ReleaseDC(nullptr,src);}
 };
-static void mix(Path video,Path result,Sound& mic,Sound& system){
+static void mix(Path video,Path result,Sound& mic,Sound& system,double duration){
     if(mic.file.empty()&&system.file.empty()){fs::rename(video,result);return;}
     Args args={L"-y",L"-v",L"error",L"-nostdin",L"-i",video};
     mic.input(args);system.input(args);
     if(!mic.file.empty()&&!system.file.empty())args.insert(args.end(),{L"-filter_complex",L"[1:a][2:a]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.94,apad[a]",L"-map",L"0:v",L"-map",L"[a]"});
     else args.insert(args.end(),{L"-af",L"apad"});
-    args.insert(args.end(),{L"-shortest",L"-c:v",L"copy",L"-ac",L"2",L"-ar",L"48000",L"-c:a",L"aac",L"-b:a",L"160k",L"-movflags",L"+faststart",result});
+    args.insert(args.end(),{L"-t",to_wstring(duration),L"-shortest",L"-c:v",L"copy",L"-ac",L"2",L"-ar",L"48000",L"-c:a",L"aac",L"-b:a",L"160k",L"-movflags",L"+faststart",result});
     require(!run(L"ffmpeg",args),L"Unable to combine audio and video.");
 }
 struct Session {
@@ -156,7 +187,7 @@ struct Session {
         require(w>=2&&h>=2&&uint64_t(w)*h<=64000000,L"Choose a smaller recording area.");
         Path raw=temp.root/L"capture.mp4";
         Surface dib;dib.init(w,h,test);
-        Encoder encoder;encoder.open(raw,w,h,fps);
+        Encoder encoder;encoder.open(raw,w,h,fps,dib.pixels);
         if(stop)return;
         Sound input,output;
         if(!test&&microphone)input.open(temp.root/L"mic.raw",false);
@@ -198,7 +229,7 @@ struct Session {
                 for(int i=0;i<16000;++i){short v=short(6000*sin(i*(sound==&input?.17:.29)));f.write((char*)&v,2);}
             }
         }
-        try{mix(raw,temp.root/L"out.mp4",input,output);}
+        try{mix(raw,temp.root/L"out.mp4",input,output,duration);}
         catch(...){
             if(fs::is_regular_file(raw)){
                 fs::copy_file(raw,dest);

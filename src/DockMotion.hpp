@@ -42,6 +42,25 @@ static LONG place(Slot id,RECT work,bool right,LONG desired,float scale,bool sna
 }
 using Clock=std::chrono::steady_clock;
 static double now(){return std::chrono::duration<double,std::milli>(Clock::now().time_since_epoch()).count();}
+// Translate the cached tab surface from the release point. A short deceleration
+// keeps nearby reordering precise and gives long throws a few more frames.
+struct Snap {
+    POINT release{};
+    double start=0,ms=0;
+    void beginAt(POINT pt,POINT center,float scale){
+        release=pt;start=now();
+        double distance=std::hypot(double(pt.x-center.x),double(pt.y-center.y))/scale;
+        ms=std::clamp(105.+distance*.13,105.,218.);
+    }
+    bool apply(POINT& at,SIZE size,double tick)const{
+        if(!ms||tick>=start+ms)return false;
+        double u=std::clamp((tick-start)/ms,0.,1.);
+        double left=(1-u)*(1-u)*(1-u);
+        at.x+=std::lround((release.x-size.cx/2-at.x)*left);
+        at.y+=std::lround((release.y-size.cy/2-at.y)*left);
+        return true;
+    }
+};
 static HANDLE timer=nullptr;
 struct Target{ HWND h; UINT id; };
 static Target slots[6]{}; // two overlapping motions per pill plus Notes and Appearance

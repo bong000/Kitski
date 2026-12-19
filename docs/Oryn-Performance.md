@@ -4,7 +4,7 @@
 
 Windows x64, December 18, 2026.
 
-The default ring opened in **135 ms**. With Music open, Oryn used
+Bubble opened in **146 ms** and Smoked glass opened in **135 ms**. With Music open, Oryn used
 **41.8 MiB of RAM**. Windows reported 15.8 MiB of private commit and
 no measurable CPU use during a 12-second sample.
 

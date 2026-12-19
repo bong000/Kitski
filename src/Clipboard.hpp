@@ -166,6 +166,8 @@ struct Clips:ToolView{
             Guard lock(store.mutex,store.state);
             if(!lock.held||!store.valid()||revision==store.state->revision)return;
             record=store.state->recording;revision=store.state->revision;
+            store.highWater=std::max(store.highWater,store.state->used);
+            if(!store.state->used)store.releaseUnused();
             for(DWORD at=0;at<store.state->used;){
                 auto& r=*(Record*)(store.data()+at);
                 auto found=find_if(clips.begin(),clips.end(),[&](auto& item){return item.serial==r.serial;});
@@ -267,7 +269,7 @@ struct Clips:ToolView{
             if(record){RemoveClipboardFormatListener(h);record=false;}
             else record=AddClipboardFormatListener(h)!=FALSE;
         }
-        if(id==3){if(History::tray){History::store.clear();refresh();}else clips.clear();}
+        if(id==3){if(History::tray){History::store.clear();PostMessageW(History::tray,History::changed,1,0);refresh();}else clips.clear();}
         if(id==4){search=!search;allSelected=false;query.clear();top=0;}
         if(id==5){saved=!saved;top=0;}
         if(id>=100&&id%100<int(list().size())){

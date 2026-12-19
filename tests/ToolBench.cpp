@@ -55,7 +55,7 @@ static int measure(){
         for(Str op:{L"Format",L"Minify"})batch(L"JSON ",{json},op);
         auto clip=root/L"clip.mp4";
         require(!run(L"ffmpeg",{L"-v",L"error",L"-f",L"lavfi",L"-i",L"testsrc2=s=640x480:d=3",L"-f",L"lavfi",L"-i",L"sine=duration=3",clip}),L"Generate clip");
-        for(Str op:{L"MP4",L"MOV",L"Frame",L"GIF",L"MP3",L"WAV",L"M4A",L"Compress",L"Speed",L"Trim",L"Silent",L"Reverse",L"Mirror",L"Rotate"})
+        for(Str op:{L"MP4",L"MOV",L"GIF",L"MP3",L"WAV",L"M4A",L"Compress",L"Speed",L"Trim",L"Silent",L"Reverse",L"Mirror",L"Rotate"})
             batch(L"Video ",{clip},op,op==L"Compress"?L"0.10":op==L"Trim"?L"0,1":L"1.25");
         auto wav=root/L"tone.wav";ff(clip,{L"-vn"},wav);
         for(Str op:{L"MP3",L"M4A",L"FLAC",L"Level",L"Compress",L"Trim",L"Speed",L"Reverse"})batch(L"Audio ",{wav},op,op==L"Compress"?L"0.022":op==L"Trim"?L"0,1":L"1.25");

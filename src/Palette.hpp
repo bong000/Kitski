@@ -186,7 +186,7 @@ struct Palette {
             auto ext=fold(type);bool matches=!files.empty()&&sources.find(kind)!=wstring::npos;
             bool explicitTarget=last==ext||(ext==L"jpg"&&last==L"jpeg")||(ext==L"mp3"&&(q==L"extract audio"||q==L"audio video"||q==L"get audio video"));
             if(!q.empty()&&!matches&&!explicitTarget&&q.find(L"convert")==wstring::npos&&q.find(L"export")==wstring::npos)return;
-            wstring label=type==L"Frame"?L"Extract still frame":L"Convert to "+type;
+            wstring label=L"Convert to "+type;
             int score=rank(q,label,aliases+L" export "+ext);
             if(explicitTarget&&(q==last||q.find(L"convert")!=wstring::npos||q.find(L"export")!=wstring::npos||
                 fold(query).find(L" to ")!=wstring::npos||fold(query).find(L" into ")!=wstring::npos||ext==L"mp3"))score=1;
@@ -195,7 +195,7 @@ struct Palette {
         for(auto type:{L"JPG",L"PNG"})format(type,L"Images PDF",L"jpeg photo");
         for(auto type:{L"WebP",L"AVIF",L"BMP",L"TIFF"})format(type,L"Images",L"image");
         format(L"PDF",L"Images Office",L"document");
-        for(auto type:{L"MP4",L"MOV",L"GIF",L"Frame"})format(type,L"Video",L"video");
+        for(auto type:{L"MP4",L"MOV",L"GIF"})format(type,L"Video",L"video");
         for(auto type:{L"MP3",L"WAV",L"M4A"})format(type,L"Video Audio",L"audio");
         format(L"FLAC",L"Audio",L"audio");
         std::stable_sort(rows.begin(),rows.end(),[](auto& a,auto& b){return a.rank<b.rank;});

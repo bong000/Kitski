@@ -94,13 +94,13 @@ struct Translation:ToolView{
     }
     void draw(Graphics& g)override{
         bool ar=pair==L"ar-en";
-        for(int left:{10,159}){
-            Rect area(left,5,109,34);hits.emplace_back(area,left==10?7:8);
-            if(hover==(left==10?7:8))roundBox(g,area,5,panel);
-            text(g,langName(pair.substr(left==10?0:3,2)),{left+8,2,83,40},14,left==10?ink:tint,true);
-            Pen pen(muted,1.4f);g.DrawLine(&pen,left+88,20,left+92,24);g.DrawLine(&pen,left+92,24,left+96,20);
+        for(int left:{16,209}){
+            Rect area(left,5,142,36);hits.emplace_back(area,left==16?7:8);
+            bool hot=hover==(left==16?7:8);
+            text(g,langName(pair.substr(left==16?0:3,2)),{left+4,2,115,40},15,hot||left!=16?tint:ink,true);
+            Pen pen(hot?tint:muted,1.5f);pen.SetLineJoin(LineJoinRound);Point arrow[]={{left+120,20},{left+125,25},{left+130,20}};g.DrawLines(&pen,arrow,3);
         }
-        toolChip(*this,g,6,101,{121,6,36,32},false,3);
+        toolChip(*this,g,6,101,{164,6,36,32},false,3,false,true);
 
         int middle=133;
         Pen edge(Color(42,ink.GetR(),ink.GetG(),ink.GetB()));g.DrawLine(&edge,18,middle,W-18,middle);
@@ -128,9 +128,9 @@ struct Translation:ToolView{
         scroll=clamp(scroll,0,maxScroll);
         if(maxScroll>0)roundBox(g,{W-6,52+int((H-136)*double(scroll)/maxScroll),3,25},1,muted);
 
-        toolChip(*this,g,4,99,{12,H-44,34,34},false,3);
+        toolChip(*this,g,4,99,{12,H-44,34,34},false,3,false,true);
         if(!busy&&!output.empty()){
-            if(image)toolChip(*this,g,3,20,{53,H-44,34,34},false,3);
+            if(image)toolChip(*this,g,3,20,{53,H-44,34,34},false,3,false,true);
             toolChip(*this,g,1,22,{W-(target?98:51),H-44,36,34},!target,3);
             if(target)toolChip(*this,g,2,102,{W-51,H-44,36,34},true,3);
         }
@@ -168,14 +168,21 @@ struct Translation:ToolView{
         if(id==6||id==7||id==8){
             Str next=pair.substr(3)+L"-"+pair.substr(0,2);
             if(id==7||id==8){
-                hideTip();HMENU menu=CreatePopupMenu();POINT pt{px(id==7?10:159),px(header+44)};ClientToScreen(h,&pt);
-                int n=0;for(auto code:offlinePairs){
-                    Str k=code,label=langName(k.substr(0,2))+L"  →  "+langName(k.substr(3));
+                hideTip();HMENU menu=CreatePopupMenu();POINT pt{px(id==7?16:209),px(header+44)};ClientToScreen(h,&pt);
+                vector<Str> choices;
+                for(auto code:offlinePairs){
+                    Str k=code,lang=k.substr(id==7?0:3,2);
+                    if(lang==L"en"){
+                        Str english=pair.substr(id==7?0:3,2)==L"en"?pair:next;
+                        if(k!=english)continue;
+                    }
+                    Str label=langName(lang);
                     if(!availablePair(k))label+=L"\tDownload";
-                    AppendMenuW(menu,k==pair?MF_CHECKED:0,++n,label.c_str());
+                    choices.push_back(k);
+                    AppendMenuW(menu,k==pair?MF_CHECKED:0,choices.size(),label.c_str());
                 }
                 int choice=OrynMenu::show(menu,h,pt,px(44));
-                DestroyMenu(menu);if(!choice)return;next=offlinePairs[choice-1];
+                DestroyMenu(menu);if(!choice)return;next=choices[choice-1];
             }
             pair=next;
             for(DWORD i=0;i<_countof(offlinePairs);++i)if(pair==offlinePairs[i])
@@ -199,7 +206,7 @@ struct Translation:ToolView{
         require(!source.body.empty(),L"No text recognized.");
         original=std::move(source);target=previous;image=shot;x=left;y=top;
         pair=defaultPair(arabicText(original.body));
-        create(L"Oryn Translate",414,328);
+        create(L"Oryn Translate",442,356);
         if(image){
             RECT r;GetWindowRect(h,&r);MONITORINFO mi{sizeof mi};GetMonitorInfoW(MonitorFromPoint({x,y},MONITOR_DEFAULTTONEAREST),&mi);
             int width=r.right-r.left,height=r.bottom-r.top;

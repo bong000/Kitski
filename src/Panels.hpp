@@ -19,6 +19,7 @@ static Pic sampleImage(Path file,int page=0){
 #include "Convenience.hpp"
 #include "CropEditor.hpp"
 struct ConvertPanel:ToolView{
+    bool gifEditor=false;
     GifOptions options;
     bool gifReady()const{
         return done&&!job.outputs.empty()&&job.error.empty()&&
@@ -121,7 +122,7 @@ struct ConvertPanel:ToolView{
         original=false;leftSample.reset();rightSample.reset();before.reset();after.reset();auto& pair=job.outputs[index];
         sourceSize=fs::file_size(pair.src);destSize=fs::file_size(pair.temp);
         try{
-            if(job.op==L"GIF"){after=wicLoad(pair.temp);repaint();return;}
+            if(gifEditor){after=wicLoad(pair.temp);repaint();return;}
             if(job.op!=L"Crop")before=sampleImage(job.prepared.count(pair.src)?job.prepared[pair.src]:pair.src,pair.page);
             after=sampleImage(pair.temp,pair.page);
         }catch(...){}
@@ -170,14 +171,15 @@ struct ConvertPanel:ToolView{
             text(g,progress,{28,184,W-60,26},13,muted);
             toolChip(*this,g,1,44,{W-56,H-48,36,34},false,3);return;
         }
-        if(job.op==L"GIF"&&!success&&!saving){gifPanel(g);return;}
+        if(gifEditor&&!success&&!saving){gifPanel(g);return;}
         if(success||job.outputs.empty()||!job.error.empty()){
             text(g,job.error.empty()?success?to_wstring(job.outputs.size())+L" saved":L"Already within the target size":job.error,{28,90,W-56,154},17,ink,true,false,true);
             if(success){text(g,job.outputs.back().dest.wstring(),{28,200,W-56,55},13,muted);toolChip(*this,g,6,82,{W-104,H-48,36,34},false,3);}
             toolChip(*this,g,1,44,{W-56,H-48,36,34},false,3);return;
         }
         auto& pair=job.outputs[index];
-        text(g,pair.src.filename().wstring(),{16,5,W-201,40},16,ink,true);
+        bool sheetExport=matchesType(pair.src)==L"Office"&&(job.op==L"CSV"||job.op==L"TSV"||job.op==L"JSON");
+        text(g,(sheetExport?pair.dest:pair.src).filename().wstring(),{16,5,W-201,40},16,ink,true);
         if(job.outputs.size()>1){
             toolChip(*this,g,3,80,{W-165,8,32,34},false,3);
             toolChip(*this,g,4,81,{W-48,8,32,34},false,3);
@@ -225,7 +227,7 @@ struct ConvertPanel:ToolView{
     }
     void click(int id)override{
         if(id==1){close();return;}
-        if(done&&!success&&!saving&&job.op==L"GIF"){
+        if(done&&!success&&!saving&&gifEditor){
             if(id>=20){gifClick(id);return;}
             if(!gifReady()||id==7)return;
         }
@@ -247,7 +249,7 @@ struct ConvertPanel:ToolView{
     LRESULT message(UINT m,WPARAM w,LPARAM l)override{
         track(m,l,w);
         if(m==WM_CAPTURECHANGED){sliding=false;dragSetting=0;}
-        if(done&&!success&&!saving&&job.op==L"GIF"){
+        if(done&&!success&&!saving&&gifEditor){
             int x=GET_X_LPARAM(l),id=hit(x,GET_Y_LPARAM(l));
             if(m==WM_LBUTTONDOWN&&(id==20||id==30)){
                 dragSetting=id;SetCapture(h);adjustGif(x);return 0;
@@ -269,7 +271,7 @@ struct ConvertPanel:ToolView{
             }
             if(m==WM_LBUTTONUP&&sliding){sliding=false;ReleaseCapture();return 0;}
         }
-        if(m==WM_KEYDOWN&&w==VK_RETURN&&done&&!success&&!saving&&job.op==L"GIF"&&!gifReady()){
+        if(m==WM_KEYDOWN&&w==VK_RETURN&&done&&!success&&!saving&&gifEditor&&!gifReady()){
             click(40);return 0;
         }
         if(m==WM_KEYDOWN&&done&&!success&&job.error.empty()&&!job.outputs.empty()){
@@ -296,8 +298,21 @@ struct ConvertPanel:ToolView{
         if((op==L"Trim"&&!files.empty()&&matchesType(files.front())==L"Video"))op=L"Crop";
         if(op==L"Crop"&&!CropEditor().edit(files,job.framing))return;
         job.files=files;job.op=op;
-        if(op==L"GIF"){
-            if(files.empty())return;
+        if(files.empty())return;
+        bool sheets=false,slides=false;
+        for(auto& file:files)if(matchesType(file)==L"Office"){
+            sheets|=Office::family(file)==Office::Calc&&(op==L"CSV"||op==L"TSV"||op==L"JSON");
+            slides|=Office::family(file)==Office::Slides&&(op==L"PNG"||op==L"JPG");
+        }
+        if(sheets||slides){
+            auto answer=lower(Prompt().ask(sheets?L"Worksheet number or all":L"Slide number or all",L"all"));
+            if(answer!=L"all"){
+                require(!answer.empty()&&answer.find_first_not_of(L"0123456789")==Str::npos,L"Enter a number or all.");
+                number(answer,1,65535);job.arg=answer;
+            }
+        }
+        gifEditor=op==L"GIF"&&matchesType(files.front())==L"Video";
+        if(gifEditor){
             loadingPoster=true;
             create(L"Oryn GIF",480,404);run(false);loop();return;
         }
@@ -324,23 +339,75 @@ struct ConvertPanel:ToolView{
     }
 };
 struct FormatChoice:View{
-    vector<Str> list;Str chosen,caption;Pic sample;
+    struct Row{Str name;vector<int> ids;int first=0;};
+    vector<Row> rows;
+    Args list;Str chosen,caption;Pic sample;
+    int base()const{return sample?218:0;}
+    void group(Str name,Args formats){
+        Row row{name};
+        for(auto& key:formats){
+            auto it=find(list.begin(),list.end(),key);
+            if(it!=list.end())row.ids.push_back(int(it-list.begin()));
+        }
+        if(!row.ids.empty())rows.push_back(row);
+    }
     void draw(Graphics& g)override{
-        int offset=sample?152:0;
-        if(sample)fit(g,sample,{14,4,W-28,144});
-        text(g,caption,{20,offset+4,W-40,42},15,ink,true,true);
-        for(int i=0;i<int(list.size());i++){
-            Str s=list[i];if(s==L"Text")s=L"TXT";if(s==L"Frame")s=L"Still frame";
-            btn(g,i,s,{24+i%3*138,offset+52+i/3*55,128,46});
+        if(sample)fit(g,sample,{14,4,W-28,210});
+        text(g,caption,{22,base(),W-44,40},16,ink,true,true);
+        for(int r=0;r<int(rows.size());++r){
+            auto& row=rows[r];int y=base()+46+r*48,n=int(row.ids.size());
+            Pen line(Color(32,ink.GetR(),ink.GetG(),ink.GetB()));
+            g.DrawLine(&line,20,y,W-20,y);
+            text(g,row.name,{22,y,83,47},13,muted);
+            if(row.first)toolChip(*this,g,100+2*r,80,{99,y+8,28,30},false,3,false,true);
+            if(row.first+4<n)toolChip(*this,g,101+2*r,81,{W-40,y+8,28,30},false,3,false,true);
+            for(int i=0;i<min(n,4);++i){
+                int id=row.ids[i+row.first],width=(W-168)/min(4,max(3,n));
+                Rect box(127+i*width,y+2,width,43);hits.emplace_back(box,id);
+                text(g,list[id]==L"Text"?L"TXT":list[id],box,14,hover==id?tint:ink,true,true);
+                if(hover==id){Pen active(tint,2);g.DrawLine(&active,box.X+width/2-17,y+39,box.X+width/2+17,y+39);}
+            }
         }
     }
-    void click(int id)override{chosen=list[id];close();}
+    void scrollRow(int row,int delta){
+        if(row<0||row>=int(rows.size()))return;
+        auto& r=rows[row];int next=clamp(r.first+delta,0,max(0,int(r.ids.size())-4));
+        if(next!=r.first){r.first=next;hover=-1;repaint();}
+    }
+    LRESULT message(UINT m,WPARAM w,LPARAM l)override{
+        if(m==WM_MOUSEWHEEL){
+            POINT pt{GET_X_LPARAM(l),GET_Y_LPARAM(l)};ScreenToClient(h,&pt);
+            int y=logical(pt.y)-header-base()-46;
+            if(y>=0)scrollRow(y/48,GET_WHEEL_DELTA_WPARAM(w)>0?-1:1);
+            return 0;
+        }
+        if(m==WM_KEYDOWN){
+            if(w==VK_RETURN&&hover>=0){click(hover);return 0;}
+            if(w==VK_RIGHT||w==VK_LEFT||w==VK_TAB){
+                int n=int(list.size());hover=hover<0||hover>=n?0:(hover+n+(w==VK_LEFT?-1:1))%n;
+                for(auto& row:rows)for(int i=0;i<int(row.ids.size());++i)
+                    if(row.ids[i]==hover)row.first=clamp(row.first,max(0,i-3),i);
+                repaint();return 0;
+            }
+        }
+        return View::message(m,w,l);
+    }
+    void click(int id)override{
+        if(id>=100){scrollRow((id-100)/2,id%2?1:-1);return;}
+        chosen=list.at(id);close();
+    }
     void start(Items files){
         if(files.empty())files=pick();
         if(files.empty())return;
-        auto type=matchesType(files[0]);list=formats(type);
-        require(!list.empty(),L"Choose images, video, audio, PDFs or Office documents.");
-        for(auto& f:files)require(matchesType(f)==type,L"Select one media or document type per batch.");
+        auto type=matchesType(files[0]);list=commonFormats(files);
+        require(!list.empty(),L"Choose files with a common output format.");
+        if(list.size()==1){ConvertPanel().start(files,list.front());return;}
+        group(L"Video",{L"MP4",L"MOV",L"GIF"});
+        group(L"Audio",{L"MP3",L"WAV",L"M4A",L"FLAC"});
+        group(L"Image",{L"PNG",L"JPG",L"WebP",L"AVIF",L"TIFF",L"BMP"});
+        group(L"Document",{L"PDF",L"DOCX",L"ODT",L"RTF",L"PPTX",L"ODP",L"XLSX",L"ODS"});
+        group(L"Text",{L"Text",L"HTML"});
+        group(L"Data",{L"CSV",L"TSV",L"JSON"});
         caption=files.size()==1?files[0].filename().wstring():to_wstring(files.size())+L" files";
         if(type==L"Images"||type==L"PDF"||type==L"Video"){
             try{
@@ -355,12 +422,12 @@ struct FormatChoice:View{
                     }
                 }
                 if(image&&image->GetWidth()&&image->GetHeight()){
-                    float k=min(414.f/image->GetWidth(),144.f/image->GetHeight());
+                    float k=min(414.f/image->GetWidth(),210.f/image->GetHeight());
                     sample=resizePic(image,max(1,int(image->GetWidth()*k)),max(1,int(image->GetHeight()*k)));
                 }
             }catch(...){}
         }
-        create(L"Oryn Convert",452,66+(sample?152:0)+55*((list.size()+2)/3));loop();sample.reset();
+        create(L"Oryn Convert",488,base()+58+48*int(rows.size()));loop();sample.reset();
         if(!chosen.empty())ConvertPanel().start(files,chosen);
     }
 };
@@ -380,7 +447,7 @@ struct Look:ToolView{
     bool panning=false;
     float controls=1,fadeFrom=1,fadeTo=1;
     Clock::time_point fadeStart;
-    bool floating()const{return pic&&!player;}
+    bool floating()const{return !player&&(pic||!body.empty());}
     void close()override{
         KillTimer(h,31);KillTimer(h,32);
         ToolView::close();
@@ -424,7 +491,9 @@ struct Look:ToolView{
             Graphics layer(&bar);layer.SetSmoothingMode(SmoothingModeAntiAlias);
             layer.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
             layer.TranslateTransform(0,float(54-H));
-            if(floating())roundBox(layer,{7,H-53,W-14,46},10,Color(232,19,21,26));
+            if(floating()){
+                SolidBrush backdrop(Color(236,19,21,26));layer.FillRectangle(&backdrop,0,H-52,W,52);
+            }
             PaintPalette stripPalette(!floating()&&light,look);drawControls(layer);
         }
         ColorMatrix alpha{};for(int i=0;i<5;++i)alpha.m[i][i]=1;alpha.m[3][3]=controls;
@@ -432,9 +501,9 @@ struct Look:ToolView{
         g.DrawImage(&bar,Rect(0,H-54,W,54),0,0,W,54,UnitPixel,&attr);
     }
     void drawControls(Graphics& g){
-        int y=floating()?H-47:H-41;
+        int y=floating()?H-43:H-41;
         auto icon=[&](int x,int action,int symbol,bool enabled=true){
-            toolChip(*this,g,action,symbol,{x,y,32,34},false,3);
+            toolChip(*this,g,action,symbol,{x,y,32,34},false,3,false,true);
             if(!enabled){hits.pop_back();SolidBrush dim(Color(166,19,21,26));g.FillRectangle(&dim,x,y,32,34);}
         };
         if(recorded){
@@ -525,6 +594,7 @@ struct Look:ToolView{
                 if(kind==L"Video")ShowWindow(media,SW_SHOW);else pic=sampleImage(file);
             }else{body=L"Playback codec unavailable.";pic=sampleImage(file);}
         }else body=file.wstring();
+        if(!pic&&floating())showControls();
         if(pic&&pic->GetWidth()&&pic->GetHeight()&&!player){
             RECT r;GetWindowRect(h,&r);
             MONITORINFO mi{sizeof mi};GetMonitorInfoW(MonitorFromWindow(h,MONITOR_DEFAULTTONEAREST),&mi);

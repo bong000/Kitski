@@ -177,7 +177,7 @@ static void open(){
     BOOL dark=TRUE;DwmSetWindowAttribute(hwnd,20,&dark,sizeof dark);
     if(pill)DestroyWindow(pill->h);
     Flow flow;flow.read();flow.place(hwnd);
-    a->material(hwnd);
+    a->material();
     if(a->p.motion&&flow.linked&&SetTimer(hwnd,7,10,nullptr)){
         a->opening=GetTickCount64();
         if(a->frosted)timerGlass.reveal(.88f,0);

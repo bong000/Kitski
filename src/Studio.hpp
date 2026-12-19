@@ -71,7 +71,34 @@ struct Temp {
         root=base/(Str(L"Oryn-")+s);require(fs::create_directory(root),L"Cannot create work folder.");
     }
     Temp(const Temp&)=delete;
-    ~Temp(){error_code e;fs::remove_all(root,e);}
+    // Walk each scratch entry once. Extended Win32 paths also cover deeply
+    // nested LibreOffice profiles on systems with the legacy path limit.
+    static void clean(const Str& dir,int depth=0){
+        DWORD attr=GetFileAttributesW(dir.c_str());
+        if(attr==INVALID_FILE_ATTRIBUTES||depth>128)return;
+        if(!(attr&FILE_ATTRIBUTE_REPARSE_POINT)){
+            WIN32_FIND_DATAW item{};
+            HANDLE search=FindFirstFileW((dir+L"\\*").c_str(),&item);
+            if(search!=INVALID_HANDLE_VALUE){
+                struct Guard{HANDLE handle;~Guard(){FindClose(handle);}} guard{search};
+                do{
+                    if(!wcscmp(item.cFileName,L".")||!wcscmp(item.cFileName,L".."))continue;
+                    auto path=dir+L"\\"+item.cFileName;
+                    if(item.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY)clean(path,depth+1);
+                    else DeleteFileW(path.c_str());
+                }while(FindNextFileW(search,&item));
+            }
+        }
+        RemoveDirectoryW(dir.c_str());
+    }
+    ~Temp(){
+        try{
+            auto path=fs::absolute(root).lexically_normal().wstring();
+            if(root.filename().wstring().rfind(L"Oryn-{",0)!=0)return;
+            if(path.size()>2&&path[1]==L':'&&path[2]==L'\\')path=L"\\\\?\\"+path;
+            clean(path);
+        }catch(...){}
+    }
 };
 static Path available(Path path){
     auto p=path;

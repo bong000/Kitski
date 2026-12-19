@@ -25,15 +25,13 @@
         int inset=MulDiv(p.side,9,360);
         timerGlass.show(h,b.left+inset,b.top+inset);
     }
-    void material(HWND opening=nullptr){
+    void material(){
         if(!p.opaque)timerGlass.init();
         frosted=!p.opaque&&timerGlass.resize(p.side-2*MulDiv(p.side,9,360));
         if(frosted)timerGlass.reveal(1,1);else timerGlass.hide();
-        if(frosted&&opening&&p.look.style==Appearance::Liquid){
-            RECT b{};GetWindowRect(opening,&b);
-            p.refract({b.left,b.top},.54f);
-            p.clearLens();
-        }else p.prepare();
+        // The timer can move or stay open over video. Let the compositor
+        // supply the live background; cache only the material finish.
+        p.prepare();
     }
     void draw(){
         drawOnce();if(p.recovered){p.prepare();drawOnce();}

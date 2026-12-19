@@ -183,6 +183,12 @@ int wmain(int argc,wchar_t** argv){
         api=get()->GetApi(ORT_API_VERSION);if(!api)return 1;
         check(api->CreateEnv(ORT_LOGGING_LEVEL_ERROR,"Oryn",&env));check(api->DisableTelemetryEvents(env));
         check(api->CreateSessionOptions(&opts));check(api->SetIntraOpNumThreads(opts,3));
+        // Cutout runs one inference per process. Release intermediate buffers
+        // instead of keeping an arena for subsequent frames.
+        if(d->count==-1){
+            check(api->DisableCpuMemArena(opts));
+            check(api->DisableMemPattern(opts));
+        }
         check(api->SetSessionGraphOptimizationLevel(opts,ORT_ENABLE_EXTENDED));
         check(api->CreateCpuMemoryInfo(OrtArenaAllocator,OrtMemTypeDefault,&memory));check(api->GetAllocatorWithDefaultOptions(&alloc));
         if(d->count==-1)segment(*d);else{d->count=0;process(*d);}

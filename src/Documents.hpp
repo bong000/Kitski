@@ -1,6 +1,7 @@
 #pragma once
 #include "Studio.hpp"
 #include "OfficeLinks.hpp"
+#include "OfficeEngine.hpp"
 #include "Process.hpp"
 namespace PDF{
 struct Stamp{int page=-1;double x=0,y=0,width=0;};
@@ -127,6 +128,7 @@ struct Doc{
 };
 }
 
+#include "DocumentFormats.hpp"
 // Late-bound Office automation: open read-only in the installed desktop app.
 namespace Office {
 using Dispatch=ComPtr<IDispatch>;
@@ -144,9 +146,15 @@ static VARIANT invoke(Dispatch d,Str key,WORD mode,vector<VARIANT> args={}){
     require(SUCCEEDED(hr),L"Office could not complete "+key+L". "+why);return out;
 }
 static Dispatch obj(VARIANT v){require(v.vt==VT_DISPATCH&&v.pdispVal,L"Office did not return a document.");Dispatch d;d.Attach(v.pdispVal);return d;}
-static void exportDocument(Path src,Path dest){
-    auto e=lower(src.extension().wstring());bool excel=e.find(L".xls")==0,ppt=e.find(L".ppt")==0;
+static void exportDocument(Path src,Path dest,int sheet){
+    auto e=lower(src.extension().wstring());bool excel=family(src)==Calc,ppt=family(src)==Slides;Str ext=dest.extension().wstring();
     if(e==L".docx"||e==L".pptx"||e==L".xlsx")inspectPackage(src);
+    auto backend=engine(family(src));
+    require(backend!=OfficeEngine::Automatic,L"Choose an installed converter in Settings > Document converter.");
+    if(backend==OfficeEngine::Libre){
+        require(ext!=L".mp4"&&e!=L".pdf",L"This format needs Microsoft Office.");
+        libreExport(src,dest,sheet);return;
+    }
     CLSID cls;
     require(SUCCEEDED(CLSIDFromProgID(excel?L"Excel.Application":ppt?L"PowerPoint.Application":L"Word.Application",&cls)),L"Microsoft Office is required for this file.");
     Dispatch app,doc;require(SUCCEEDED(CoCreateInstance(cls,nullptr,CLSCTX_LOCAL_SERVER,IID_PPV_ARGS(&app))),L"Could not start the installed Office application.");
@@ -165,13 +173,38 @@ static void exportDocument(Path src,Path dest){
         VARIANT skip{};skip.vt=VT_ERROR;skip.scode=DISP_E_PARAMNOTFOUND;
         if(ppt){
             doc=obj(invoke(docs,L"Open",call,{str(src),num(-1),num(-1),num(0)}));
-            invoke(doc,L"SaveAs",call,{str(dest),num(32)});
+            if(ext==L".mp4"){
+                invoke(doc,L"CreateVideo",call,{str(dest),flag(true),num(5),num(1080),num(30),num(85)});
+                for(;;){
+                    Sleep(250);long state=invoke(doc,L"CreateVideoStatus",get).lVal;
+                    if(state==3)break;
+                    require(state!=4,L"PowerPoint could not export the video.");
+                }
+            }else invoke(doc,L"SaveAs",call,{str(dest),num(ext==L".pdf"?32:ext==L".odp"?35:24)});
         }else if(excel){
             doc=obj(invoke(docs,L"Open",call,{str(src),num(0),flag(true),skip,str(L""),str(L""),flag(true),skip,skip,skip,skip,skip,flag(false)}));
-            invoke(doc,L"ExportAsFixedFormat",call,{num(0),str(dest)});
+            if(ext==L".pdf")invoke(doc,L"ExportAsFixedFormat",call,{num(0),str(dest)});
+            else if(ext==L".csv"){
+                auto sheets=obj(invoke(doc,L"Worksheets",get));
+                long n=invoke(sheets,L"Count",get).lVal;
+                require(sheet<=n&&n>0,L"Check the worksheet number.");
+                for(int i=sheet?sheet:1;i<=(sheet?sheet:n);++i){
+                    auto tab=obj(invoke(sheets,L"Item",get,{num(i)}));
+                    auto title=invoke(tab,L"Name",get);
+                    Str name=title.vt==VT_BSTR&&title.bstrVal?title.bstrVal:L"";
+                    VariantClear(&title);
+                    if(!name.empty())writeText(dest.parent_path()/(L"sheet"+to_wstring(sheet?1:i)+L".txt"),name);
+                    invoke(tab,L"Copy",call);
+                    auto copy=obj(invoke(app,L"ActiveWorkbook",get));
+                    auto path=dest.parent_path()/(L"sheet"+to_wstring(sheet?1:i)+L".csv");
+                    invoke(copy,L"SaveAs",call,{str(path),num(62)});
+                    invoke(copy,L"Close",call,{flag(false)});
+                }
+            }else invoke(doc,L"SaveAs",call,{str(dest),num(ext==L".ods"?60:51)});
         }else{
             doc=obj(invoke(docs,L"Open",call,{str(src),flag(false),flag(true),flag(false),str(L""),str(L""),flag(false),skip,skip,skip,skip,flag(false),flag(false),skip,flag(true),skip}));
-            invoke(doc,L"ExportAsFixedFormat",call,{str(dest),num(17)});
+            if(ext==L".pdf")invoke(doc,L"ExportAsFixedFormat",call,{str(dest),num(17)});
+            else invoke(doc,L"SaveAs2",call,{str(dest),num(ext==L".rtf"?6:ext==L".txt"?7:ext==L".odt"?23:12),flag(false),str(L""),flag(false)});
         }
     }catch(...){cleanup();throw;}
     cleanup();
@@ -181,26 +214,29 @@ static void exportDocument(Path src,Path dest){
 static int worker(){
     int count=0;
     auto args=CommandLineToArgvW(GetCommandLineW(),&count);
-    if(!args||count!=3){if(args)LocalFree(args);return 2;}
-    Path src=args[2];LocalFree(args);
+    if(!args||count!=5){if(args)LocalFree(args);return 2;}
+    Path src=args[2];Str ext=args[3];int sheet=_wtoi(args[4]);LocalFree(args);
     try{
         auto dir=fs::current_path();
-        if(dir.filename().wstring().rfind(L"Oryn-{",0)!=0||fs::exists(dir/L"output.pdf"))return 2;
+        if(dir.filename().wstring().rfind(L"Oryn-{",0)!=0||!fs::is_empty(dir)||sheet<0)return 2;
 #ifdef ORYN_ENABLE_TESTS
         if(src.filename()==L"timeout.fixture"){Sleep(5000);return 1;}
 #endif
-        exportDocument(src,dir/L"output.pdf");return 0;
+        if(!supported(src,ext))return 2;
+        exportDocument(src,dir/(L"output"+ext),sheet);return 0;
     }catch(const Str& why){try{writeText(L"reason.txt",why);}catch(...){}}
     catch(...){}
     return 1;
 }
-static void convert(Path src,Path dest,DWORD timeout=90000){
-    Temp work(fs::absolute(dest).parent_path());
+static void convert(Path src,Path dest,DWORD timeout=90000,int sheet=0,vector<pair<Path,Str>>* sheets=nullptr){
+    // Keep the profile at the temp root. Calc creates deeply nested extension
+    // caches that exceed MAX_PATH under a second conversion directory.
+    Temp work;
     auto exe=home/L"Oryn.UI.exe";
 #ifdef ORYN_ENABLE_TESTS
     exe=fs::absolute(L"checks/Oryn.TestUI.exe");
 #endif
-    Str cmd=Child::quote(exe.wstring())+L" --office-export "+Child::quote(fs::absolute(src).wstring());
+    Str cmd=Child::quote(exe.wstring())+L" --office-export "+Child::quote(fs::absolute(src).wstring())+L" "+Child::quote(dest.extension().wstring())+L" "+to_wstring(sheet);
     PROCESS_INFORMATION pi{};
     require(Child::start(exe.c_str(),cmd,work.root.c_str(),pi,nullptr,nullptr),L"Cannot start Office converter.");
     CloseHandle(pi.hThread);
@@ -216,7 +252,20 @@ static void convert(Path src,Path dest,DWORD timeout=90000){
     }catch(...){TerminateProcess(pi.hProcess,1);WaitForSingleObject(pi.hProcess,1000);CloseHandle(pi.hProcess);throw;}
     CloseHandle(pi.hProcess);
     if(code&&fs::exists(work.root/L"reason.txt"))throw readText(work.root/L"reason.txt");
-    auto output=work.root/L"output.pdf";
+    if(!code&&sheets){
+        for(int i=1;;i++){
+            auto csv=work.root/(L"sheet"+to_wstring(i)+L".csv");
+            if(!fs::is_regular_file(csv))break;
+            Path next=dest.wstring()+to_wstring(i)+L".csv";
+            auto title=work.root/(L"sheet"+to_wstring(i)+L".txt");
+            Str name=fs::is_regular_file(title)?readText(title,512):L"";
+            for(auto& c:name)if(c<32||wcschr(L"<>:\"/\\\\|?*",c))c='_';
+            if(name.empty())name=L"Sheet "+to_wstring(sheet?sheet:i);
+            fs::rename(csv,next);sheets->emplace_back(next,name);
+        }
+        require(!sheets->empty(),L"Could not export worksheets.");return;
+    }
+    auto output=work.root/(L"output"+dest.extension().wstring());
     require(!code&&fs::is_regular_file(output)&&fs::file_size(output)>0,L"Office conversion failed.");
     fs::rename(output,dest);
 }

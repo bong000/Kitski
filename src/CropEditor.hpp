@@ -32,7 +32,7 @@ struct CropEditor:ToolView{
     Str toolName(int id)override{
         switch(id){
             case 1:return L"Aspect ratio";case 2:return L"Set pixel dimensions";
-            case 3:return L"Rotate clockwise";case 4:return L"Flip horizontally";
+            case 3:return L"Rotate or flip";
             case 5:return L"Reset";case 6:return L"Review output   Enter";
             case 7:return L"Start time in seconds";case 8:return L"End time in seconds";
         }
@@ -134,7 +134,12 @@ struct CropEditor:ToolView{
             Graphics buffer(scaled.get());
             buffer.SetInterpolationMode(InterpolationModeBilinear);
             buffer.SetPixelOffsetMode(PixelOffsetModeHalf);
-            buffer.DrawImage(preview.get(),Rect(0,0,pw,ph),0,0,preview->GetWidth(),preview->GetHeight(),UnitPixel);
+            buffer.Clear(plan.duration?Color::Black:Color::Transparent);
+            buffer.ScaleTransform(float(pw)/plan.w(),float(ph)/plan.h());
+            buffer.TranslateTransform(plan.w()*.5f,plan.h()*.5f);
+            buffer.RotateTransform(float(plan.angle));
+            if(plan.mirror)buffer.ScaleTransform(-1,1);
+            buffer.DrawImage(preview.get(),-plan.width*.5f,-plan.height*.5f,float(plan.width),float(plan.height));
             scaledWidth=pw;scaledHeight=ph;
         }
         g.DrawImage(scaled.get(),frame,0,0,pw,ph,UnitPixel);
@@ -151,22 +156,64 @@ struct CropEditor:ToolView{
             int x=r.X+i*r.Width/3,y=r.Y+i*r.Height/3;
             g.DrawLine(&guide,x,r.Y,x,r.GetBottom());g.DrawLine(&guide,r.X,y,r.GetRight(),y);
         }
+        auto label=[&](int id,Str value,Rect r){
+            hits.emplace_back(r,id);
+            text(g,value,r,14,hover==id?tint:ink,false,true);
+        };
         if(plan.duration){
             int y=H-96,left=timeX(plan.start),right=timeX(plan.end);
-            btn(g,7,stamp(plan.start),{24,y-46,122,28});
-            btn(g,8,stamp(plan.end),{W-146,y-46,122,28});
+            label(7,stamp(plan.start),{19,y-46,110,28});
+            label(8,stamp(plan.end),{W-129,y-46,110,28});
             text(g,miss?L"Frame unavailable":stamp(cursor),{W/2-105,y-46,210,28},14,muted,false,true);
-            roundBox(g,{38,y-3,W-76,6},3,panel);
-            roundBox(g,{left,y-3,max(6,right-left),6},3,tint);
-            roundBox(g,{left-9,y-13,10,26},4,tint);roundBox(g,{right,y-13,10,26},4,tint);
-            Pen line(ink,2);g.DrawLine(&line,timeX(cursor),y-9,timeX(cursor),y+9);
+            Pen track(panel,4),selection(tint,4),grip(tint,7),line(ink,2);
+            grip.SetStartCap(LineCapRound);grip.SetEndCap(LineCapRound);
+            g.DrawLine(&track,38,y,W-38,y);
+            g.DrawLine(&selection,left,y,right,y);
+            for(int x:{left-3,right+3})g.DrawLine(&grip,x,y-9,x,y+9);
+            if(abs(timeX(cursor)-left)>3&&abs(timeX(cursor)-right)>3)
+                g.DrawLine(&line,timeX(cursor),y-9,timeX(cursor),y+9);
         }
-        int y=H-52;
-        btn(g,1,Str(ratios[ratio])+L"   \u2304",{22,y,110,36});
-        btn(g,2,to_wstring(b.Width)+L" \u00d7 "+to_wstring(b.Height),{144,y,152,36});
-        btn(g,3,L"Rotate",{316,y,78,36});btn(g,4,L"Flip",{402,y,68,36});
-        toolChip(*this,g,5,41,{W-112,y,36,36},false,3);
-        toolChip(*this,g,6,87,{W-62,y,40,36},true,3);
+        int y=H-52,m=y+18;
+        hits.emplace_back(Rect(18,y,108,36),1);
+        text(g,ratios[ratio],{30,y,74,36},14,hover==1?tint:ink);
+        Pen stroke(hover==1?tint:muted,1.7f),divider(panel);
+        stroke.SetStartCap(LineCapRound);stroke.SetEndCap(LineCapRound);stroke.SetLineJoin(LineJoinRound);
+        softGlyph(g,stroke,{{104,m-2},{109,m+3},{114,m-2}});
+        g.DrawLine(&divider,132,m-9,132,m+9);
+        label(2,to_wstring(b.Width)+L" \u00d7 "+to_wstring(b.Height),{138,y,128,36});
+        hits.emplace_back(Rect(272,y,42,36),3);
+        stroke.SetColor(hover==3||plan.angle||plan.mirror?tint:ink);
+        // Clockwise arc with a clear gap below the arrowhead.
+        g.DrawArc(&stroke,285,m-8,16,16,22,316);
+        Point head[]={{295,m-3},{301,m-3},{301,m-9}};
+        g.DrawLines(&stroke,head,3);
+        toolChip(*this,g,5,41,{W-112,y,36,36},hover==5,3,false,true);
+        toolChip(*this,g,6,87,{W-62,y,40,36},hover!=6,3,false,true);
+    }
+    void flipHorizontal(){
+        // The export pipeline mirrors before rotating. Reflect the angle
+        // too, so the visible left and right sides always exchange places.
+        plan.angle=(360-plan.angle)%360;
+        plan.mirror=!plan.mirror;
+        plan.box.X=plan.w()-plan.box.GetRight();
+        scaled.reset();
+    }
+    void rotateBy(int degrees){
+        int delta=(degrees%360+360)%360;
+        if(!delta)return;
+        auto& b=plan.box;
+        int oldH=plan.h(),oldW=plan.w();
+        plan.angle=(plan.angle+delta)%360;
+        scaled.reset();
+        if(delta%90){
+            resetBox();
+            return;
+        }
+        for(int i=0;i<delta/90;i++){
+            b={oldH-b.GetBottom(),b.X,b.Height,b.Width};
+            swap(oldH,oldW);
+        }
+        if(delta!=180&&ratio>2)ratio=0;
     }
     void click(int id)override{
         auto& b=plan.box;
@@ -188,18 +235,29 @@ struct CropEditor:ToolView{
             require(!(w%unit()||ht%unit()),L"Use even dimensions for video.");
             ratio=0;fitBox(w,ht,b.X+b.Width/2,b.Y+b.Height/2);
         }
-        if(id>=3&&id<=5)scaled.reset();
         if(id==3){
-            int h0=plan.h();
-            plan.turns=(plan.turns+(plan.mirror?3:1))%4;
-            preview->RotateFlip(Rotate90FlipNone);
-            b={h0-b.GetBottom(),b.X,b.Height,b.Width};
-            if(ratio>2)ratio=0;
+            auto menu=CreatePopupMenu();
+            AppendMenuW(menu,MF_STRING,1,L"Rotate right   90\u00b0");
+            AppendMenuW(menu,MF_STRING,2,L"Rotate left   90\u00b0");
+            AppendMenuW(menu,MF_STRING,3,L"Rotate   180\u00b0");
+            AppendMenuW(menu,MF_STRING,4,L"Set angle\u2026");
+            AppendMenuW(menu,MF_SEPARATOR,0,nullptr);
+            AppendMenuW(menu,MF_STRING|(plan.mirror?MF_CHECKED:0),5,L"Flip horizontally");
+            POINT pt{px(272),px(H-52+header)};ClientToScreen(h,&pt);
+            int choice=OrynMenu::show(menu,h,pt);DestroyMenu(menu);
+            if(choice==1||choice==2||choice==3)rotateBy(choice==1?90:choice==2?-90:180);
+            if(choice==4){
+                auto s=Prompt().ask(L"Angle in degrees (0 to 360)",to_wstring(plan.angle));
+                if(!s.empty()){
+                    auto a=number(s,0,360);
+                    require(a==floor(a),L"Enter a whole number of degrees.");
+                    rotateBy(int(a)-plan.angle);
+                }
+            }
+            if(choice==5)flipHorizontal();
         }
-        if(id==4){plan.mirror=!plan.mirror;preview->RotateFlip(RotateNoneFlipX);b.X=plan.w()-b.GetRight();}
         if(id==5){
-            if(plan.mirror)preview->RotateFlip(RotateNoneFlipX);
-            preview->RotateFlip(RotateFlipType((4-plan.turns)%4));
+            scaled.reset();
             plan.reset();ratio=0;resetBox();cursor=0;if(plan.duration)seek();
         }
         if(id==6){plan.validate();accepted=true;close();return;}
@@ -246,7 +304,7 @@ struct CropEditor:ToolView{
             Pic p;
             {lock_guard<mutex> lock(guard);if(!ready||stopping)return 0;p=std::move(latest);ready=false;}
             miss=!p;
-            if(p){plan.orient(p);preview=std::move(p);scaled.reset();}
+            if(p){preview=std::move(p);scaled.reset();}
             repaint();return 0;
         }
         if(m==WM_KEYDOWN&&w==VK_RETURN){click(6);return 0;}

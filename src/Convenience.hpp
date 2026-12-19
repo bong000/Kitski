@@ -44,10 +44,35 @@ static Str compressionTarget(Path src){
 }
 struct Compare:View{
     Pic left,right;Str a,b;int cut=440;
+    Pic previews[2];
+    int cacheW=0,cacheH=0;
+    void prepare(Rect area){
+        int w=px(area.Width),h=px(area.Height);
+        if(cacheW==w&&cacheH==h)return;
+        for(int i=0;i<2;i++){
+            auto image=i?right:left;
+            double scale=min(double(w)/image->GetWidth(),double(h)/image->GetHeight());
+            previews[i]=resizePic(image,max(1,int(image->GetWidth()*scale)),max(1,int(image->GetHeight()*scale)));
+        }
+        cacheW=w;cacheH=h;
+    }
     void draw(Graphics& g)override{
         text(g,a,{14,2,W/2-20,38},14);text(g,b,{W/2+12,2,W/2-24,38},14,tint);
         Rect area(0,42,W,H-42);SolidBrush dark(Color(255,12,14,16));
-        for(int i=0;i<2;i++){auto state=g.Save();g.SetClip(Rect(i?cut:0,42,i?W-cut:cut,H-42));g.FillRectangle(&dark,area);fit(g,i?right:left,area);g.Restore(state);}
+        // Resize each image once at monitor resolution. A drag only
+        // changes the clipping boundary, not the underlying bitmaps.
+        prepare(area);
+        g.FillRectangle(&dark,area);
+        for(int i=0;i<2;i++){
+            auto state=g.Save();
+            g.SetClip(Rect(i?cut:0,42,i?W-cut:cut,H-42));
+            g.SetInterpolationMode(InterpolationModeNearestNeighbor);
+            g.SetPixelOffsetMode(PixelOffsetModeHalf);
+            auto& p=previews[i];
+            float w=p->GetWidth()*96.f/viewDpi,h=p->GetHeight()*96.f/viewDpi;
+            g.DrawImage(p.get(),(W-w)*.5f,area.Y+(area.Height-h)*.5f,w,h);
+            g.Restore(state);
+        }
         Pen edge(ink,2);g.DrawLine(&edge,cut,42,cut,H);
         roundBox(g,{cut-18,H/2,36,26},6,bg);text(g,L"‹   ›",{cut-18,H/2,36,24},17,ink,true,true);
     }
@@ -156,20 +181,33 @@ struct Batch:ToolView{
         }
         for(int j=0;j<rows;j++){
             int i=top+j,y=rowY(j);
-            text(g,src[i].filename().wstring(),{18,y,246,39},14,muted);
+            text(g,src[i].filename().wstring(),{18,y,246,39},15,ink);
             text(g,L"→",{268,y,30,39},14,muted,false,true);
             text(g,src[i].extension().wstring(),{540,y,68,39},13,muted);
             if(!applied&&overrides.count(i))toolChip(*this,g,10+j,41,{610,y+3,32,32},false,3);
         }
-        Str hint=applied?L"Renamed":src.size()==1?L"":L"{name}    {date}    {n}";
-        if(!applied&&src.size()>7)hint+=L"       "+to_wstring(top+1)+L"–"+to_wstring(top+rows)+L" of "+to_wstring(src.size());
-        text(g,error.empty()?hint:error,{18,H-54,W-217,42},14,error.empty()?muted:Color(255,255,136,121));
-        if(!applied&&src.size()>1)btn(g,3,casing==0?L"Aa":casing==1?L"aa":L"AA",{W-176,H-49,54,34});
-        toolChip(*this,g,2,44,{W-104,H-49,36,34},false,3);
+        Str hint=applied?L"Renamed":error;
+        if(!applied&&error.empty()&&src.size()>1){
+            int k=0;
+            for(auto token:{L"{name}",L"{date}",L"{n}"}){
+                Rect box(12+k*72,H-49,72,34);hits.emplace_back(box,30+k);
+                text(g,token,box,14,hover==30+k?tint:muted,false,true);++k;
+            }
+            if(src.size()>7)text(g,to_wstring(top+1)+L" - "+to_wstring(top+rows)+L" of "+to_wstring(src.size()),{243,H-49,180,34},13,muted);
+        }
+        text(g,hint,{18,H-54,W-217,42},14,error.empty()?muted:Color(255,255,136,121));
+        if(!applied&&src.size()>1){
+            Rect box(W-176,H-49,54,34);hits.emplace_back(box,3);
+            text(g,casing==0?L"Aa":casing==1?L"aa":L"AA",box,15,hover==3?tint:ink,true,true);
+        }
+        toolChip(*this,g,2,44,{W-104,H-49,36,34},false,3,false,true);
         if(error.empty()&&ready&&dest!=src)toolChip(*this,g,1,applied?41:87,{W-57,H-49,36,34},true,3);
     }
     void click(int id)override{
         if(id==2){close();return;}
+        if(id>=30&&id<=32&&!applied){
+            SetFocus(edits[0]);SendMessageW(edits[0],EM_REPLACESEL,TRUE,(LPARAM)(id==30?L"{name}":id==31?L"{date}":L"{n}"));return;
+        }
         if(id>=10&&id<10+rows&&!applied){overrides.erase(top+id-10);update();return;}
         if(id==3&&!applied){casing=(casing+1)%3;update();return;}
         if(id!=1||!error.empty()||dest.size()!=src.size()||dest==src)return;
@@ -179,7 +217,7 @@ struct Batch:ToolView{
     LRESULT message(UINT m,WPARAM w,LPARAM l)override{
         track(m,l,w);
         if(m==WM_CTLCOLOREDIT||m==WM_CTLCOLORSTATIC){
-            COLORREF field=light?RGB(237,241,248):RGB(40,42,48);
+            COLORREF field=light?RGB(247,249,252):RGB(30,32,37);
             SetTextColor((HDC)w,light?RGB(18,23,30):RGB(248,248,250));SetBkColor((HDC)w,field);
             SetDCBrushColor((HDC)w,field);return (LRESULT)GetStockObject(DC_BRUSH);
         }

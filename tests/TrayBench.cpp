@@ -52,11 +52,10 @@ int main(){
     }
     WNDCLASSW wc{};wc.hInstance=inst;wc.lpszClassName=L"Oryn.BenchAppearance";wc.lpfnWndProc=AppearancePanel::proc;RegisterClassW(&wc);
     for(int i=0;i<6;i++){
-        auto t=nowMs();auto p=new AppearancePanel;if(!p->init(96))return 6;
+        auto t=nowMs();auto p=new AppearancePanel;if(!p->init(96,i%2!=0))return 6;
         auto h=CreateWindowExW(WS_EX_APPWINDOW,wc.lpszClassName,L"Oryn benchmark",AppearancePanel::style,50,50,p->w,p->h,nullptr,nullptr,inst,p);
         if(!h)return 7;p->owned=true;
         p->acrylic=Flow::material(h,p->prefs);
-        if(i%2)p->editor(true);
         p->transition(false);ShowWindow(h,SW_SHOWNOACTIVATE);UpdateWindow(h);DwmFlush();
         record("Customizer first",t);spinBench();record("Customizer open",t);
         time("Customizer repaint",5,[&]{p->draw();});

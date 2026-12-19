@@ -97,7 +97,7 @@ In **Customize home ring**, select a slot to change its tool.
 
 ## Performance
 
-In our Windows x64 tests, the ring opened in **135 ms** and Oryn used
+In our Windows x64 tests, the Bubble ring opened in **146 ms** and Oryn used
 **42 MiB of RAM** with Music open.
 
 [Compare ring materials](docs/Ring-materials.md) or see the

@@ -43,7 +43,7 @@ void park(){
 void setCovered(bool hide,bool instant=false){
     if(hide==covered)return;
     covered=hide;fadeFrom=visibility;fadeStart=nowMs();
-    feed->suspended=hide;SetEvent(feed->wake);
+    feed->suspended=hide;if(!hide)feed->refresh=true;SetEvent(feed->wake);
     if(hide){
         KillTimer(h,2);KillTimer(h,3);
         visualizer.update(false);

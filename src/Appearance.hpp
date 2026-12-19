@@ -1,5 +1,10 @@
 #pragma once
 struct AppearancePanel {
+    // Display order is independent of the style IDs stored in user profiles.
+    static constexpr int materials[]={Appearance::Liquid,Appearance::Smoke,Appearance::Frost,Appearance::Acrylic,Appearance::Solid};
+    static int slotFor(int material){
+        return int(std::find(std::begin(materials),std::end(materials),material)-std::begin(materials));
+    }
     bool owned=false;
     static constexpr int w=880,h=514;
     HWND window=nullptr;
@@ -39,7 +44,7 @@ struct AppearancePanel {
     Appearance prefs=Appearance::read();
     Painter canvas,preview;
     ComPtr<IDWriteTextFormat> body,heading;
-    ComPtr<ID2D1Bitmap> scene,examples[5],overlay;
+    ComPtr<ID2D1Bitmap> scene,examples[Appearance::Solid],overlay;
     std::vector<DWORD> wave;
     float dpi=1;
     int hot=-1,focusId=-1;
@@ -75,7 +80,8 @@ struct AppearancePanel {
         auto props=BitmapProperties(PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,D2D1_ALPHA_MODE_PREMULTIPLIED));
         b.Reset();return SUCCEEDED(canvas.rt->CreateBitmap(SizeU(width,height),data,width*4,props,&b));
     }
-    bool init(UINT resolution){
+    bool init(UINT resolution,bool home=false){
+        editing=home;
         dpi=resolution/96.f;
         if(!canvas.init()||!canvas.surface(MulDiv(w,resolution,96),MulDiv(h,resolution,96))||!preview.init()||!preview.resize(resolution))return false;
         auto font=[&](ComPtr<IDWriteTextFormat>& f,float size,DWRITE_FONT_WEIGHT weight){
@@ -96,12 +102,15 @@ struct AppearancePanel {
         return update(true);
     }
     bool update(bool samples){
-        if(samples)for(int i=0;i<5;i++){
+        // Solid is drawn directly. Defer the glass samples until Appearance opens.
+        if(samples&&editing)for(auto& sample:examples)sample.Reset();
+        if(!editing&&(samples||!examples[Appearance::Solid-1]))for(int i=0;i<Appearance::Solid;i++){
             Appearance choice=prefs;choice.style=i;choice.transparency=33;choice.reduced=false;
             preview.theme(choice);preview.prepare(wave.data());preview.begin(true);preview.end();GdiFlush();
             DWORD pixels[64*64];
             for(int y=0;y<64;y++)for(int x=0;x<64;x++){
-                int u=x*360/64+2,v=y*360/64+2;
+                // Sample inside the rim: the thumbnail applies its own round mask.
+                int u=12+(2*x+1)*336/128,v=12+(2*y+1)*336/128;
                 DWORD f=((DWORD*)preview.bits)[(v*preview.side/360)*preview.side+u*preview.side/360];
                 DWORD b=wave[v*360+u],a=255-(f>>24);
                 auto ch=[&](int n){return ((((f>>n)&255)+((b>>n)&255)*a/255)&255)<<n;};
@@ -116,7 +125,8 @@ struct AppearancePanel {
         preview.prepare(wave.data());preview.begin(true);
         for(int i=0;i<8;i++){
             auto& tool=Home::catalog[layout[i]];
-            preview.item(i,8,tool.icon,tool.title,editing&&i==chosen?1.f:0.f);
+            // Show the hover accent on the top slot in the material preview.
+            preview.item(i,8,tool.icon,tool.title,i==(editing?chosen:0)?1.f:0.f);
         }
         preview.center(L"",L"");GdiFlush();
         return bitmap(overlay,preview.bits,preview.side,preview.side);
@@ -148,11 +158,13 @@ struct AppearancePanel {
         canvas.symbol("M9 5L16 12L9 19",388,40,.63f,accent);
         text(L"Appearance",30,39,fg,true);
         for(int i=0;i<5;i++){
+            int material=materials[i];
             float x=64+74*i;
-            rt->DrawBitmap(examples[i].Get(),RectF(x-27,80,x+27,134));
-            if(i==prefs.style||hot==i||focusId==i)rt->DrawEllipse(Ellipse(Point2F(x,107),30,30),canvas.color(i==prefs.style?accent:muted),2);
+            if(material==Appearance::Solid)disc(x,107,25.65f,ColorF(Appearance{Appearance::Solid}.surfaceRGB(prefs.follow&&preview.light)));
+            else if(examples[material])rt->DrawBitmap(examples[material].Get(),RectF(x-27,80,x+27,134));
+            if(material==prefs.style||hot==i||focusId==i)rt->DrawEllipse(Ellipse(Point2F(x,107),30,30),canvas.color(material==prefs.style?accent:muted),2);
             const wchar_t* labels[]={L"Smoke",L"Bubble",L"Frost",L"Acrylic",L"Solid"};
-            canvas.label(labels[i],x,155,prefs.style==i?accent:muted,62);
+            canvas.label(labels[material],x,155,prefs.style==material?accent:muted,62);
         }
         text(L"Transparency",30,204,disabled?dim:fg);
         text(disabled?L"Off":std::to_wstring(prefs.transparency)+L"%",353,204,disabled?dim:muted);
@@ -248,7 +260,7 @@ struct AppearancePanel {
         if(id==9){editor(true);return;}
         if(id<0||id==5)return;
         if(id>=10&&id<=17)prefs.hue=id-10;
-        if(id<5)prefs.style=id;
+        if(id<5)prefs.style=materials[id];
         if(id==6)prefs.adaptive=!prefs.adaptive;
         if(id==7)prefs.follow=!prefs.follow;
         if(id==8)prefs.reduced=!prefs.reduced;
@@ -368,7 +380,7 @@ struct AppearancePanel {
                 int step=wParam==VK_LEFT?-1:1;
                 if(f==5&&!p->disabled){p->slide(p->prefs.transparency+step);p->commit();}
                 else if(f>=10&&f<=18)p->activate(f=10+(f-10+9+step)%9);
-                else if(f>=0&&f<5)p->activate(f=(p->prefs.style+5+step)%5);
+                else if(f>=0&&f<5)p->activate(f=(slotFor(p->prefs.style)+5+step)%5);
             }
             return 0;
         }
@@ -396,16 +408,15 @@ static void appearanceWindow(bool home){
     MONITORINFO mi{sizeof(mi)};GetMonitorInfoW(monitor,&mi);auto work=mi.rcWork;
     UINT dpi=std::min<UINT>(monitorDpi(monitor),std::max(72L,std::min((work.right-work.left-18)*96/880,(work.bottom-work.top-18)*96/514)));
     auto p=new AppearancePanel();
-    if(!p->init(dpi)){delete p;note(L"Appearance preview unavailable.");return;}
+    if(!p->init(dpi,home)){delete p;note(L"Appearance preview unavailable.");return;}
     DWORD style=AppearancePanel::style;
     RECT r{0,0,MulDiv(p->w,dpi,96),MulDiv(p->h,dpi,96)};
     int width=r.right-r.left,height=r.bottom-r.top;
-    HWND hwnd=CreateWindowExW(WS_EX_APPWINDOW,cls,L"Oryn Appearance",style,(work.left+work.right-width)/2,(work.top+work.bottom-height)/2,width,height,nullptr,nullptr,wc.hInstance,p);
+    HWND hwnd=CreateWindowExW(WS_EX_APPWINDOW,cls,home?L"Oryn Home ring":L"Oryn Appearance",style,(work.left+work.right-width)/2,(work.top+work.bottom-height)/2,width,height,nullptr,nullptr,wc.hInstance,p);
     if(!hwnd){delete p;return;}
     p->owned=true;
     p->acrylic=Flow::material(hwnd,p->prefs);
     p->flow.read();p->flow.place(hwnd);
-    if(home)p->editor(true);
     p->draw();p->cached=true;
     p->transition(false);
     Flow::showPanel(hwnd);SetForegroundWindow(hwnd);
@@ -441,6 +452,8 @@ static int testAppearance(){
     {std::ofstream f("checks/accent.bgra",std::ios::binary);
     for(int y=0;y<p.h;y++)f.write((char*)p.canvas.bits+y*p.canvas.side*4,p.w*4);}
     p.endColor(false);if(p.prefs.hue!=7)return 20;
+    if(p.materials[0]!=Appearance::Liquid||p.materials[1]!=Appearance::Smoke||p.hit(138,107)!=1)return 24;
+    for(int i=0;i<5;i++)if(p.slotFor(p.materials[i])!=i)return 25;
     if(p.hit(64,107)!=0||p.hit(360,107)!=4||p.hit(375,450)!=8||p.hit(375,487)!=19)return 2;
     for(int i=0;i<=4;i++){
         p.prefs=Appearance{};p.prefs.style=i;

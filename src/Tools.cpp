@@ -70,9 +70,9 @@ static void dispatch(int command,Str payload){
     }
     if(op.rfind(L"As:",0)==0){
         auto format=op.substr(3);require(!paths.empty()&&!computing,L"Choose a file first.");
-        auto type=matchesType(paths.front());auto choices=formats(type);
+        auto choices=commonFormats(paths);
         require(find(choices.begin(),choices.end(),format)!=choices.end(),L"Choose a compatible source file.");
-        for(auto& p:paths)require(matchesType(p)==type,L"Choose one type at a time.");
+
         computing=true;safe([&]{ConvertPanel().start(paths,format);});computing=false;return;
     }
     if(op==L"Clean"||op==L"MakeQR"){
@@ -95,7 +95,7 @@ static void dispatch(int command,Str payload){
     if(op==L"Universal"){
         require(!computing,L"Another conversion is in progress.");
         if(paths.empty()&&selectionSource(target))for(auto& f:explorerFiles(target))paths.emplace_back(f);
-        FormatChoice().start(paths);return;
+        computing=true;safe([&]{FormatChoice().start(paths);});computing=false;return;
     }
     if(op==L"Plain"||op==L"Count"){
         ClipEntry entry;
@@ -156,7 +156,7 @@ static void dispatch(int command,Str payload){
     computing=true;safe([&]{ConvertPanel().start(paths,op);});computing=false;
 }
 static LRESULT CALLBACK control(HWND h,UINT msg,WPARAM w,LPARAM l){
-    if(msg==History::changed){if(Clips::activeWindow)PostMessageW(Clips::activeWindow,History::changed,0,0);return 0;}
+    if(msg==History::changed){if(!Clips::activeWindow)History::store.trimIfEmpty();if(Clips::activeWindow)PostMessageW(Clips::activeWindow,History::changed,0,0);return 0;}
     if(msg==WM_COPYDATA){
         if(quitting)return 2;
         auto p=(COPYDATASTRUCT*)l;

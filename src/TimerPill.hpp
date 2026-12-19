@@ -13,6 +13,7 @@ struct Pill {
     HMONITOR dragMonitor=nullptr;
     float dragScale=1;
     static constexpr float disc=DockMotion::disc;
+    DockMotion::Snap snap;
     bool landing=false;
     bool right=true,down=false,drag=false,hover=false,dropped=false;
     int ratio=320;
@@ -131,20 +132,23 @@ struct Pill {
     }
     bool present(){
         float f=1;
-        if(start&&!drag){
+        if(start&&!drag&&!landing){
             float t=std::min(1.f,float((DockMotion::now()-start)/112.));
             f=1-(1-t)*(1-t)*(1-t);
             if(t>=1){DockMotion::end(h,1);start=0;}
         }
         // Keep the full hit area while settling, including under a resting pointer.
         int width=landing?visibleWidth:std::max(1,int(visibleWidth*f+.5f));
-        if(landing)f=.4f+.6f*f;
-        if(!start)landing=false;
+
         POINT at{right?work.right-width:work.left,top};
         if(drag)at={pointer.x-width/2,pointer.y-p.rows/2};
         POINT src{right?0:visibleWidth-width,0};SIZE size{width,p.rows};
+        bool landed=landing&&!snap.apply(at,size,DockMotion::now());
+        if(landed){DockMotion::end(h,1);start=0;landing=false;}
         BLENDFUNCTION blend{AC_SRC_OVER,0,BYTE(255*f),AC_SRC_ALPHA};
-        return UpdateLayeredWindow(h,nullptr,&at,&size,p.dc,&src,0,&blend,ULW_ALPHA);
+        bool ok=UpdateLayeredWindow(h,nullptr,&at,&size,p.dc,&src,0,&blend,ULW_ALPHA);
+        if(landed)dropped=DockMotion::restingAfterDrop(h);
+        return ok;
     }
     void refresh(){if(draw()||(p.recovered&&draw()))present();}
     void carry(POINT pt){
@@ -178,9 +182,13 @@ struct Pill {
 #endif
         }else place();
         landing=p.motion&&DockMotion::begin(h,1);
-        start=landing?DockMotion::now():0;
+        if(landing){
+            LONG half=LONG(sizeDip*scale*.5f+.5f);
+            snap.beginAt(pt,{right?work.right-half:work.left+half,top+half},scale);
+        }
+        start=landing?snap.start:0;
         refresh();
-        dropped=DockMotion::restingAfterDrop(h);
+        dropped=landing||DockMotion::restingAfterDrop(h);
     }
     void setHover(bool value){
         if(value==hover)return;
@@ -209,7 +217,7 @@ struct Pill {
                 if(!a->drag&&abs(pt.x-a->press.x)<5&&abs(pt.y-a->press.y)<5)return 0;
                 a->carry(pt);return 0;
             }
-            if(!a->dropped&&!a->hover){a->setHover(true);TRACKMOUSEEVENT e{sizeof e,TME_LEAVE,h,0};TrackMouseEvent(&e);}
+            if(!a->landing&&!a->dropped&&!a->hover){a->setHover(true);TRACKMOUSEEVENT e{sizeof e,TME_LEAVE,h,0};TrackMouseEvent(&e);}
             return 0;
         case WM_MOUSELEAVE:a->dropped=false;a->setHover(false);return 0;
         case WM_LBUTTONDOWN:a->dropped=false;a->press=pt;a->down=true;a->drag=false;SetCapture(h);return 0;
@@ -241,7 +249,7 @@ struct Pill {
             if(id==3){if(a->onHide)a->onHide();DestroyWindow(h);}
             return 0;}
         case WM_DPICHANGED:case WM_DISPLAYCHANGE:case WM_SETTINGCHANGE:case WM_THEMECHANGED:{
-            if(a->drag)return 0;
+            if(a->drag||a->landing&&msg==WM_DPICHANGED)return 0;
             a->p.theme();
             a->locate(a->saved.resolve(MonitorFromWindow(h,MONITOR_DEFAULTTONEAREST)));a->place();a->refresh();return 0;}
         case WM_NCDESTROY:DockMotion::end(h,1);DockMotion::end(h,2);release(a);break;

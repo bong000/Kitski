@@ -9,10 +9,10 @@ static Str matchesType(const Path& p){
     if(fs::is_directory(p))return L"Folders";
     if(match(L"*.png;*.jpeg;*.jpg;*.gif;*.tiff;*.tif;*.bmp;*.heic;*.heif;*.webp;*.avif;*.svg;*.ico;*.jpe"))return L"Images";
     if(match(L"*.pdf"))return L"PDF";
-    if(match(L"*.doc;*.docx;*.rtf;*.xls;*.xlsx;*.ppt;*.pptx"))return L"Office";
+    if(match(L"*.doc;*.docx;*.rtf;*.xls;*.xlsx;*.ppt;*.pptx;*.odt;*.ods;*.odp"))return L"Office";
     if(match(L"*.mkv;*.mov;*.avi;*.mp4;*.m4v;*.webm;*.wmv;*.mpg;*.mpeg"))return L"Video";
     if(match(L"*.m4a;*.mp3;*.aac;*.flac;*.opus;*.ogg;*.wav;*.wma;*.aiff"))return L"Audio";
-    if(match(L"*.txt;*.md;*.cs;*.java;*.cpp;*.py;*.js;*.c;*.css;*.jsx;*.ts;*.tsx;*.yaml;*.yml;*.toml;*.html;*.xml;*.sql;*.rs;*.h;*.csv;*.go;*.log;*.json"))return L"Code";
+    if(match(L"*.txt;*.md;*.markdown;*.tsv;*.cs;*.java;*.cpp;*.py;*.js;*.c;*.css;*.jsx;*.ts;*.tsx;*.yaml;*.yml;*.toml;*.html;*.xml;*.sql;*.rs;*.h;*.csv;*.go;*.log;*.json"))return L"Code";
     ifstream f(p,ios::binary);string header(24,0);f.read(header.data(),header.size());
     if(header.substr(0,5)=="%PDF-")return L"PDF";
     if(header.substr(0,4)=="\x89PNG"||header.substr(0,2)=="\xff\xd8"||header.substr(0,3)=="GIF"||header.substr(8,4)=="WEBP"||header.substr(8,4)=="heic"||header.substr(8,4)=="avif")return L"Images";
@@ -85,8 +85,10 @@ static int run(const Str& program,const Args& args,Path output={},Path dir={},DW
     }
     DWORD exit=1;GetExitCodeProcess(pi.hProcess,&exit);CloseHandle(pi.hProcess);checkpoint();return int(exit);
 }
-static int ff(Path in,Args flags,Path out){
-    Args args={L"-nostdin",L"-v",L"error",L"-y",L"-protocol_whitelist",L"file,pipe",L"-i",in};
+static int ff(Path in,Args flags,Path out,const Str& seek=L""){
+    Args args={L"-nostdin",L"-v",L"error",L"-y",L"-protocol_whitelist",L"file,pipe"};
+    if(!seek.empty())args.insert(args.end(),{L"-ss",seek});
+    args.insert(args.end(),{L"-i",in});
     args.insert(args.end(),flags.begin(),flags.end());args.push_back(out);return run(L"ffmpeg",args);
 }
 static double number(Str,double,double);
@@ -208,16 +210,26 @@ static void media(Path src,Path out,bool video,Str op,Str arg,const CropPlan* ed
         add({L"-map",L"0:V:0",L"-map",L"0:a:0?",L"-map_chapters",L"-1",L"-vf",edit->filter(),
              L"-t",to_wstring(edit->end-edit->start),L"-movflags",L"+faststart"});
     }
-    if(op==L"Trim"){auto parts=split(arg,',');require(parts.size()==2,L"Use start,duration in seconds.");number(parts[0],0,1e7);number(parts[1],.01,1e7);add({L"-ss",parts[0],L"-t",parts[1]});}
+    Str seek;
+    bool shortClip=edit&&edit->end-edit->start<=2&&int64_t(edit->box.Width)*edit->box.Height<=1280*720;
+    if(op==L"Trim"){
+        auto parts=split(arg,',');require(parts.size()==2,L"Use start,duration in seconds.");
+        double start=number(parts[0],0,1e7),duration=number(parts[1],.01,1e7);
+        if(movie){
+            // Seek to the preceding keyframe and let FFmpeg decode the remainder.
+            if(start>0)seek=parts[0];
+            shortClip=duration<=1.5;
+        }else add({L"-ss",parts[0]});
+        add({L"-t",parts[1]});
+    }
     if(op==L"Speed"){number(arg,.5,2);if(video)add({L"-vf",L"setpts=PTS/"+arg});add({L"-af",L"atempo="+arg});}
     if(op==L"Level")add({L"-af",L"loudnorm=I=-16:TP=-1.5:LRA=11",L"-ar",L"48000"});
     if(op==L"Silent")add({L"-an"});
     if(op==L"Mirror")add({L"-vf",L"hflip"});
     if(op==L"Rotate")add({L"-vf",L"transpose=clock"});
     if(op==L"Reverse")add({L"-vf",L"reverse",L"-af",L"areverse"});
-    if(op==L"Frame")add({L"-frames:v",L"1"});
     if(op==L"GIF")add({L"-an",L"-vf",gif.filter()});
-    if(!movie&&op!=L"GIF"&&op!=L"Frame")add({L"-vn"});
+    if(!movie&&op!=L"GIF")add({L"-vn"});
     uint64_t target=0;int budget=0;
     if(op==L"Compress"){
         Temp temp;auto details=temp.root/L"duration.txt";
@@ -240,11 +252,17 @@ static void media(Path src,Path out,bool video,Str op,Str arg,const CropPlan* ed
         }
         bool ok=false;
         if(movie){
-            for(Str codec:{L"h264_nvenc",L"h264_qsv",L"h264_amf",L"libx264"}){
+            // On a short trim, starting the GPU encoder can cost more than
+            // encoding the entire selection. Keep hardware fallback available.
+            Args codecs={L"h264_nvenc",L"h264_qsv",L"h264_amf",L"libx264"};
+            if(shortClip)rotate(codecs.begin(),codecs.end()-1,codecs.end());
+            for(const auto& codec:codecs){
                 auto cfg=flags;cfg.insert(cfg.end(),{L"-c:v",codec,L"-pix_fmt",L"yuv420p",L"-c:a",L"aac"});
+                if(shortClip&&codec==L"libx264")
+                    cfg.insert(cfg.end(),{L"-preset",L"veryfast",L"-threads:v",L"4",L"-crf",L"17"});
                 if(!target&&codec!=L"libx264")cfg.insert(cfg.end(),{L"-b:v",L"8M"});
                 auto encode=[&]{
-                    if(!edit)return ff(src,cfg,out);
+                    if(!edit)return ff(src,cfg,out,seek);
                     auto a=CropPlan::input(src,edit->start);
                     a.insert(a.begin(),{L"-nostdin",L"-y"});
                     a.insert(a.end(),cfg.begin(),cfg.end());a.push_back(out);
@@ -265,16 +283,55 @@ static void media(Path src,Path out,bool video,Str op,Str arg,const CropPlan* ed
 struct Product{Path src,temp,dest;int page=0,pages=0;};
 static vector<Str> formats(Str kind){
     if(kind==L"Images")return {L"PNG",L"JPG",L"WebP",L"AVIF",L"TIFF",L"BMP",L"PDF"};
-    if(kind==L"Video")return {L"MP4",L"MOV",L"GIF",L"MP3",L"WAV",L"M4A",L"Frame"};
+    if(kind==L"Video")return {L"MP4",L"MOV",L"GIF",L"MP3",L"WAV",L"M4A"};
     if(kind==L"Audio")return {L"MP3",L"WAV",L"M4A",L"FLAC"};
     if(kind==L"PDF")return {L"PNG",L"JPG",L"Text"};
     if(kind==L"Office")return {L"PDF"};
     return {};
 }
+#include "DataFormats.hpp"
+static Args formatsFor(Path p){
+    Str type=matchesType(p),ext=lower(p.extension().wstring());
+    Args options=formats(type);
+    if(type==L"Office"){
+        auto family=Office::family(p);auto backend=Office::engine(family);
+        require(backend!=OfficeEngine::Automatic,L"Choose an installed app or download LibreOffice in Settings > Document converter.");
+        if(family==Office::Writer)options={L"PDF",L"DOCX",L"ODT",L"RTF",L"Text",L"HTML"};
+        if(family==Office::Calc)options={L"PDF",L"XLSX",L"ODS",L"CSV",L"TSV",L"JSON"};
+        if(family==Office::Slides){
+            options={L"PDF",L"PPTX",L"ODP",L"PNG",L"JPG"};
+            if(backend==OfficeEngine::Microsoft){options.push_back(L"MP4");options.push_back(L"GIF");}
+        }
+    }else if(type==L"PDF"&&Office::engine(Office::Writer)==OfficeEngine::Microsoft)options.push_back(L"DOCX");
+    else if(ext==L".csv"||ext==L".tsv")options={L"XLSX",L"CSV",L"TSV",L"JSON"};
+    else if(ext==L".json")options={L"CSV",L"TSV",L"XLSX"};
+    else if(ext==L".md"||ext==L".markdown"){
+        options={L"HTML"};
+        if(Office::engine(Office::Writer)!=OfficeEngine::Automatic)options={L"PDF",L"DOCX",L"HTML"};
+    }
+    if(ext==L".jpeg"||ext==L".jpe")ext=L".jpg";
+    if(ext==L".tif")ext=L".tiff";
+    options.erase(remove_if(options.begin(),options.end(),[&](Str fmt){return L"."+lower(fmt)==ext;}),options.end());
+    return options;
+}
+static Args commonFormats(const Items& files){
+    if(files.empty())return {};
+    auto options=formatsFor(files.front());
+    auto first=matchesType(files.front());
+    for(size_t i=1;i<files.size()&&!options.empty();++i){
+        auto current=matchesType(files[i]);
+        auto next=formatsFor(files[i]);
+        options.erase(remove_if(options.begin(),options.end(),[&](Str fmt){
+            return find(next.begin(),next.end(),fmt)==next.end()||
+                (current!=first&&(current==L"Images"||first==L"Images"||fmt==L"GIF"));
+        }),options.end());
+    }
+    return options;
+}
 static Str suffix(Str type,Str op){
     if(op==L"Compress")return type==L"Video"?L".mp4":type==L"Audio"?L".mp3":L".jpg";
     if(op==L"Text")return L".txt";
-    if(op==L"Images"||op==L"Frame")return L".png";
+    if(op==L"Images")return L".png";
     if(op==L"Audio")return L".m4a";
     for(auto& f:formats(type))if(op==f)return L"."+lower(op);
     if(type==L"Images")return L".png";
@@ -314,8 +371,10 @@ struct Conversion{
                 savePic(sheet,stage(f,L".png",L"Page grid "+to_wstring(1+start/12)));
             }
         }else if(op==L"Split"||op==L"Images"||op==L"PNG"||op==L"JPG"){
-            for(int i=0;i<doc.count();i++){
-                checkpoint();auto label=L"Page "+to_wstring(i+1);
+            bool slides=matchesType(f)==L"Office";
+            int selected=slides&&!arg.empty()?int(number(arg,1,doc.count())):0;
+            for(int i=selected?selected-1:0;i<(selected?selected:doc.count());i++){
+                checkpoint();auto label=(slides?L"Slide ":L"Page ")+to_wstring(i+1);
                 if(op!=L"Split")savePic(doc.render(i,2200),stage(f,op==L"JPG"?L".jpg":L".png",label));
                 else{PDF::Doc one;one.append(doc,to_string(i+1));one.save(stage(f,L".pdf",label));}
                 outputs.back().page=i;
@@ -375,7 +434,38 @@ struct Conversion{
                 require(fs::file_size(f)<=32*1024*1024,L"JSON is too large to format in memory (32 MB maximum).");
                 auto json=nlohmann::ordered_json::parse(utf8(readText(f,32*1024*1024)));
                 writeText(stage(f,L".json"),wide(json.dump(op==L"Format"?2:-1)));
-            }else if(type==L"Office"&&op==L"PDF")Office::convert(f,stage(f,L".pdf"));
+            }else if(type==L"Code"){
+                auto choices=formatsFor(f);
+                require(find(choices.begin(),choices.end(),op)!=choices.end(),L"Unsupported table or text format.");
+                auto ext=lower(f.extension().wstring());
+                auto output=stage(f,L"."+lower(op));
+                if(ext==L".md"||ext==L".markdown"){
+                    auto html=work.root/L"document.html";
+                    DataFormats::html(f,html,true);
+                    if(op==L"HTML")fs::rename(html,output);else Office::convert(html,output);
+                }else DataFormats::table(f,output,op);
+            }else if(type==L"Office"||(type==L"PDF"&&op==L"DOCX")){
+                auto choices=formatsFor(f);
+                require(find(choices.begin(),choices.end(),op)!=choices.end(),L"Unsupported document format.");
+                auto base=work.root/to_wstring(outputs.size());
+                if(op==L"PNG"||op==L"JPG"){
+                    auto pdf=base.wstring()+L"-slides.pdf";
+                    Office::convert(f,pdf);prepared[f]=pdf;processPDF(f);
+                }else if(op==L"CSV"||op==L"TSV"||op==L"JSON"){
+                    vector<pair<Path,Str>> csv;int sheet=arg.empty()?0:int(number(arg,1,65535));
+                    Office::convert(f,base.wstring()+L".csv",90000,sheet,&csv);
+                    for(auto& [src,name]:csv){
+                        auto output=stage(f,L"."+lower(op),name);
+                        if(op==L"CSV")fs::rename(src,output);else DataFormats::table(src,output,op);
+                    }
+                }else if(op==L"HTML"){
+                    auto txt=base.wstring()+L".txt";Office::convert(f,txt);
+                    DataFormats::html(txt,stage(f,L".html"),false);
+                }else if(op==L"GIF"){
+                    auto video=base.wstring()+L".mp4";Office::convert(f,video,300000);
+                    media(video,stage(f,L".gif"),true,op,L"",nullptr,gif);
+                }else Office::convert(f,stage(f,op==L"Text"?L".txt":L"."+lower(op)),op==L"MP4"?300000:90000);
+            }
             else if(type==L"PDF")processPDF(f);
             else if(type==L"Images")picture(f,stage(f,suffix(type,op)),op,arg,files);
             else if(type==L"Audio"||type==L"Video")media(f,stage(f,suffix(type,op)),type==L"Video",op,arg,nullptr,gif);

@@ -126,6 +126,26 @@ static void standalone(int id,HWND target=nullptr){
         else{AllowSetForegroundWindow(pi.dwProcessId);CloseHandle(pi.hProcess);}
     }else note(L"Cannot start Oryn.UI.exe.");
 }
+// Follow Windows drag notifications without subscribing to raw mouse movement.
+// The fallback also covers apps that never announce a drag. Text selection
+// needs the original cadence to remember the initial cursor position.
+static HWINEVENTHOOK dragEvents=nullptr;
+static UINT dragInterval=0;
+static void scheduleDrag(){
+    UINT next=0;
+    if(!paused||selectionHints){
+        LASTINPUTINFO input{sizeof input};
+        bool idle=!selectionHints&&!held&&GetLastInputInfo(&input)&&GetTickCount()-input.dwTime>=3000;
+        next=held?23:idle?180:75;
+    }
+    if(next==dragInterval)return;
+    if(!next){KillTimer(host,1);held=latch=FALSE;dragSource=nullptr;}
+    else if(!SetTimer(host,1,next,nullptr))return;
+    dragInterval=next;
+}
+static void CALLBACK dragEvent(HWINEVENTHOOK,DWORD,HWND,LONG,LONG,DWORD,DWORD){
+    if(host&&!paused&&dragInterval)PostMessageW(host,WM_TIMER,1,0);
+}
 static void action(int id){
     switch(id){
     case Protocol::Music:dismiss();musicPlayer();break;
@@ -146,7 +166,7 @@ static void action(int id){
     case Protocol::SelectionHints:{
         selectionHints=!selectionHints;dragSource=nullptr;
         RegSetKeyValueW(HKEY_CURRENT_USER,History::pref,L"ArabicSelection",REG_DWORD,&selectionHints,sizeof selectionHints);
-        if(!selectionHints&&paused)KillTimer(host,1);else SetTimer(host,1,75,nullptr);
+        scheduleDrag();
         break;
     }
     case Protocol::Translate:{auto source=GetForegroundWindow();dismiss();standalone(Protocol::Translate,source);break;}
@@ -164,7 +184,7 @@ static void action(int id){
     case RING:case TOOLS:case DRAG:openRing(id);break;
     case BROWSE:browse();break;
     case QUIT:quitFromTray();break;
-    case PAUSE:paused=!paused;if(paused&&!selectionHints)KillTimer(host,1);else SetTimer(host,1,75,NULL);break;
+    case PAUSE:paused=!paused;scheduleDrag();break;
     case NOTES:dismiss();Notes::open();break;
     case COUNTDOWN:dismiss();Countdown::open();break;
     case AWAKE:
@@ -180,7 +200,7 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
     case WM_COPYDATA:return Notes::receive((HWND)w,(COPYDATASTRUCT*)l);
     case Protocol::ImportNote:Notes::importNote();return 0;
     case WM_CLIPBOARDUPDATE:History::notify();return 0;
-    case History::changed:if(ui)PostMessageW(ui,History::changed,0,0);return 0;
+    case History::changed:if(w)History::store.trimIfEmpty();if(ui)PostMessageW(ui,History::changed,0,0);return 0;
     case History::toggle:if(ui&&(HWND)w==ui)action(Protocol::History);return 0;
     case Protocol::Deliver:deliver();return 0;
     case Protocol::ShellResult:pump();return 0;
@@ -203,7 +223,7 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
         if(w==1&&(!paused||selectionHints)){
             BOOL down=GetAsyncKeyState(VK_LBUTTON)<0;
             if(held!=down){
-                held=down;SetTimer(h,1,down?23:75,NULL);
+                held=down;
                 if(selectionHints&&down){
                     GetCursorPos(&dragStart);dragSource=GetForegroundWindow();
                     wchar_t cls[96]{};GetClassNameW(dragSource,cls,96);
@@ -214,6 +234,7 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
                     dragSource=nullptr;
                 }
             }
+            scheduleDrag();
             if(!down)latch=FALSE;
             else if(!paused&&!latch&&GetAsyncKeyState(VK_MENU)<0){latch=TRUE;openRing(DRAG);}
         }return 0;
@@ -231,6 +252,7 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
         }return 0;
     case WM_QUERYENDSESSION:Peek::reset();Notes::flush();return TRUE;
     case WM_DESTROY:
+        if(dragEvents){UnhookWinEvent(dragEvents);dragEvents=nullptr;}
         Peek::reset();if(QuickPanel::active)DestroyWindow(QuickPanel::active);
         Notes::shutdown();
         if(Countdown::window)DestroyWindow(Countdown::window);
@@ -317,7 +339,9 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE prev,LPSTR cmd,int show){
     DWORD prefSize=sizeof selectionHints;
     RegGetValueW(HKEY_CURRENT_USER,History::pref,L"ArabicSelection",RRF_RT_REG_DWORD,nullptr,&selectionHints,&prefSize);
     Keys::start();
-    SetTimer(host,1,75,NULL);
+    dragEvents=SetWinEventHook(EVENT_SYSTEM_DRAGDROPSTART,EVENT_SYSTEM_DRAGDROPEND,nullptr,
+                              dragEvent,0,0,WINEVENT_OUTOFCONTEXT|WINEVENT_SKIPOWNPROCESS);
+    scheduleDrag();
     if(strstr(cmd,"--notes-pill")||Notes::pinned())Notes::dock(nullptr);
     if(!strstr(cmd,"--no-player")&&!strstr(cmd,"--music")&&Music::pref(L"StartMusic",0))musicPlayer(true);
     if(strstr(cmd,"--music"))musicPlayer();

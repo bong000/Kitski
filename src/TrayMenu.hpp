@@ -1,6 +1,8 @@
 #pragma once
+#include "OfficeEngine.hpp"
 namespace TrayMenu {
-enum Page {Main=OrynMenu::Popup::back,Tools,Files,Clipboard,Settings};
+enum Page {Main=OrynMenu::Popup::back,Tools,Files,Clipboard,Settings,Documents};
+enum DocumentCommand {AutoOffice=Documents+1,UseMicrosoft,UseLibre,DownloadLibre};
 static HMENU build(int page){
     HMENU m=CreatePopupMenu();
     auto add=[&](int id,LPCWSTR text){AppendMenuW(m,0,id,Keys::menu(id,text).c_str());};
@@ -8,7 +10,7 @@ static HMENU build(int page){
     auto divider=[&]{AppendMenuW(m,MF_SEPARATOR,0,nullptr);};
     auto group=[&](int id,LPCWSTR text){AppendMenuW(m,0,id,(wstring(text)+L"\t\u203a").c_str());};
     if(page!=Main){
-        AppendMenuW(m,0,Main,L"\u2039  Back");divider();
+        AppendMenuW(m,0,page==Documents?Settings:Main,L"\u2039  Back");divider();
     }
     switch(page){
     case Main:
@@ -41,11 +43,20 @@ static HMENU build(int page){
         break;
     case Settings:
         add(Protocol::Customize,L"Customize home ring");add(Protocol::Appearance,L"Appearance");add(Protocol::Shortcuts,L"Shortcuts");
+        group(Documents,L"Document converter");
         add(Protocol::Packs,L"Languages and components");divider();
         toggle(Protocol::BrowserRing,L"Browser ring",browserRingEnabled!=0);
         toggle(Protocol::SelectionHints,L"Translate on Arabic selection",selectionHints!=0);
         toggle(PAUSE,L"Alt while dragging",!paused);
         break;
+    case Documents:{
+        int pref=OfficeEngine::preference();
+        toggle(AutoOffice,L"Automatic (Microsoft first)",pref==0);
+        toggle(UseMicrosoft,L"Microsoft Office",pref==1);
+        toggle(UseLibre,L"LibreOffice",pref==2);
+        if(OfficeEngine::libre().empty()){divider();add(DownloadLibre,L"Download LibreOffice");}
+        break;
+    }
     }
     return m;
 }
@@ -57,7 +68,12 @@ static int choose(HWND owner,POINT pt){
         int id=OrynMenu::show(menu,owner,pt,0,focus);
         DestroyMenu(menu);
         if(!IsWindow(owner))return 0;
-        if(id<Main||id>Settings)return id;
+        if(id==DownloadLibre){OfficeEngine::download();return 0;}
+        if(id>=AutoOffice&&id<=UseLibre){
+            if(!OfficeEngine::save(id-AutoOffice))note(L"Could not save the document converter.");
+            return 0;
+        }
+        if(id<Main||id>Documents)return id;
         focus=id==Main?page:Main;
         page=id;
     }

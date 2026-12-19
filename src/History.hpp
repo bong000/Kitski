@@ -23,13 +23,20 @@ struct Guard {
 struct Store {
     HANDLE section=nullptr,mutex=nullptr;
     State* state=nullptr;
+    // The header stays mapped for callers waiting on the mutex. Only the
+    // payload view changes, and only while the history mutex is held.
+    BYTE* view=nullptr;
+    DWORD highWater=0;
     bool deferCleanup=false;
-    ~Store(){if(deferCleanup)return;if(state)UnmapViewOfFile(state);if(section)CloseHandle(section);if(mutex)CloseHandle(mutex);}
+    ~Store(){if(deferCleanup)return;if(view)UnmapViewOfFile(view);if(state)UnmapViewOfFile(state);if(section)CloseHandle(section);if(mutex)CloseHandle(mutex);}
     bool attach(HANDLE mapping,HANDLE sync){
         section=mapping;mutex=sync;
         if(!section||!mutex)return false;
-        state=(State*)MapViewOfFile(section,FILE_MAP_WRITE,0,0,sizeof(State)+limit);
-        return state!=nullptr;
+        state=(State*)MapViewOfFile(section,FILE_MAP_WRITE,0,0,sizeof(State));
+        if(!state)return false;
+        view=(BYTE*)MapViewOfFile(section,FILE_MAP_WRITE,0,0,sizeof(State)+limit);
+        if(!view){UnmapViewOfFile(state);state=nullptr;return false;}
+        return true;
     }
     bool create(){
         SECURITY_ATTRIBUTES sa={sizeof sa,nullptr,TRUE};
@@ -38,7 +45,14 @@ struct Store {
         if(!VirtualAlloc(state,sizeof(State),MEM_COMMIT,PAGE_READWRITE)){UnmapViewOfFile(state);state=nullptr;return false;}
         return true;
     }
-    BYTE* data(){return (BYTE*)(state+1);}
+    BYTE* data(){return view+sizeof(State);}
+    void releaseUnused(){
+        if(highWater<state->used+1024*1024)return;
+        auto next=(BYTE*)MapViewOfFile(section,FILE_MAP_WRITE,0,0,sizeof(State)+limit);
+        if(!next)return;
+        if(!UnmapViewOfFile(view)){UnmapViewOfFile(next);return;}
+        view=next;highWater=state->used;
+    }
     static DWORD span(DWORD bytes){return DWORD(sizeof(Record))+((bytes+7)&~7u);}
     bool valid(){
         if(!state||state->used>limit||state->count>maxEntries)return false;
@@ -58,34 +72,48 @@ struct Store {
         Guard g(mutex,state);if(!state||!g.held)return;
         state->recording=on;state->epoch++;state->revision++;
     }
+    void trimIfEmpty(){
+        Guard g(mutex,state);
+        if(g.held&&state&&!state->used)releaseUnused();
+    }
     void clear(){
         Guard g(mutex,state);if(!state||!g.held)return;
         if(state->used<=limit)SecureZeroMemory(data(),state->used);
-        state->used=state->count=0;state->epoch++;state->revision++;
+        state->used=state->count=0;state->epoch++;state->revision++;releaseUnused();
     }
     bool add(bool image,const void* src,size_t bytes,DWORD expected=0){
         if(!state||!bytes||bytes>limit-sizeof(Record)||(!image&&bytes%2))return false;
         Guard g(mutex,state);
         if(!g.held||!valid()||(expected&&(!state->recording||expected!=state->epoch)))return false;
         DWORD size=span(DWORD(bytes)),old=state->used;
-        if(!VirtualAlloc(state,sizeof(State)+std::min(limit,old+size),MEM_COMMIT,PAGE_READWRITE))return false;
-        auto remove=[&](DWORD pos){
-            DWORD n=span(((Record*)(data()+pos))->bytes);
-            memmove(data()+pos,data()+pos+n,state->used-pos-n);state->used-=n;state->count--;
-        };
-        for(DWORD at=0;at<state->used;){
+        // Plan the move before committing pages. Leave history intact if
+        // commitment fails, even if a large insert evicts several entries.
+        DWORD duplicate=old;
+        for(DWORD at=0;at<old;){
             auto& r=*(Record*)(data()+at);
             if(r.image==image&&r.bytes==bytes&&!memcmp(&r+1,src,bytes)){
-                if(at+size==state->used)return true;
-                remove(at);break;
+                if(at+size==old)return true;
+                duplicate=at;break;
             }
             at+=span(r.bytes);
         }
-        while(state->count>=maxEntries||state->used+size>limit)remove(0);
+        DWORD skip=0,count=state->count,keep=old;
+        if(duplicate<old){--count;keep-=size;}
+        while(count>=maxEntries||keep+size>limit){
+            DWORD n=span(((Record*)(data()+skip))->bytes);
+            keep-=n;skip+=n;--count;
+        }
+        DWORD required=keep+size;
+        if(required>old&&!VirtualAlloc(view,sizeof(State)+required,MEM_COMMIT,PAGE_READWRITE))return false;
+        if(skip&&duplicate>skip)memmove(data(),data()+skip,duplicate-skip);
+        if(duplicate<old)memmove(data()+duplicate,data()+duplicate+size,old-duplicate-size);
+        state->used=keep;state->count=count;
         auto& next=*(Record*)(data()+state->used);
         next={DWORD(bytes),DWORD(image),++state->revision};
         memcpy(&next+1,src,bytes);state->used+=size;state->count++;
         if(old>state->used)SecureZeroMemory(data()+state->used,old-state->used);
+        highWater=std::max(highWater,std::max(old,state->used));
+        if(state->used<highWater/2)releaseUnused();
         return true;
     }
 };

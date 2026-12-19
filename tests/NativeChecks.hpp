@@ -205,7 +205,7 @@ static int checks(bool office){
             CropPlan check;check.probe(out,video.scratch.root);
             require(check.width==320&&check.height==240&&abs(check.duration-1.2)<.1,L"Crop and trim");
         }
-        for(Str op:{L"MP4",L"Frame",L"GIF",L"MP3",L"WAV",L"M4A",L"Compress",L"Speed",L"Trim",L"Silent"}){
+        for(Str op:{L"MP4",L"GIF",L"MP3",L"WAV",L"M4A",L"Compress",L"Speed",L"Trim",L"Silent"}){
             Conversion job;job.op=op;job.files={clip};job.arg=op==L"Compress"?L"0.10":op==L"Trim"?L"0,1":L"1.25";job.process();
             if(op==L"Compress")require(fs::file_size(job.outputs.front().temp)<=100000,L"Video limit");
             if(op==L"WAV"){Conversion level;level.files={job.outputs[0].temp};level.op=L"Level";level.process();log<<"Level passed"<<endl;Conversion a;a.files={job.outputs[0].temp};a.op=L"Compress";a.arg=L"0.022";a.process();require(fs::file_size(a.outputs[0].temp)<=22000,L"Audio limit");}

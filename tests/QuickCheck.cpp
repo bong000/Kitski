@@ -110,7 +110,7 @@ int main(){
     };
     for(auto& e:Keys::list){e.value=e.initial;e.active=!(e.value&Keys::disabled);}
     std::vector<int> commands;
-    for(int page=TrayMenu::Main;page<=TrayMenu::Settings;++page){
+    for(int page=TrayMenu::Main;page<=TrayMenu::Documents;++page){
         HMENU m=TrayMenu::build(page);OrynMenu::Popup popup;
         if(!m||!popup.init(m,1024,600)||popup.limit()||!popup.draw())return 30;
         DestroyMenu(m);
@@ -120,10 +120,14 @@ int main(){
             if(popup.height>275||popup.items.size()!=9)return 31;
             std::ofstream out("checks/tray-small.bgra",std::ios::binary);
             GdiFlush();out.write((const char*)popup.bits,popup.width*popup.height*4);
+        }else if(page==TrayMenu::Documents){
+            if(popup.items.front().id!=TrayMenu::Settings)return 32;
+            for(int id:{int(TrayMenu::AutoOffice),int(TrayMenu::UseMicrosoft),int(TrayMenu::UseLibre)})
+                if(std::none_of(popup.items.begin(),popup.items.end(),[&](const auto& item){return item.enabled()&&item.id==id;}))return 34;
         }else if(popup.items.front().id!=TrayMenu::Main)return 32;
     }
     std::sort(commands.begin(),commands.end());
-    if(commands!=std::vector<int>{1,2,3,5,7,8,9,10,12,14,15,16,17,18,20,23,24,25,27,28,29,49,50,52,54})return 33;
+    if(commands!=std::vector<int>{1,2,3,5,7,8,9,10,12,14,15,16,17,18,20,23,24,25,27,28,29,49,50,52,54,Protocol::BrowserRing})return 33;
     std::cout<<commands.size()<<" tray commands OK"<<std::endl;
     if(!sample(true)||!sample(false)||!sample(false,true))return 8;
     memory("rendered");

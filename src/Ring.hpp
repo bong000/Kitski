@@ -73,8 +73,8 @@ static wstring classify(const Files& group){
     if(group.empty())return L"Quick tools";
     static const std::pair<const wchar_t*,const wchar_t*> kinds[]={
         {L"Images",L"*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff;*.webp;*.avif;*.svg;*.heic;*.heif;*.ico;*.jpe"},
-        {L"Code",L"*.json;*.js;*.jsx;*.ts;*.tsx;*.cs;*.cpp;*.py;*.html;*.css;*.xml;*.yaml;*.yml;*.md;*.txt;*.log;*.csv;*.rs;*.go;*.sql;*.toml;*.c;*.h;*.java"},
-        {L"Office",L"*.doc;*.docx;*.xls;*.xlsx;*.ppt;*.pptx;*.rtf"},
+        {L"Code",L"*.json;*.js;*.jsx;*.ts;*.tsx;*.cs;*.cpp;*.py;*.html;*.css;*.xml;*.yaml;*.yml;*.md;*.markdown;*.tsv;*.txt;*.log;*.csv;*.rs;*.go;*.sql;*.toml;*.c;*.h;*.java"},
+        {L"Office",L"*.doc;*.docx;*.xls;*.xlsx;*.ppt;*.pptx;*.rtf;*.ods;*.odt;*.odp"},
         {L"Video",L"*.mp4;*.avi;*.webm;*.mkv;*.mov;*.m4v;*.wmv;*.mpg;*.mpeg"},
         {L"Audio",L"*.wav;*.mp3;*.aac;*.flac;*.ogg;*.m4a;*.opus;*.wma;*.aiff"},{L"PDF",L"*.pdf"}};
     wstring result;
@@ -108,7 +108,9 @@ static void menu(const wstring& name){
         page==L"Files"?L"Shelf Preview ZIP Rename Path Copy More Reveal":
         page==L"Folders"?L"PasteFile Shelf Preview Terminal Rename Path Name Reveal":
         page==L"Code"?(std::all_of(files.begin(),files.end(),[](auto& p){return ext(p,L"*.json");})?
-           L"Preview Shelf Terminal Format Minify Path SHA256 Files":L"Preview Shelf Terminal Stats Contents Path SHA256 Files"):
+           L"Universal Preview Shelf Format Minify Path SHA256 Files":
+           std::all_of(files.begin(),files.end(),[](auto& p){return ext(p,L"*.csv;*.tsv;*.md;*.markdown");})?
+           L"Universal Preview Shelf Stats Contents Path SHA256 Files":L"Preview Shelf Terminal Stats Contents Path SHA256 Files"):
         page==L"Office"?L"Universal Sign Preview Shelf ZIP Files":
         page==L"More"?L"Duplicate Name SHA256 Collect Info":
         page==L"Tools"?L"Smart PreviewFile Universal Timer Colour Compress Pick:Crop Pick:Sign":

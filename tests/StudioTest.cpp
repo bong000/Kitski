@@ -16,7 +16,58 @@ static int checksHidden(){
     try{Office::inspectPackage(fs::absolute(L"checks/image.docx"));return 12;}
     catch(const Str& e){if(e.find(L"external resources")==Str::npos)throw;}
     std::cout<<"Office relationship filtering OK\n";
+    {
+        Path root;
+        {
+            Temp scratch;root=scratch.root;
+            if(root.native().size()>2&&root.native()[1]==':'){
+                Path deep=L"\\\\?\\"+root.native();
+                for(int i=0;i<12;i++)deep/=L"nested-profile-folder";
+                fs::create_directories(deep);
+                writeText(deep/L"settings.txt",L"scratch");
+            }
+        }
+        require(!fs::exists(root),L"Long profile cleanup");
+        Temp tmp;
+        auto csv=tmp.root/L"data.csv",json=tmp.root/L"data.json",book=tmp.root/L"data.xlsx";
+        writeText(csv,L"Name,Note\r\nAda,\"Hello, \"\"Ada\"\"\nline two\"\r\n");
+        DataFormats::table(csv,json,L"JSON");
+        auto table=DataFormats::objects(readText(json));
+        require(table.size()==2&&table[1][1]==L"Hello, \"Ada\"\nline two",L"CSV quoting");
+        try{DataFormats::objects(L"[{\"a\":1,\"a\":2}]");return 71;}catch(const Str&){}
+        try{DataFormats::parse(L"\"a\"extra,b",',');return 72;}catch(const Str&){}
+        require(DataFormats::parse(L"\"\",\"one\"\r\n",',').at(0)==Args({L"",L"one"}),L"Empty quoted cell");
+        DataFormats::table(json,book,L"XLSX");Office::inspectPackage(book);
+        require(commonFormats({csv,json})==Args({L"XLSX",L"TSV"}),L"Common data formats");
+        require(formatsFor(L"clip.mp4")==Args({L"MOV",L"GIF",L"MP3",L"WAV",L"M4A"}),L"Video choices");
+        require(Office::supported(L"report.ods",L".xlsx")&&!Office::supported(L"report.ods",L".docx"),L"Document routing");
+        std::cout<<"Document choices, CSV, JSON and workbook OK\n";
+    }
     ToolTypography type;
+    {
+        FormatChoice picker;picker.W=488;picker.H=106;
+        picker.list=formatsFor(L"photo.png");
+        picker.group(L"Image",{L"PNG",L"JPG",L"WebP",L"AVIF",L"TIFF",L"BMP"});
+        auto target=canvas(488,106);Graphics g(target.get());
+        picker.draw(g);
+        require(picker.hits.size()==5&&picker.hit(461,65)==101,L"Forward overflow arrow");
+        picker.click(101);picker.hits.clear();picker.draw(g);
+        require(picker.hit(110,65)==100&&picker.hit(461,65)<0,L"Back overflow arrow");
+        require(picker.hit(406,65)==4,L"Last format reachable");
+    }
+    if(GetEnvironmentVariableW(L"ORYN_TEST_WORKBOOK",nullptr,0)){
+        wchar_t fixture[2048]{};
+        require(GetEnvironmentVariableW(L"ORYN_TEST_WORKBOOK",fixture,2048)<2048,L"Workbook fixture path too long");
+        Conversion job;job.files={Path(fixture)};job.op=L"CSV";job.process();
+        require(job.outputs.size()==2,L"Expected two worksheets");
+        for(auto& item:job.outputs){
+            auto value=readText(item.temp);
+            auto name=item.dest.stem().wstring();
+            require((name.find(L"Sheet1")!=Str::npos&&value.find(L"First")!=Str::npos)||
+                    (name.find(L"Sheet2")!=Str::npos&&value.find(L"Second")!=Str::npos),L"Sheet labels");
+        }
+        std::cout<<"Two named worksheet exports OK\n";
+    }
     {
         CropEditor edit;edit.W=820;edit.H=548;
         edit.plan.width=640;edit.plan.height=480;edit.plan.reset();
@@ -24,8 +75,16 @@ static int checksHidden(){
         auto view=canvas(edit.W,edit.H);Graphics g(view.get());
         edit.draw(g);edit.ratio=2;edit.resetBox();
         require(edit.plan.box.Equals(Rect(80,0,480,480)),L"Square crop");
-        edit.click(3);edit.click(4);edit.plan.validate();
+        edit.rotateBy(90);edit.plan.validate();
         require(edit.plan.box.Equals(Rect(0,80,480,480)),L"Crop orientation");
+        edit.flipHorizontal();
+        require(edit.plan.angle==270&&edit.plan.mirror,L"Horizontal flip after rotation");
+        edit.flipHorizontal();
+        edit.rotateBy(270);
+        require(edit.plan.box.Equals(Rect(80,0,480,480)),L"Crop inverse rotation");
+        edit.rotateBy(45);edit.plan.validate();
+        auto angled=edit.plan.image(canvas(640,480));
+        require(angled->GetWidth()==792&&angled->GetHeight()==792,L"Expanded rotation");
         edit.click(5);
         for(int i=0;i<7;++i){
             edit.ratio=i;edit.resetBox();

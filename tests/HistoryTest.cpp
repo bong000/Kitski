@@ -110,6 +110,20 @@ int main(){
     std::vector<BYTE> fake(1024*1024,0);
     for(int i=0;i<12;i++){fake[0]=BYTE(i);check(store.add(true,fake.data(),fake.size()),"eviction");}
     check(store.valid()&&store.state->count==7&&store.state->used<=limit,"byte limit");
+    Store peer;
+    auto duplicate=[](HANDLE h){HANDLE copy=nullptr;auto p=GetCurrentProcess();
+        check(DuplicateHandle(p,h,p,&copy,0,FALSE,DUPLICATE_SAME_ACCESS),"duplicate");return copy;};
+    check(peer.attach(duplicate(store.section),duplicate(store.mutex)),"helper view");
+    store.clear();check(peer.valid()&&!peer.state->count,"clear across views");
+    fake.resize(200000);
+    for(int i=0;i<40;++i){fake[0]=BYTE(i);check(peer.add(true,fake.data(),fake.size()),"fill");}
+    fake.resize(6000000);
+    check(store.add(true,fake.data(),fake.size())&&store.valid()&&store.state->count==12&&
+          store.data()[sizeof(Record)]==29,"bulk eviction");
+    fake.resize(200000);fake[0]=30;
+    check(peer.add(true,fake.data(),fake.size())&&peer.valid()&&peer.state->count==12,"move duplicate");
+    peer.clear();store.trimIfEmpty();
+    check(store.add(false,L"ok",4)&&peer.valid()&&peer.state->count==1,"reuse after remap");
     stop();check(!store.state->used,"quit");
     std::cout<<"Clear, eviction, shutdown passed."<<std::endl;
 }

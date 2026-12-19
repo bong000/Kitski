@@ -26,6 +26,7 @@ struct Feed{
     std::deque<Command> queue;
     Track latest;
     bool ready=false;
+    std::atomic<bool> refresh{true};
     ~Feed(){if(finished)CloseHandle(finished);if(wake)CloseHandle(wake);}
     void send(Command c){
         std::lock_guard<std::mutex> g(lock);
@@ -42,7 +43,26 @@ struct Feed{
 // and thumbnail decoding run off the UI thread and are scoped to the player.
 struct Reader{
     std::shared_ptr<Feed> feed;
-    ComPtr<IWICImagingFactory> wic;
+    // TypedEventHandler<sender, args> delegates only wake the reader.
+    // Keep no HWND or Reader pointer in a potentially late callback.
+    struct Signal final : IUnknown {
+        std::atomic<ULONG> refs{1};
+        IID type;
+        std::weak_ptr<Feed> target;
+        Signal(IID id,const std::shared_ptr<Feed>& f):type(id),target(f){}
+        HRESULT WINAPI QueryInterface(REFIID id,void** out) override {
+            if(!out)return E_POINTER;
+            *out=nullptr;
+            if(id!=IID_IUnknown&&id!=type&&id!=__uuidof(IAgileObject))return E_NOINTERFACE;
+            *out=static_cast<IUnknown*>(this);AddRef();return S_OK;
+        }
+        ULONG WINAPI AddRef() override{return ++refs;}
+        ULONG WINAPI Release() override{auto n=--refs;if(!n)delete this;return n;}
+        virtual HRESULT WINAPI Invoke(IUnknown*,IUnknown*){
+            if(auto f=target.lock();f&&!f->closed&&!f->suspended)SetEvent(f->wake);
+            return S_OK;
+        }
+    };
     Obj manager;
     static void check(HRESULT hr){if(FAILED(hr))throw hr;}
     static IID guid(LPCWSTR s){IID i;check(IIDFromString(s,&i));return i;}
@@ -59,6 +79,25 @@ struct Reader{
         wstring s=WindowsGetStringRawBuffer(h,nullptr);WindowsDeleteString(h);
         if(s.size()>512)s.resize(512);return s;
     }
+    struct Watch {
+        Obj source;
+        INT64 token=0;
+        int remove=0;
+        void reset(){
+            if(source){try{call(source,remove,token);}catch(HRESULT){}source.Reset();}
+        }
+        ~Watch(){reset();}
+        bool bind(const Obj& o,int slot,LPCWSTR type,const std::shared_ptr<Feed>& f){
+            if(source.Get()==o.Get())return true;
+            reset();if(!o)return true;
+            try{
+                ComPtr<Signal> handler;
+                handler.Attach(new Signal(guid(type),f));
+                call(o,slot,handler.Get(),&token);
+                source=o;remove=slot+1;return true;
+            }catch(HRESULT){return false;}
+        }
+    };
     Obj wait(Obj op){
         if(!op)throw HRESULT(E_POINTER);
         Obj info;check(op->QueryInterface(guid(L"{00000036-0000-0000-C000-000000000046}"),(void**)info.GetAddressOf()));
@@ -87,7 +126,7 @@ struct Reader{
         if(!bridge)return {};
         ComPtr<IStream> stream;
         check(bridge(random.Get(),IID_IStream,(void**)stream.GetAddressOf()));
-        if(!wic)check(CoCreateInstance(CLSID_WICImagingFactory,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&wic)));
+        ComPtr<IWICImagingFactory> wic;check(CoCreateInstance(CLSID_WICImagingFactory,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&wic)));
         ComPtr<IWICBitmapDecoder> dec;ComPtr<IWICBitmapFrameDecode> frame;
         check(wic->CreateDecoderFromStream(stream.Get(),nullptr,WICDecodeMetadataCacheOnDemand,&dec));
         check(dec->GetFrame(0,&frame));
@@ -104,14 +143,20 @@ struct Reader{
     }
     void process(){
         Track prior;int attempts=0;
+        Watch current,sessions,playback,metadata;
+        // Windows.Media.Control manager slots 8/10 and session slots 27/29.
+        // A timed refresh covers providers that omit notifications.
         while(!feed->closed){
-            if(feed->suspended){WaitForSingleObject(feed->wake,INFINITE);continue;}
+            if(feed->suspended){playback.reset();metadata.reset();current.reset();sessions.reset();WaitForSingleObject(feed->wake,INFINITE);continue;}
             Command cmd{};
             {std::lock_guard<std::mutex> guard(feed->lock);
              if(!feed->queue.empty()){cmd=feed->queue.front();feed->queue.pop_front();}}
-            Track t;
+            Track t;bool subscribed=false;
+            bool force=feed->refresh.exchange(false)||cmd.id;
             try{
                 if(!manager)connect();
+                subscribed=current.bind(manager,8,L"{5346cf73-abef-5e82-a45d-566551d7bbf7}",feed);
+                subscribed=sessions.bind(manager,10,L"{a7cd70f2-8c12-5934-a913-adbe23e307e6}",feed)&&subscribed;
                 auto session=get(manager,6);
                 if(feed->spotify){
                     auto list=get(manager,7);UINT count=value<UINT>(list,7);
@@ -120,6 +165,8 @@ struct Reader{
                         if(app&&StrStrIW(str(app,6).c_str(),L"spotify")){session=app;break;}
                     }
                 }
+                subscribed=playback.bind(session,27,L"{15eadeff-e946-5884-8dea-96e2a8455f03}",feed)&&subscribed;
+                subscribed=metadata.bind(session,29,L"{d229d5e5-b4d4-5f17-957f-9c55ef5ef3d9}",feed)&&subscribed;
                 if(session){
                     t.source=str(session,6);
                     auto playing=get(session,9);
@@ -165,11 +212,22 @@ struct Reader{
                         }
                     }catch(HRESULT){}
                 }
-            }catch(HRESULT){manager.Reset();t.failed=true;}
+            }catch(HRESULT){
+                playback.reset();metadata.reset();current.reset();sessions.reset();
+                manager.Reset();t.failed=true;subscribed=false;
+            }
             t.stamp=GetTickCount64();
-            feed->publish(t);prior=t;
+            if(force||t.title!=prior.title||t.artist!=prior.artist||t.source!=prior.source||
+               t.available!=prior.available||t.failed!=prior.failed||t.playing!=prior.playing||
+               t.previous!=prior.previous||t.next!=prior.next||t.toggle!=prior.toggle||
+               t.seek!=prior.seek||t.cover!=prior.cover||t.length!=prior.length||
+               t.rate!=prior.rate||fabs(t.elapsed()-prior.elapsed())>.35){
+                feed->publish(t);prior=t;
+            }
             {std::lock_guard<std::mutex> guard(feed->lock);if(!feed->queue.empty())continue;}
-            WaitForSingleObject(feed->wake,t.available?1750:2600);
+            bool needCover=t.available&&!t.cover&&attempts<3;
+            DWORD interval=subscribed&&!needCover?(t.playing?4000:12000):(t.available?1750:2600);
+            WaitForSingleObject(feed->wake,interval);
         }
     }
 };

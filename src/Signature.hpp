@@ -71,15 +71,15 @@ struct SignPad:ToolView{
         if(!marked){Pen guide(Color(255,215,222,231));g.DrawLine(&guide,42,150,428,150);}
         g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
         g.DrawImage(sig.get(),20,50,430,140);
-        toolChip(*this,g,6,82,{20,210,36,36},false,3);
-        if(marked)toolChip(*this,g,1,9,{64,210,36,36},false,3);
+        toolChip(*this,g,6,82,{20,210,36,36},false,3,false,true);
+        if(marked)toolChip(*this,g,1,9,{64,210,36,36},false,3,false,true);
         if(saved){
-            toolChip(*this,g,4,33,{108,210,36,36},false,3);
-            if(dirty||!marked)toolChip(*this,g,7,41,{152,210,36,36},false,3);
+            toolChip(*this,g,4,33,{108,210,36,36},false,3,false,true);
+            if(dirty||!marked)toolChip(*this,g,7,41,{152,210,36,36},false,3,false,true);
         }
         if(marked){
-            if(dirty||!saved)toolChip(*this,g,3,21,{326,210,36,36},false,3);
-            toolChip(*this,g,5,22,{370,210,36,36},false,3);
+            if(dirty||!saved)toolChip(*this,g,3,21,{326,210,36,36},false,3,false,true);
+            toolChip(*this,g,5,22,{370,210,36,36},false,3,false,true);
             toolChip(*this,g,2,87,{414,210,36,36},true,3);
         }
     }
@@ -143,12 +143,12 @@ struct Placement:ToolView{
         g.DrawImage(preview.get(),page);g.DrawImage(sig.get(),stamp);
         Pen border(tint,1);g.DrawRectangle(&border,stamp);
         if(doc&&doc->count()>1){
-            toolChip(*this,g,1,80,{16,H-50,34,34},false,3);
+            toolChip(*this,g,1,80,{16,H-50,34,34},false,3,false,true);
             text(g,to_wstring(spot.page+1)+L" / "+to_wstring(doc->count()),{50,H-50,94,34},13,ink,false,true);
-            toolChip(*this,g,2,81,{144,H-50,34,34},false,3);
+            toolChip(*this,g,2,81,{144,H-50,34,34},false,3,false,true);
         }
-        toolChip(*this,g,3,85,{W/2-42,H-50,34,34},false,3);
-        toolChip(*this,g,4,86,{W/2+8,H-50,34,34},false,3);
+        toolChip(*this,g,3,85,{W/2-42,H-50,34,34},false,3,false,true);
+        toolChip(*this,g,4,86,{W/2+8,H-50,34,34},false,3,false,true);
         toolChip(*this,g,5,87,{W-55,H-51,36,36},true,3);
     }
     void click(int id)override{

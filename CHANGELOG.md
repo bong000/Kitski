@@ -2,6 +2,15 @@
 
 [Download the latest installer](https://github.com/bong000/Oryn/releases/latest/download/Oryn-Setup.exe)
 
+## [0.3.0](https://github.com/bong000/Oryn/releases/tag/v0.3.0)
+
+- Save browser links to Shelf, clip selected text to Notes, copy a clean URL, or download video or audio to a folder you choose.
+- Convert documents with Microsoft Office or LibreOffice. **Settings > Document converter** uses Microsoft Office first by default.
+- Export worksheets and slides individually or together. Convert CSV, TSV, JSON and Markdown files.
+- Find compatible formats in grouped rows. Rotate crops to any angle and preview the results.
+- Try Bubble, the default appearance for new installs. Drag Music, Notes or Timer to either edge and watch it settle into place.
+- The timer uses live background blur. Quick Look, Signature, Rename and Translate have simpler controls.
+
 ## [0.2.10](https://github.com/bong000/Oryn/releases/tag/v0.2.10)
 
 - Adjust GIF width and frame rate in Convert and Quick Record. Preview the file size before saving.

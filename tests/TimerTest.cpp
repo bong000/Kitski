@@ -73,6 +73,14 @@ int main(){
         GetWindowRect(pill->h,&bounds);
         assert(bounds.left+pill->p.side/2==pt.x&&bounds.top+pill->p.rows/2==pt.y);
         pill->land(pt,true);GetWindowRect(pill->h,&bounds);
+        if(pill->p.motion){
+            assert(pill->landing);
+            auto first=bounds.left;
+            pill->snap.start-=40;DockMotion::tick();GetWindowRect(pill->h,&bounds);
+            assert(wall?bounds.left>first:bounds.left<first);
+            pill->snap.start-=240;DockMotion::tick();GetWindowRect(pill->h,&bounds);
+            assert(!pill->landing);
+        }
         assert(!pill->drag&&pill->right==wall&&pill->visibleWidth==pill->p.rows);
         assert(wall?bounds.right==work.right:bounds.left==work.left);
         assert(state.deadline==deadline);
