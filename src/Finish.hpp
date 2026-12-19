@@ -79,6 +79,23 @@ void prepare(const DWORD* source=nullptr,float tilt=.54f,bool gridOnly=false){
                     histogram[(light?255-l:l)>>4]++;
                 }
             }
+            // Soften the sampled grid before bending it. A five-tap binomial
+            // filter removes block boundaries without an extra full-size bitmap.
+            for(int step:{1,90}){
+                DWORD line[90];
+                for(int i=0;i<90;i++){
+                    auto row=filtered.data()+i*(step==1?90:1);
+                    for(int j=0;j<90;j++)line[j]=row[j*step];
+                    for(int j=2;j<88;j++){
+                        auto blur=[&](DWORD mask){
+                            return (((line[j-2]&mask)+(line[j+2]&mask)+
+                                4*((line[j-1]&mask)+(line[j+1]&mask))+6*(line[j]&mask)+
+                                (0x080808&mask))>>4)&mask;
+                        };
+                        row[j*step]=blur(0xff00ff)|blur(0xff00);
+                    }
+                }
+            }
             if(look.adaptive){
                 // One tint for the whole interior. Ignore isolated bright pixels.
                 int bin=15;unsigned count=histogram[bin];
@@ -99,11 +116,13 @@ void prepare(const DWORD* source=nullptr,float tilt=.54f,bool gridOnly=false){
     std::vector<DWORD> pixels(360*360);
     unsigned seed=763;
     float up=sqrtf(1-tilt*tilt);
+    // The source grid is spaced four pixels apart. Sample the smooth
+    // interior at two-pixel intervals and keep the specular edge at 1:1.
+    constexpr float interior=161.f*161.f;
     for(int y=8;y<352;y++)for(int x=8;x<352;x++){
         float dx=x-179.5f,dy=y-179.5f,rr=dx*dx+dy*dy;
-        if(lens&&rr<132.f*132.f)continue;
+        if(rr>171.5f*171.5f||(lens&&rr<interior&&((x|y)&1)))continue;
         float r=sqrtf(rr);
-        if(r>171.5f)continue;
         float a=0,red=0,green=0,blue=0;
         auto over=[&](float rr,float gg,float bb,float opacity){
             red+=(rr-red)*opacity;green+=(gg-green)*opacity;blue+=(bb-blue)*opacity;
@@ -115,45 +134,60 @@ void prepare(const DWORD* source=nullptr,float tilt=.54f,bool gridOnly=false){
             over(noise,noise,noise,look.style==Appearance::Frost?.024f:.042f);
         }
         if(lens){
-            float nx=dx/r,ny=dy/r,d=171.5f-r;
-            float lit=-(nx*tilt+ny*up);
-            float t=std::max(0.f,1-d/39.f);
-            float roll=t*t*(3-2*t);
-            // A rounded edge has an increasingly steep normal. Bend the ray
-            // into the glass at n=1.5 and sample the scene behind its base.
-            float sine=t*t;
-            float cosine=sqrtf(std::max(0.f,1-sine*sine));
-            float transmitted=sqrtf(1-sine*sine*(4.f/9));
-            float tanDelta=sine*(transmitted-cosine*(2.f/3))/(cosine*transmitted+sine*sine*(2.f/3));
-            float shift=148.f*tanDelta+91.f*sine*sine*sine*sine;
-            if(source&&t>0){
-                auto channel=[&](int bits,float delta){
-                    float u=std::clamp(44.5f+nx*(r-shift+delta)*.25f,0.f,88.99f);
-                    float v=std::clamp(44.5f+ny*(r-shift+delta)*.25f,0.f,88.99f);
-                    int ix=int(u),iy=int(v);
-                    float fx=u-ix,fy=v-iy;
-                    auto p=filtered.data()+iy*90+ix;
+            // Project the entire disc through one convex lens. The radial
+            // derivative stays positive through the rim, so details never fold
+            // over or repeat. No inner radius where the material switches on.
+            float s=rr/(171.5f*171.5f);
+            float slope=-(dx*tilt+dy*up)/171.5f;
+            if(source){
+                float scale=(.926f-.055f*s-.065f*s*s*s)*.25f;
+                float u=44.5f+dx*scale,v=44.5f+dy*scale;
+                int ix=int(u),iy=int(v);
+                float fx=u-ix,fy=v-iy;
+                auto p=filtered.data()+iy*90+ix;
+                auto channel=[&](int bits){
                     auto read=[&](int i){return float((p[i]>>bits)&255);};
                     return ((read(0)*(1-fx)+read(1)*fx)*(1-fy)+(read(90)*(1-fx)+read(91)*fx)*fy)/255.f;
                 };
-                float dispersion=2.3f*sine*sine;
-                float transmission=std::min(1.f,(1-liquidTint)*1.55f);
-                float weight=roll*roll*roll*transmission*.95f;
-                over(channel(16,dispersion),channel(8,0),channel(0,-dispersion),weight);
+                // Fade with the actual adaptive tint, including on bright pages.
+                float weight=(.38f+.17f*s*s+.11f*s*s*s*s)*(1-alpha);
+                over(channel(16),channel(8),channel(0),weight);
             }
-            // Soft internal shadow, then two narrow opposing reflections.
-            float bevel=std::max(0.f,1-d/10.f);
-            float edge=std::max(0.f,1-fabsf(d-1.25f)/1.5f);
-            float highlight=lit*lit;highlight*=highlight;
-            float key=highlight*(lit>0?1.f:.78f);
-            over(.015f,.02f,.055f,bevel*(1-bevel)*.37f);
-            over(.91f,.97f,1.f,bevel*bevel*(.065f+.26f*key));
-            over(1,1,1,edge*(.09f+.83f*key*highlight));
+            // Broad, off-axis reflection across the dome. Its gradient
+            // continues through the centre instead of forming a circular band.
+            float lightSide=.5f+.5f*slope;
+            float sheen=lightSide*lightSide*(1-.65f*s);
+            over(.94f,.975f,1.f,sheen*.145f*(1-alpha));
+            float d=171.5f-r;
+            float highlight=slope*slope;highlight*=highlight;
+            float key=highlight*(slope>0?1.f:.72f);
+            float shoulder=1/(1+d*d*.048f);
+            float offset=(d-.95f)*1.14f;
+            float edge=1/(1+offset*offset);
+            over(.93f,.97f,1.f,shoulder*(.025f+.115f*key));
+            over(1,1,1,edge*edge*(.075f+.58f*key*highlight));
             float coverage=std::clamp(d-.1f,0.f,1.f);
             a*=coverage;red*=coverage;green*=coverage;blue*=coverage;
         }
         auto byte=[](float v){return DWORD(std::clamp(v,0.f,1.f)*255+.5f);};
         pixels[y*360+x]=(byte(a)<<24)|(byte(red)<<16)|(byte(green)<<8)|byte(blue);
+    }
+    if(lens){
+        auto average=[](DWORD a,DWORD b){return (a&b)+(((a^b)&0xfefefefeu)>>1);};
+        for(int y=18;y<=342;y+=2){
+            float dy=y-179.5f;
+            for(int x=19;x<=341;x+=2){
+                float dx=x-179.5f;
+                if(dx*dx+dy*dy<interior)pixels[y*360+x]=average(pixels[y*360+x-1],pixels[y*360+x+1]);
+            }
+        }
+        for(int y=19;y<=341;y+=2){
+            float dy=y-179.5f;
+            for(int x=18;x<=342;x++){
+                float dx=x-179.5f;
+                if(dx*dx+dy*dy<interior)pixels[y*360+x]=average(pixels[y*360+x-360],pixels[y*360+x+360]);
+            }
+        }
     }
     auto props=BitmapProperties(PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,D2D1_ALPHA_MODE_PREMULTIPLIED));
     rt->CreateBitmap(SizeU(360,360),pixels.data(),1440,props,&finish);

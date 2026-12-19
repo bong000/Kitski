@@ -175,14 +175,14 @@ struct Painter {
                 }
             }
             bool bubble=glass&&look.style==Appearance::Liquid;
-            rt->DrawRoundedRectangle(shape,color(bubble?ColorF(0xffffff):ink,contrast?1:bubble?.34f:.18f),1);
+            rt->DrawRoundedRectangle(shape,color(bubble?ColorF(0xffffff):ink,contrast?1:bubble?.21f:.18f),1);
             return;
         }
         auto circle=Ellipse(Point2F(180,180),171.5f,171.5f);
         rt->FillEllipse(circle,color(base,glass?alpha:std::max(.86f,alpha)));
         if(finish&&glass)rt->DrawBitmap(finish.Get(),RectF(0,0,360,360));
         if(glass&&look.style==Appearance::Liquid&&!opaque){
-            rt->DrawEllipse(circle,color(ColorF(0xffffff),.30f),.85f);
+            rt->DrawEllipse(circle,color(ColorF(0xffffff),.18f),.85f);
         }else rt->DrawEllipse(circle,color(ink,contrast?1:.16f),1);
     }
     void item(int i,int count,const wstring& key,const wstring& title,float v){

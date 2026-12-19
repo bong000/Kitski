@@ -104,7 +104,7 @@ Select **Settings > Appearance** or search for `appearance`.
 
 | Setting | Effect |
 | --- | --- |
-| Material | Choose Smoked glass (default), Bubble, Frosted glass, Acrylic, or Solid. Bubble bends background colors around the edge and catches light when you hover over a tool. |
+| Material | Choose Smoked glass (default), Bubble, Frosted glass, Acrylic, or Solid. Bubble gently magnifies the background across the ring and catches light as you hover over tools. |
 | Transparency | Drag the slider. Oryn saves the value when you release it. The default is 33%. |
 | Accent | Select a preset or the rainbow swatch. Use the spectrum and brightness control or enter six hexadecimal digits, such as `#4CA6FF`. Press **Enter** to save or **Esc** to cancel. |
 | Adaptive contrast | Limits transparency evenly across the ring and adjusts the accent for readability. |

@@ -457,8 +457,11 @@ static int testAppearance(){
             p.preview.begin(!solid);p.preview.center(L"",L"");GdiFlush();
             auto bits=(DWORD*)p.preview.bits;
             if(!solid&&choice.adaptive&&i==Appearance::Liquid){
-                int inner=bits[180*360+236]>>24,outer=bits[180*360+296]>>24;
-                if(abs(inner-outer)>4)return 22;
+                // Measure between the search glyph and the specular edge.
+                for(int x=202;x<345;x++){
+                    auto row=bits+180*360;
+                    if(abs(int(row[x]>>24)-int(row[x-1]>>24))>3)return 22;
+                }
             }
             if(bits[0]||bits[359]||bits[359*360]||bits[360*360-1])return 9;
             if(solid&&(bits[180*360+180]>>24)!=255)return 10;
@@ -483,7 +486,10 @@ static int testAppearance(){
         auto pixels=sample(0,false);
         DWORD middle=pixels[180*360+180],rim=pixels[180*360+344];
         pixels=sample(0xffffff,false);
-        if(middle!=pixels[180*360+180]||(pixels[180*360+344]&255)<(rim&255)+80)return 23;
+        // Both centre and edge transmit scene colour, with a stronger rim.
+        int centreDelta=int(pixels[180*360+180]&255)-int(middle&255);
+        int rimDelta=int(pixels[180*360+344]&255)-int(rim&255);
+        if(centreDelta<55||centreDelta>120||rimDelta<centreDelta+15)return 23;
         lens.begin(true,1,332);lens.end();GdiFlush();
         if(!lens.bevelMap||pixels[10*360+10]||(pixels[90*360+180]>>24)>=245)return 27;
         auto edge=lens.bevelMap.Get();

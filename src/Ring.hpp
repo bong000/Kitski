@@ -145,9 +145,14 @@ static void render(){
     renderOnce();
     if(paint.recovered){paint.prepare();renderOnce();}
 }
+// Leave some live detail visible through Bubble. Return to full blur
+// as the search list opens so text keeps its contrast.
+static float backdropOpacity(){
+    return paint.look.style==Appearance::Liquid?1.f-.34f*(1-paint.alpha)*(1-palette.mix):1.f;
+}
 static bool present(){
     float alpha=.56f+.44f*reveal;
-    if(frosted)glass.reveal(paint.zoom,alpha,palette.mix,palette.height);
+    if(frosted)glass.reveal(paint.zoom,alpha*backdropOpacity(),palette.mix,palette.height);
     return paint.present(ring,pos,BYTE(255*alpha+.5f));
 }
 static void redraw(){render();if(visible)present();}
@@ -211,6 +216,7 @@ static void prime(bool forBrowser){
     if(!present())pristine=false;
 }
 static double departing=0;
+static float departureBlur=1;
 static void finishDeparture(){
     KillTimer(ring,4);departing=0;glass.hide();
     ShowWindow(ring,SW_HIDE);
@@ -221,12 +227,13 @@ static void depart(){
     float t=std::min(1.f,float(nowMs()-departing)/128.f);
     if(t>=1){finishDeparture();return;}
     float a=1-t*t*(3-2*t);
-    if(frosted)glass.fade(a);
+    if(frosted)glass.fade(a*departureBlur);
     paint.present(ring,pos,BYTE(a*255));
 }
 static void dismiss(){
     if(!visible)return;
     KillTimer(ring,8);
+    departureBlur=backdropOpacity();
     palette.reset();visible=dragging=waiting=false;generation++;
     cancelFrame();KillTimer(ring,2);
     if(paint.look.style==Appearance::Liquid){paint.finish.Reset();paint.clearLens();pristine=false;}
