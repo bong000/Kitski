@@ -117,6 +117,7 @@ struct ConvertPanel:ToolView{
         return id==3?L"Previous output":L"Next output";
     }
     bool clipSource=false;Conversion job;thread worker;atomic<bool> done{false};bool saving=false,success=false;int index=0;
+    Str textSample;
     Pic before,after;uint64_t sourceSize=0,destSize=0;
     void preview(){
         original=false;leftSample.reset();rightSample.reset();before.reset();after.reset();auto& pair=job.outputs[index];
@@ -124,7 +125,8 @@ struct ConvertPanel:ToolView{
         try{
             if(gifEditor){after=wicLoad(pair.temp);repaint();return;}
             if(job.op!=L"Crop")before=sampleImage(job.prepared.count(pair.src)?job.prepared[pair.src]:pair.src,pair.page);
-            after=sampleImage(pair.temp,pair.page);
+            if(job.op==L"BatchOCR"||job.op==L"Text")textSample=readText(pair.temp,2048);
+            else after=sampleImage(pair.temp,pair.page);
         }catch(...){}
         if(compare()&&before&&after&&before->GetWidth()&&after->GetWidth()&&before->GetHeight()&&after->GetHeight()){
             auto sample=[&](Pic image){
@@ -216,11 +218,11 @@ struct ConvertPanel:ToolView{
             Rect area(x+9,58,W/2-18,bottom-66);auto pic=i?after:before;
             Str ext=(i?pair.temp:pair.src).extension().wstring();
             if(!ext.empty())ext.erase(0,1);CharUpperBuffW(ext.data(),DWORD(ext.size()));
-            if(pic)fit(g,pic,area);else text(g,ext,area,24,Color(255,185,190,204),true,true);
+            if(pic)fit(g,pic,area);else if(i&&!textSample.empty())text(g,textSample,area,14,ink,false,false,true);else text(g,ext,area,24,Color(255,185,190,204),true,true);
             text(g,ext+L"    "+sizeText(i?destSize:sourceSize),{x+15,bottom+10,W/2-166,38},14,i?tint:ink,true);
         }
         }
-        if(after&&matchesType(pair.temp)==L"Images"||job.op==L"Text")
+        if((after&&matchesType(pair.temp)==L"Images")||job.op==L"Text"||job.op==L"BatchOCR")
             toolChip(*this,g,7,22,{W-150,H-47,36,36},false,3);
         toolChip(*this,g,1,33,{W-105,H-47,36,36},false,3);
         toolChip(*this,g,2,21,{W-57,H-47,38,36},true,3);
@@ -235,7 +237,7 @@ struct ConvertPanel:ToolView{
         if(id==8){original=!original;repaint();return;}
         if(id==7&&!success){
             auto& pair=job.outputs[index];
-            if(job.op==L"Text")copyText(h,readText(pair.temp,fs::file_size(pair.temp)));
+            if((job.op==L"Text"||job.op==L"BatchOCR"))copyText(h,readText(pair.temp,fs::file_size(pair.temp)));
             else if(after&&matchesType(pair.temp)==L"Images"){
                 if(job.op==L"Cutout"||job.op==L"Sign"){ClipEntry clip;clip.encode(after);copyPic(h,after,&clip.png,job.op==L"Sign");}
                 else copyPic(h,after);
@@ -405,7 +407,7 @@ struct FormatChoice:View{
         group(L"Video",{L"MP4",L"MOV",L"GIF"});
         group(L"Audio",{L"MP3",L"WAV",L"M4A",L"FLAC"});
         group(L"Image",{L"PNG",L"JPG",L"WebP",L"AVIF",L"TIFF",L"BMP"});
-        group(L"Document",{L"PDF",L"DOCX",L"ODT",L"RTF",L"PPTX",L"ODP",L"XLSX",L"ODS"});
+        group(L"Document",{L"Searchable",L"PDF",L"DOCX",L"ODT",L"RTF",L"PPTX",L"ODP",L"XLSX",L"ODS"});
         group(L"Text",{L"Text",L"HTML"});
         group(L"Data",{L"CSV",L"TSV",L"JSON"});
         caption=files.size()==1?files[0].filename().wstring():to_wstring(files.size())+L" files";

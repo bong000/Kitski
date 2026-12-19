@@ -1,6 +1,7 @@
 #pragma once
 #include "Studio.hpp"
 #include "Vision.hpp"
+static void smartSelection(HWND owner,Pic image,bool tableOnly);
 static void translateCapture(Pic image,int left,int top);
 
 static Rect bounds(Point a,Point b){return Rect(min(a.X,b.X),min(a.Y,b.Y),abs(a.X-b.X),abs(a.Y-b.Y));}
@@ -141,6 +142,9 @@ static void toolChip(View& view,Graphics& g,int action,int id,Rect r,bool active
         case 83:softGlyph(g,pen,{{-9,0},{-4,0},{-2,3},{2,3},{4,0},{9,0},{9,8},{-9,8}},true);line(0,-9,0,-2);line(-3,-6,3,-6);break;
         case 84:{Point triangle[]={{-5,-8},{8,0},{-5,8}};softGlyph(g,pen,triangle,true);break;}
         case 85:line(-6,0,6,0);break;
+        case 118:glyphBox(g,pen,-9,-8,18,16);line(-9,-3,9,-3);line(-9,2,9,2);line(-2,-8,-2,8);break;
+        case 122:softGlyph(g,pen,{{-9,-4},{-9,-9},{-4,-9}});softGlyph(g,pen,{{4,9},{9,9},{9,4}});
+            softGlyph(g,pen,{{-6,0},{-2,-2},{0,-7},{2,-2},{7,0},{2,2},{0,7},{-2,2}},true);break;
         case 90:line(-5,-6,5,-6);line(0,-6,0,6);line(-3,6,3,6);for(int i=0;i<4;i++){softGlyph(g,pen,{{-9,-5},{-9,-9},{-5,-9}});g.RotateTransform(90);}break;
         case 91:glyphBox(g,pen,-8,-8,6,6);glyphBox(g,pen,2,-8,6,6);glyphBox(g,pen,-8,2,6,6);softGlyph(g,pen,{{2,2},{5,2},{5,6}});line(3,8,8,8);break;
         case 92:{Point path[]={{0,-9},{8,-6},{7,3},{0,9},{-7,3},{-8,-6}};softGlyph(g,pen,path,true);softGlyph(g,pen,{{-3,0},{-1,3},{4,-3}});break;}
@@ -446,6 +450,8 @@ struct Capture:DesktopView{
         if(id==113)return fast?L"60 fps":L"30 fps";
         if(id==114)return L"Start recording";
         if(id==99)return L"Translate   T";
+        if(id==122)return L"Smart Capture   S";
+        if(id==118)return L"Copy table";
         if(id==90)return L"Copy text   O";
         if(id==91)return L"Read QR   Q";
         if(id==93)return L"Pixel ruler   M";
@@ -548,7 +554,7 @@ struct Capture:DesktopView{
     }
     void toolbar(Graphics& g){
         PaintPalette toolbarColors(light,look);
-        int widthDip=video?252:extended?234:786;
+        int widthDip=video?252:extended?268:820;
         float k=stripScale(widthDip);
         int barW=int(round(widthDip*k)),barH=int(round(50*k));
         int left=clamp(region.X+region.Width/2-barW/2,monitor.X+8,max(monitor.X+8,monitor.GetRight()-barW-8));
@@ -566,13 +572,13 @@ struct Capture:DesktopView{
             row.x+=40;row.divider();row.icon(114);row.icon(44);return;
         }
         if(extended){
-            row.icon(60);row.divider();row.icon(91);row.icon(93,measuring);
+            row.icon(60);row.divider();row.icon(91);row.icon(118);row.icon(93,measuring);
             row.icon(43);row.icon(22);row.icon(44);return;
         }
         for(int id:{Arrow,Box,CircleTool,PenTool,Marker,Step,Type})row.icon(id,tool==id);
         row.divider();row.palette(colors,palette,30);row.icon(40,false,40,width);
         row.divider();for(int id:{41,42})row.icon(id);
-        row.divider();for(int id:{90,99,61,110,20,21,22,44})row.icon(id);
+        row.divider();for(int id:{122,90,99,61,110,20,21,22,44})row.icon(id);
     }
     Rect rectBar;
     void draw(Graphics& g)override{
@@ -601,6 +607,10 @@ struct Capture:DesktopView{
         if(id==61||id==60){extended=id==61;if(!extended)measuring=false;hover=-1;repaint();return;}
         if(id==93){measuring=!measuring;extended=true;repaint();return;}
         if(id==99){auto image=flatten();ShowWindow(h,SW_HIDE);safe([&]{translateCapture(image,ox+region.X,oy+region.Y);});finish();return;}
+        if(id==122||id==118){
+            auto image=flatten();hideTip();ShowWindow(h,SW_HIDE);
+            safe([&]{smartSelection(h,image,id==118);});finish();return;
+        }
         if(id==90){Vision::copyOCR(h,flatten());close();return;}
         if(id==91){copyText(h,Vision::scan(flatten()));close();return;}
         if(measuring&&id==22){copyText(h,dimensions());close();return;}
@@ -622,7 +632,7 @@ struct Capture:DesktopView{
         repaint();
     }
     LRESULT message(UINT m,WPARAM w,LPARAM l)override{
-        if(m==Protocol::CaptureAction){if(w==99||(w>=90&&w<=91))click(int(w));return 0;}
+        if(m==Protocol::CaptureAction){if(w==122||w==118||w==99||(w>=90&&w<=91))click(int(w));return 0;}
         if(m==WM_PAINT)return paintDesktop();
         track(m,l,w);
         if(m==WM_KEYDOWN){
@@ -636,6 +646,7 @@ struct Capture:DesktopView{
                 if(w=='W')click(52);if(w=='R')click(51);if(w=='F')click(53);if(w=='A')click(54);
             }else if(!down){
                 if(video)return 0;
+                if(w=='S'&&!ctrl){click(122);return 0;}
                 if(w=='T'){click(99);return 0;}
                 if(w=='O'||w=='Q'||w=='M'){click(w=='O'?90:w=='Q'?91:93);return 0;}
                 if(w==VK_TAB){hideBar=!hideBar;repaint();return 0;}

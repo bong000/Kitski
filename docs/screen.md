@@ -26,6 +26,32 @@ Hover over a toolbar icon to see its name.
 To share a smaller screenshot without saving it first, copy the selection.
 Open **Smart Paste > Compress and paste** in the destination app.
 
+## Use Smart Capture
+
+Search for **Smart Capture** and drag over text. In an existing
+screenshot selection, press **S**. Choose a result to copy it.
+To add Smart Capture to your [home ring](setup.md#customize-the-home-ring),
+select a slot and choose **Everyday > Smart Capture**.
+
+- Select an expression such as `18 * 4` or a measurement such as `6 ft 2 in`.
+- Select a price and choose **Convert** to see the amount in your
+  [base currency](setup.md#calculate-in-search).
+- Select a link, phone number, or email address to copy it. For links
+  with tracking parameters, you can also copy a clean link.
+- Choose **Copy text** for the full selection.
+
+### Paste a table into a spreadsheet
+
+When Smart Capture detects a table, it suggests **Copy table** first.
+The numbers show the row and column counts.
+
+To skip the suggestions, search for **Copy table** and drag over the cells. Paste
+into the top-left cell in Excel or another spreadsheet. For a saved
+image or PDF, search for **Extract table**. Choose a page if prompted.
+
+Oryn uses the positions of the text to align cells. For best results,
+select just the table and include a row with every column filled in.
+
 ## Pin a reference
 
 Pin a capture, a Quick Look page, an image file, or a clipboard image to keep

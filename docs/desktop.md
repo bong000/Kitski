@@ -43,6 +43,11 @@ and confirm. To keep an existing clip and record another, create a new note.
 
 ## Set a timer
 
+Type `timer 5m` or `remind me in 20 minutes to stretch` in Search and press
+**Enter**. Oryn starts the countdown at the edge of the screen.
+
+To set a duration in the timer window:
+
 1. Open **Tools > Timer** or search for `timer`.
 2. Select hours, minutes, or seconds. Type two digits, scroll, or use the arrow
    keys to adjust the selected value.
@@ -54,8 +59,26 @@ the minimize icon or press **Esc**. The small clock shows progress around its
 rim. Hover to see the remaining time. Drag the clock to either edge.
 
 Select the clock to reopen the timer. Right-click for start, pause, resume,
-restart, or hide options, depending on its state. **Close timer** stops the
-countdown. Quitting Oryn stops the timer and saves its duration and position.
+restart, or hide options, depending on its state. The close icon stops the countdown. Quitting Oryn stops the timer and saves
+its duration and position.
+
+## Set an alarm
+
+Search for `wake me up at 8am`, `alarm 7:30 tomorrow`, or
+`alarm 9am weekdays for Standup` and press **Enter**. To set an alarm
+manually, open **Timer**, select **Alarm**, and set the hour and minute
+in 24-hour time. Select the check mark to start.
+
+Select the sliders beside **Alarm** to change the sound, type a label,
+or choose **Once**, **Daily**, or **Weekdays**. Select the check mark
+to return to the clock. You can also change sound and label in timer mode.
+
+Hover over the bell to see the alarm time and label. When the pill
+expands, select the snooze icon for five more minutes or the check mark
+to dismiss. Dismissing a repeating alarm schedules the next occurrence.
+
+Oryn supports one active timer or alarm at a time. It restores scheduled
+alarms on startup. Keep Oryn running and your PC awake for an on-time alert.
 
 ## Keep the display awake
 

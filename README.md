@@ -26,6 +26,9 @@ To open the ring from the keyboard, right-click the tray icon and select
 **Settings > Shortcuts**. Enable **Oryn ring** to use **Ctrl+Alt+Space** or
 choose your own shortcut.
 
+To [calculate in Search](docs/setup.md#calculate-in-search), open the ring and type
+`15% of 840`, `180 cm in ft`, or `100 USD to GBP`. Press **Enter** to copy the answer.
+
 <!-- github-gallery -->
 <details>
 <summary><strong>Choose optional components during setup</strong></summary>

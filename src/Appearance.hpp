@@ -432,7 +432,9 @@ static int testAppearance(){
     p.layout=Home::defaults;
     p.editAction(21);if(p.layout[0]!=1||p.layout[1]!=Home::defaults[0])return 12;
     p.editAction(28);if(p.layout[0]!=8||!Home::valid(p.layout))return 13;
-    p.editAction(55);if(p.layout[0]!=32||p.hit(50,442)!=55)return 15;
+    p.editAction(55);if(p.layout[0]!=32||p.hit(50,407)!=55)return 15;
+    if(p.hit(260,135)!=63)return 16;
+    p.editAction(63);if(p.layout[0]!=40||!Home::valid(p.layout))return 17;
     p.editAction(52);if(p.layout!=Home::defaults)return 14;
     p.draw();GdiFlush();
     {std::ofstream f("checks/home.bgra",std::ios::binary);

@@ -12,6 +12,28 @@ struct Probe:View{
     void click(int i)override{picked=i;}
 };
 static int checksHidden(){
+    {
+        Vision::Readout cells{L"Item\r\nQty\r\nPrice\r\nTea\r\n=SUM(A1)",{
+            {10,5,35,14},{130,6,20,14},{210,5,50,14},{10,35,24,14},{210,35,80,14}}};
+        require(Insight::table(cells)==L"Item\tQty\tPrice\r\nTea\t\t'=SUM(A1)",L"Table alignment");
+        require(Insight::calculation(L"18 * 4").copy==L"72",L"Calculation");
+        require(Insight::calculation(L"6'2\"").valid&&Insight::calculation(L"32 F").valid,L"Measurement");
+        require(Insight::price(L"Total: \u00a3149.99")==L"149.99 GBP",L"Price");
+        require(Insight::phone(L"+1 (202) 555-0123")==L"+12025550123",L"Phone");
+        auto page=canvas(480,420);
+        {
+            Graphics g(page.get());g.Clear(Color::Black);SolidBrush paper(Color::White);
+            Point corners[]={{60,40},{420,65},{390,380},{70,360}};
+            g.FillPolygon(&paper,corners,4);
+        }
+        auto scan=Paper::clean(page);
+        require(scan->GetWidth()<400&&scan->GetHeight()>280,L"Page detection");
+        Temp tmp;auto output=tmp.root/L"Searchable.pdf";
+        {PDF::Doc doc;doc.insert(scan);DocumentOCR::TextLayer layer{doc};
+        layer.add(0,{L"North Coast",{{12,15,120,18}}},scan->GetWidth(),scan->GetHeight());doc.save(output);}
+        require(PDF::Doc(output).pageText(0).find(L"North Coast")!=Str::npos,L"Searchable PDF");
+        std::cout<<"Smart Capture, table, scan and PDF text OK\n";
+    }
     Office::inspectPackage(fs::absolute(L"checks/hyperlink.docx"));
     try{Office::inspectPackage(fs::absolute(L"checks/image.docx"));return 12;}
     catch(const Str& e){if(e.find(L"external resources")==Str::npos)throw;}

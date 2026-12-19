@@ -1,4 +1,5 @@
 #pragma once
+#include "Exchange.hpp"
 // The palette shares the ring's Direct2D surface, focus and animation clock.
 struct Palette {
     struct Result {wstring op,title,icon,detail;int rank;};
@@ -85,8 +86,71 @@ struct Palette {
         if(!matched||missed>=matched)return -1;
         return cost+missed*28;
     }
+    Calc::Answer answer;
+    wstring completion;
+    Calc::Options unitOptions;
+    double lastAnswer=NAN;
+    void resizeResults(){
+        oldHeight=height;targetHeight=68+44*std::clamp(int(rows.size()),1,limit);heightStart=nowMs();
+        if(!paint.motion)height=targetHeight;
+    }
     void collect(){
         rows.clear();selected=0;goal=offset=0;underPointer=-1;
+        auto request=Countdown::parse(query);
+        if(request){
+            answer={};completion.clear();unitOptions.clear();
+            rows.push_back({L"Schedule",request.title(),request.spec.mode?L"Bell":L"Focus",request.spec.label.empty()?
+                (request.spec.repeat==1?L"Daily":request.spec.repeat==2?L"Weekdays":request.spec.mode?
+                (request.spec.due==request.spec.next(time(nullptr),true)?L"Tomorrow":L"Today"):L"Start"):request.spec.label,0});
+            resizeResults();return;
+        }
+        if(query.size()>=4){
+            auto phrase=query;CharLowerBuffW(phrase.data(),DWORD(phrase.size()));
+            bool relative=phrase.rfind(L"remi",0)==0||phrase.rfind(L"timer ",0)==0;
+            if(relative||phrase.rfind(L"wake me",0)==0||phrase.rfind(L"alarm ",0)==0){
+                answer={};completion.clear();unitOptions.clear();
+                if(relative){
+                    auto start=phrase.find_last_not_of(L"abcdefghijklmnopqrstuvwxyz");
+                    if(start!=wstring::npos&&start+1<phrase.size()&&phrase.find_first_of(L"0123456789")!=wstring::npos){
+                        auto suffix=phrase.substr(start+1);
+                        for(wstring unit:{L"minutes",L"seconds",L"hours"})if(unit.find(suffix)==0){
+                            auto full=phrase.substr(0,start+1)+unit;
+                            auto suggestion=Countdown::parse(full);
+                            if(suggestion){
+                                completion=unit.substr(suffix.size());
+                                rows.push_back({L"Schedule",suggestion.title(),L"Focus",L"Start",0});resizeResults();return;
+                            }
+                        }
+                    }
+                }
+                rows.push_back(relative?Result{L"Timer",L"Timer",L"Focus",L"5 min",0}:Result{L"Alarm",L"Alarm",L"Bell",L"07:30",0});
+                resizeResults();return;
+            }
+        }
+        auto price=Rates::price(query);
+        if(!price.empty()){
+            auto base=Rates::baseCurrency();
+            if(price.substr(price.size()-3)!=base)price+=L" to "+base;
+            else price.clear();
+        }
+        answer=Calc::evaluate(price.empty()?query:price,lastAnswer,Rates::convert,&completion,&unitOptions);
+        if(!completion.empty()&&query.size()+completion.size()>96)completion.clear();
+        if(!answer.title.empty()){
+            for(size_t i=0;i<unitOptions.size();i++){
+                const auto& choice=unitOptions[i];
+                if(query.size()+choice.tail.size()<=96)
+                    rows.push_back({L"Unit",choice.title,L"Reveal",L"",int(i)});
+            }
+            if(answer.title==L"Choose a currency"){
+                Calc::choices(query,[&](wstring title,const wchar_t* code){
+                    title[0]-=32;
+                    if(title.substr(0,3)==L"Us ")title[1]='S';
+                    rows.push_back({L"Currency",title,L"Reveal",code,0});
+                });
+            }
+            if(rows.empty())rows.push_back({L"Calculation",answer.title,L"Copy",answer.detail,0});
+            resizeResults();return;
+        }
         auto q=terms(query);while(!q.empty()&&q.back()==' ')q.pop_back();
         auto add=[&](wstring op,wstring title,wstring icon,wstring hint,wstring words=L""){
             int score=rank(q,title,words+L" "+hint);
@@ -104,6 +168,9 @@ struct Palette {
         add(files.empty()?L"PreviewFile":L"Preview",L"Quick Look",L"Preview",Keys::hint(Protocol::Look),L"preview");
         add(L"Colour",L"Pick colour",L"Colour",L"Screen",L"color picker eyedropper hex");
         add(L"QuickRecord",L"Quick Record",L"Capture",L"Capture",L"screen record recording video clip screencast microphone");
+        add(L"SmartCapture",L"Smart Capture",L"SmartCapture",L"Screen",L"recognize calculate prices measurements links email");
+        add(L"TableCapture",L"Copy table",L"Pages",L"Screen",L"extract spreadsheet excel cells tsv");
+        add(L"BaseCurrency",L"Base currency",L"Tools",L"Settings",L"settings home money exchange prices");
         add(L"ReadScreen",L"Copy text from screen",L"OCR",L"Capture",L"ocr grab words extract recognize scan read text screenshot image picture copy words");
         add(L"ReadQR",L"Scan QR code",L"Scan",L"Capture",L"read qr");
         add(L"MakeQR",L"Create QR code",L"Scan",L"Clipboard",L"generate qr");
@@ -130,6 +197,7 @@ struct Palette {
         add(L"Count",L"Word count",L"Count",L"Clipboard",L"characters");
         add(L"Plain",L"Plain text",L"Text",L"Clipboard",L"strip formatting remove formatting paste without formatting");
         add(L"Notes",L"Notes",L"Notes",L"Sticky notes",L"sticky notes notepad memo jot reminder quick scratchpad voice note microphone audio recording");
+        add(L"Alarm",L"Alarm",L"Bell",L"Clock",L"wake up reminder schedule");
         add(L"Timer",L"Timer",L"Focus",L"Countdown",L"focus pomodoro clock minutes seconds alarm");
         add(awake?L"Rest":L"Awake",awake?L"Allow sleep":L"Stay awake",awake?L"Rest":L"Awake",L"Power",L"caffeine coffee keep awake prevent sleep stop sleeping screen on computer dont turn off");
         add(L"Customize",L"Customize home ring",L"Tools",L"Oryn",L"customise layout edit reorder pins tools slots customize shortcuts");
@@ -137,6 +205,7 @@ struct Palette {
         add(L"Packs",L"Language packs",L"Tools",L"Oryn",L"settings packs download ocr ffmpeg translation");
         auto file=[&](const wchar_t* op,const wchar_t* label,wstring type,wstring keywords=L""){
             bool use=!files.empty()&&(type==L"Files"||type.find(kind)!=wstring::npos);
+            if(wstring(op)==L"BatchOCR"&&!files.empty())use=std::all_of(files.begin(),files.end(),[](const auto& path){return PathMatchSpecW(path.c_str(),L"*.pdf;*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff;*.webp");});
             if(kind==L"Folders"&&wstring(op)==L"SHA256")use=false;
             if(wstring(op)==L"Compare"&&files.size()!=2)use=false;
             if(wstring(op)==L"Merge"&&files.size()<2)use=false;
@@ -157,6 +226,10 @@ struct Palette {
         file(L"Mirror",L"Mirror",L"Images Video",L"flip");
         file(L"Crop",L"Crop",L"Images Video",L"square aspect ratio trim video cut crop and trim");
         file(L"Pin",L"Pin image",L"Images",L"reference floating");
+        file(L"ScanDocument",L"Scan document",L"Images",L"scanner straighten perspective paper photo PDF");
+        file(L"Searchable",L"Searchable PDF",L"PDF",L"ocr scans selectable text");
+        file(L"BatchOCR",L"Batch OCR",L"Images PDF",L"extract text multiple documents");
+        file(L"TableFile",L"Extract table",L"Images PDF",L"excel columns cells spreadsheet");
         file(L"OCR",L"Extract image text",L"Images",L"ocr");
         file(L"Scan",L"Read QR from image",L"Images",L"scan");
         file(L"Pixels",L"Copy image",L"Images");
@@ -199,10 +272,9 @@ struct Palette {
         for(auto type:{L"MP3",L"WAV",L"M4A"})format(type,L"Video Audio",L"audio");
         format(L"FLAC",L"Audio",L"audio");
         std::stable_sort(rows.begin(),rows.end(),[](auto& a,auto& b){return a.rank<b.rank;});
-        oldHeight=height;targetHeight=68+44*std::clamp(int(rows.size()),1,limit);heightStart=nowMs();
-        if(!paint.motion)height=targetHeight;
+        resizeResults();
     }
-    void reset(){allSelected=false;active=false;mix=from=0;oldHeight=targetHeight=height=343;query.clear();rows.clear();selected=0;goal=offset=0;underPointer=-1;}
+    void reset(){answer={};completion.clear();unitOptions.clear();allSelected=false;active=false;mix=from=0;oldHeight=targetHeight=height=343;query.clear();rows.clear();selected=0;goal=offset=0;underPointer=-1;}
     void toggle(bool on){
         active=on;from=mix;start=nowMs();GetCursorPos(&pointer);
         if(on){hot=-1;searchHover=0;std::fill_n(level,8,0.f);}
@@ -277,6 +349,9 @@ struct Palette {
             if(allSelected)rt->FillRectangle(RectF(59,t+15,61+std::min(width,256.f),t+39),p.color(p.accent,.34f*a));
             rt->DrawTextLayout(Point2F(59-std::max(0.f,width-256),t+8),layout.Get(),p.color(p.ink,a*(query.empty()?.52f:1.f)));
             float caret=59+(query.empty()?0:std::min(256.f,width)+2);
+            if(!allSelected&&!completion.empty()&&caret<314)
+                rt->DrawText(completion.data(),UINT32(completion.size()),inputFont.Get(),RectF(caret+1,t+8,480,t+46),
+                             p.color(p.ink,.48f*a),D2D1_DRAW_TEXT_OPTIONS_CLIP);
             if(!allSelected)rt->DrawLine(Point2F(caret,t+18),Point2F(caret,t+36),p.color(p.accent,a),1.4f);
             rt->PopAxisAlignedClip();
         }
@@ -287,6 +362,22 @@ struct Palette {
             auto& r=rows[j];bool picked=j==selected;
             float cy=t+80+roundf(44*(j-offset));
             if(picked)rt->FillRoundedRectangle(RoundedRect(RectF(19,cy-20,341,cy+20),7,7),p.color(p.ink,(p.light?.07f:.10f)*a));
+            if(r.op==L"Calculation"){
+                auto ink=p.color(p.accent,a);
+                for(float dy:{-2.5f,2.5f})rt->DrawLine(Point2F(31,cy+dy),Point2F(44,cy+dy),ink,1.7f);
+                float right=answer.valid?299.f:329.f;
+                float mid=r.detail.empty()?cy:cy-8;
+                auto font=r.title.size()>23?resultFont.Get():inputFont.Get();
+                rt->DrawText(r.title.data(),UINT32(r.title.size()),font,RectF(59,mid-14,right,mid+14),
+                            p.color(p.ink,a*(answer.valid?1.f:.68f)),D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                if(!r.detail.empty()){
+                    auto& detail=r.detail;
+                    rt->DrawText(detail.data(),UINT32(detail.size()),resultFont.Get(),RectF(59,cy+1,299,cy+21),
+                                 p.color(p.ink,.64f*a),D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                }
+                if(answer.valid)p.symbol(outline(L"Copy"),317,cy,.83f,p.accent,a);
+                continue;
+            }
             p.symbol(outline(r.icon),38,cy,.81f,picked?p.accent:p.ink,a);
             rt->DrawText(r.title.data(),UINT32(r.title.size()),resultFont.Get(),RectF(59,cy-19,240,cy+19),p.color(p.ink,a),D2D1_DRAW_TEXT_OPTIONS_CLIP);
             p.label(r.detail,285,cy,p.ink,100,a*(picked?.8f:.56f));

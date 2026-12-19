@@ -35,6 +35,16 @@ struct Library{
     PDF_API(int,FPDFText_CountChars,H);
     PDF_API(int,FPDFText_GetText,H,int,int,wchar_t*);
     PDF_API(void,FPDFText_ClosePage,H);
+    PDF_API(H,FPDFText_LoadStandardFont,H,const char*);
+    PDF_API(H,FPDFText_LoadFont,H,const BYTE*,unsigned int,int,int);
+    PDF_API(void,FPDFFont_Close,H);
+    PDF_API(H,FPDFPageObj_CreateTextObj,H,H,float);
+    PDF_API(void,FPDFPageObj_Destroy,H);
+    PDF_API(int,FPDFText_SetText,H,const wchar_t*);
+    PDF_API(int,FPDFTextObj_SetTextRenderMode,H,int);
+    PDF_API(int,FPDFPageObj_GetBounds,H,float*,float*,float*,float*);
+    PDF_API(void,FPDFPageObj_Transform,H,double,double,double,double,double,double);
+    PDF_API(int,FPDF_DeviceToPage,H,int,int,int,int,int,int,int,double*,double*);
     PDF_API(H,FPDFPageObj_NewImageObj,H);
     PDF_API(int,FPDFImageObj_SetBitmap,H*,int,H,H);
     PDF_API(int,FPDFImageObj_SetMatrix,H,double,double,double,double,double,double);

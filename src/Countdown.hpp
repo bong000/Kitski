@@ -1,4 +1,6 @@
 #pragma once
+#include <ctime>
+#include <mmsystem.h>
 namespace Countdown {
 struct Clock {
     enum State { Ready,Running,Paused,Finished } state=Ready;
@@ -21,23 +23,75 @@ static Clock clock;
 static HWND window;
 static constexpr int height=360;
 static Backdrop timerGlass;
+#include "Alarm.hpp"
+static unsigned timerSeconds=300;
 #include "TimerPill.hpp"
+static time_t repeatDue=0;
 static void schedule(){
     KillTimer(host,2);
     if(clock.state==Clock::Running){
         auto ms=clock.remaining(GetTickCount64());
-        if(ms&&(pill||(window&&!IsIconic(window))))ms=(ms-1)%1000+1;
+        if(ms&&(pill||(window&&!IsIconic(window)))){
+            auto step=alarm.mode?60000:1000;
+            ms=(ms-1)%step+1;
+        }
         SetTimer(host,2,UINT(ms?ms:1),nullptr);
     }
+    if(clock.state==Clock::Finished&&alarm.mode&&alarm.repeat){
+        auto now=time(nullptr);
+        if(repeatDue<=alarm.due)repeatDue=alarm.next(now);
+        SetTimer(host,2,UINT(std::max<time_t>(1,repeatDue-now)*1000),nullptr);
+    }else repeatDue=0;
     if(window)InvalidateRect(window,nullptr,FALSE);
     if(pill)pill->refresh();
 }
 static void tick(){
-    if(clock.expire(GetTickCount64())){
-        note(L"Time’s up.");
-        MessageBeep(MB_ICONASTERISK);
-        if(window)FlashWindow(window,TRUE);
+    if(clock.state==Clock::Finished&&repeatDue&&repeatDue<=time(nullptr)){
+        alarm.snoozed=false;arm(repeatDue);clock.deadline=GetTickCount64();repeatDue=0;
     }
+    if(clock.expire(GetTickCount64())){
+        chime();
+        if(pill)pill->alert();
+        else if(window)FlashWindow(window,TRUE);
+        else if(!dock(nullptr))note(L"Time's up.");
+    }
+    schedule();
+}
+static void syncTime(){
+    if(clock.state==Clock::Finished&&alarm.mode&&alarm.repeat){tick();return;}
+    if(clock.state!=Clock::Running)return;
+    if(alarm.mode){
+        auto delta=std::max<time_t>(0,alarm.due-time(nullptr))*1000;
+        clock.deadline=GetTickCount64()+delta;
+        clock.duration=std::max(clock.duration,ULONGLONG(delta));
+    }
+    tick();
+}
+static void restore(){
+    DWORD bytes=4;
+    if(RegGetValueW(HKEY_CURRENT_USER,Appearance::key,L"TimerSeconds",RRF_RT_REG_DWORD,nullptr,&timerSeconds,&bytes)||!timerSeconds||timerSeconds>=360000)timerSeconds=300;
+    clock.set(timerSeconds);
+    bytes=4;
+    if(RegGetValueW(HKEY_CURRENT_USER,Appearance::key,L"TimerTone",RRF_RT_REG_DWORD,nullptr,&tone,&bytes)||tone>3)tone=0;
+    SavedAlarm a{};bytes=sizeof a;
+    if(RegGetValueW(HKEY_CURRENT_USER,Appearance::key,L"ScheduledAlarm",RRF_RT_REG_BINARY,nullptr,&a,&bytes)||
+       bytes!=sizeof a||a.minutes<0||a.minutes>=1440||a.repeat<0||a.repeat>2||a.label[28])return;
+    auto now=time(nullptr);
+    if(a.due<now-300&&!a.repeat){persist();return;}
+    if(a.due>now+345600)return;
+    alarm={a.minutes,a.repeat,a.due,true,bool(a.snoozed),a.label};
+    if(a.due<now-300){alarm.snoozed=false;alarm.due=alarm.next(now);}
+    arm(alarm.due);dock(nullptr);syncTime();
+}
+static void open();
+static void start(Request req){
+    if(clock.state!=Clock::Ready){note(L"Finish or reset the current timer first.");open();return;}
+    if(!alarm.mode)timerSeconds=unsigned(clock.duration/1000);
+    alarm=req.spec;
+    if(alarm.mode)arm(alarm.due);
+    else{clock.set(req.seconds);clock.toggle(GetTickCount64());}
+    if(!pill&&!dock(window))open();
+    if(pill){pill->setHover(true);SetTimer(pill->h,4,1600,nullptr);}
     schedule();
 }
 struct Panel {
@@ -47,6 +101,7 @@ struct Panel {
     ComPtr<IDWriteTextFormat> digits;
     int selected=1,hot=-1,first=-1;
     static constexpr int units[]={3600,60,1};
+    bool naming=false;
     bool editing()const{return clock.state==Clock::Ready;}
     bool init(UINT dpi){
         if(!p.init()||!p.surface(MulDiv(360,dpi,96),MulDiv(height,dpi,96)))return false;
@@ -55,27 +110,57 @@ struct Panel {
     }
     #include "TimerFace.hpp"
     void edit(int value){
+        if(!editing())return;
+        if(alarm.mode){
+            if(selected==0)alarm.minutes=(value+24)%24*60+alarm.minutes%60;
+            if(selected==1)alarm.minutes=alarm.minutes/60*60+(value+60)%60;
+            return;
+        }
         unsigned seconds=unsigned(clock.duration/1000);
         int unit=units[selected],limit=selected?60:100,current=seconds/unit%limit;
         clock.set(seconds+(((value+limit)%limit)-current)*unit);
     }
     void click(int id){
         first=-1;
-        if(id>=0&&id<3&&editing())selected=id;
+        naming=id==24&&editing();
+        if(id==25&&editing())options=!options;
+        else if(id==20||id==21){
+            if(!editing())return;
+            if(!alarm.mode)timerSeconds=unsigned(clock.duration/1000);
+            alarm.mode=id==21;selected=alarm.mode?0:1;
+            if(!alarm.mode)clock.set(timerSeconds);
+        }else if(id==22&&editing())alarm.repeat=(alarm.repeat+1)%3;
+        else if(id==23){
+            tone=(tone+1)%4;chime();
+            RegSetKeyValueW(HKEY_CURRENT_USER,Appearance::key,L"TimerTone",REG_DWORD,&tone,4);
+        }else if(id>=0&&id<3&&editing())selected=id;
         else if(id>=11&&id<=16&&editing()){selected=(id-11)%3;change(id<14?1:-1);return;}
         else if(id==17){PostMessageW(window,WM_CLOSE,0,0);return;}
         else if(id==18){PostMessageW(window,WM_SYSCOMMAND,SC_MINIMIZE,0);return;}
         else if(id==8){
+            if(clock.state==Clock::Finished){resolve(false);if(clock.state==Clock::Ready){DestroyWindow(window);return;}schedule();return;}
+            if(alarm.mode){
+                if(editing())arm(alarm.next(time(nullptr)));else clear();
+                schedule();return;
+            }
             if(clock.state==Clock::Ready&&clock.duration){
+                timerSeconds=unsigned(clock.duration/1000);
                 DWORD seconds=DWORD(clock.duration/1000);
                 RegSetKeyValueW(HKEY_CURRENT_USER,Appearance::key,L"TimerSeconds",REG_DWORD,&seconds,4);
             }
             clock.toggle(GetTickCount64());
-        }else if(id==9)clock.reset();
+        }else if(id==9){
+            if(clock.state==Clock::Finished)resolve(true);
+            else if(editing()&&alarm.mode)alarm.minutes=480;
+            else clear();
+        }
         hot=-1;schedule();
     }
     void change(int delta){
-        first=-1;edit(int(clock.duration/1000)/units[selected]%(selected?60:100)+delta);schedule();
+        if(!editing()||options)return;
+        first=-1;
+        int current=alarm.mode?(selected?alarm.minutes%60:alarm.minutes/60):int(clock.duration/1000)/units[selected]%(selected?60:100);
+        edit(current+delta);schedule();
     }
     static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM w,LPARAM l){
         auto a=(Panel*)GetWindowLongPtrW(h,GWLP_USERDATA);
@@ -91,7 +176,7 @@ struct Panel {
             float t=std::min(1.f,(GetTickCount64()-a->opening)/165.f);
             float ease=1-(1-t)*(1-t)*(1-t);
             RECT b;GetWindowRect(h,&b);
-            if(a->frosted)timerGlass.reveal(.88f+.12f*ease,ease);
+            if(a->frosted)timerGlass.reveal(.88f+.12f*ease,ease*a->glassOpacity());
             a->p.present(h,{b.left,b.top},BYTE(ease*255));
             if(t>=1){KillTimer(h,7);a->opening=0;}
             return 0;
@@ -99,6 +184,11 @@ struct Panel {
         case WM_ERASEBKGND:return 1;
         case WM_PAINT:{
             PAINTSTRUCT ps;BeginPaint(h,&ps);a->display(h);EndPaint(h,&ps);return 0;}
+        case WM_ENTERSIZEMOVE:
+            if(a->frosted&&a->p.look.style==Appearance::Liquid){
+                a->p.finish.Reset();a->p.prepare();a->display(h);
+            }
+            break;
         case WM_MOVE:if(IsWindowVisible(h))a->place(h);break;
         case WM_LBUTTONDOWN:
             if(at(GET_X_LPARAM(l),GET_Y_LPARAM(l))<0){
@@ -118,7 +208,7 @@ struct Panel {
             RECT rect{0,0,a->p.side,a->p.rows};AdjustWindowRectExForDpi(&rect,GetWindowLongW(h,GWL_STYLE),FALSE,0,dpi);
             a->material();SetWindowPos(h,nullptr,b.left,b.top,rect.right-rect.left,rect.bottom-rect.top,SWP_NOZORDER|SWP_NOACTIVATE);a->display(h);a->place(h);return 0;}
         case WM_CLOSE:
-            clock.reset();DestroyWindow(h);return 0;
+            clear();DestroyWindow(h);return 0;
         case WM_SYSCOMMAND:
             if((w&0xfff0)==SC_MINIMIZE&&dock(h))return 0;
             break;
@@ -132,21 +222,36 @@ struct Panel {
         case WM_MOUSEWHEEL:{
             POINT pt{GET_X_LPARAM(l),GET_Y_LPARAM(l)};ScreenToClient(h,&pt);
             int id=at(pt.x,pt.y);if(id>=11&&id<=16)id=(id-11)%3;if(id>=0&&id<3){a->selected=id;a->change(GET_WHEEL_DELTA_WPARAM(w)>0?1:-1);}return 0;}
+        case WM_CHAR:
+            if(a->naming){
+                if(w==VK_BACK&&!alarm.label.empty())alarm.label.pop_back();
+                else if(w>=32&&w!=127&&alarm.label.size()<28)alarm.label+=wchar_t(w);
+                InvalidateRect(h,nullptr,FALSE);return 0;
+            }
+            break;
         case WM_KEYDOWN:{
+            if(a->naming){
+                if(w==VK_RETURN||w==VK_ESCAPE||w==VK_TAB){a->naming=false;InvalidateRect(h,nullptr,FALSE);}
+                return 0;
+            }
+            if(a->options){
+                if(w==VK_ESCAPE||w==VK_RETURN)a->click(25);
+                return 0;
+            }
             if(w==VK_ESCAPE){if(!dock(h))DestroyWindow(h);return 0;}
             if(l&(1L<<30))return 0;
             if(w==VK_SPACE||w==VK_RETURN){a->click(8);return 0;}
             if(w=='R'){a->click(9);return 0;}
             if(!a->editing())return 0;
-            if(w==VK_TAB||w==VK_LEFT||w==VK_RIGHT)a->click((a->selected+(w==VK_LEFT||w==VK_TAB&&GetKeyState(VK_SHIFT)<0?2:1))%3);
+            if(w==VK_TAB||w==VK_LEFT||w==VK_RIGHT)a->click((a->selected+(w==VK_LEFT||w==VK_TAB&&GetKeyState(VK_SHIFT)<0?(alarm.mode?1:2):1))%(alarm.mode?2:3));
             else if(w==VK_UP||w==VK_DOWN)a->change(w==VK_UP?1:-1);
             else if(w==VK_BACK||w==VK_DELETE){a->first=-1;a->edit(0);schedule();}
             else{
                 if(w>=VK_NUMPAD0&&w<=VK_NUMPAD9)w=w-VK_NUMPAD0+'0';
                 if(w>='0'&&w<='9'){
                     int n=int(w-'0'),v=a->first<0?n:a->first*10+n;
-                    if(v>=60&&a->selected){a->first=n;a->edit(n);}
-                    else{a->edit(v);if(a->first<0)a->first=n;else{a->first=-1;a->selected=(a->selected+1)%3;}}
+                    if((v>=60&&a->selected)||(alarm.mode&&!a->selected&&v>=24)){a->first=n;a->edit(n);}
+                    else{a->edit(v);if(a->first<0)a->first=n;else{a->first=-1;a->selected=(a->selected+1)%(alarm.mode?2:3);}}
                     schedule();
                 }
             }return 0;}
@@ -157,12 +262,6 @@ struct Panel {
 };
 static void open(){
     if(window){ShowWindow(window,SW_RESTORE);SetForegroundWindow(window);return;}
-    static bool loaded=false;
-    if(!loaded){
-        DWORD seconds=0,n=4;
-        if(!RegGetValueW(HKEY_CURRENT_USER,Appearance::key,L"TimerSeconds",RRF_RT_REG_DWORD,nullptr,&seconds,&n)&&seconds&&seconds<360000)clock.set(seconds);
-        loaded=true;
-    }
     WNDCLASSW wc{};wc.hInstance=GetModuleHandleW(nullptr);wc.lpfnWndProc=Panel::proc;
     wc.lpszClassName=L"Oryn.Countdown";wc.hCursor=LoadCursor(nullptr,IDC_ARROW);wc.hIcon=orbitIcon();RegisterClassW(&wc);
     POINT pt;GetCursorPos(&pt);auto mon=MonitorFromPoint(pt,MONITOR_DEFAULTTONEAREST);UINT dpi=monitorDpi(mon);
@@ -173,11 +272,11 @@ static void open(){
     int w=b.right-b.left,h=b.bottom-b.top;
     HWND hwnd=CreateWindowExW(WS_EX_LAYERED|WS_EX_TOOLWINDOW|WS_EX_TOPMOST,wc.lpszClassName,L"Oryn Timer",style,(work.left+work.right-w)/2,(work.top+work.bottom-h)/2,w,h,nullptr,nullptr,wc.hInstance,a);
     if(!hwnd){delete a;return;}
-    a->owned=true;
+    a->owned=true;if(alarm.mode)a->selected=0;
     BOOL dark=TRUE;DwmSetWindowAttribute(hwnd,20,&dark,sizeof dark);
     if(pill)DestroyWindow(pill->h);
     Flow flow;flow.read();flow.place(hwnd);
-    a->material();
+    a->material(hwnd);
     if(a->p.motion&&flow.linked&&SetTimer(hwnd,7,10,nullptr)){
         a->opening=GetTickCount64();
         if(a->frosted)timerGlass.reveal(.88f,0);

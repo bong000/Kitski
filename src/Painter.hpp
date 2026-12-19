@@ -228,7 +228,7 @@ struct Painter {
             rt->PopAxisAlignedClip();
         }
         symbol(outline(key),x,y-10,.92f,c);
-        label(title,x,y+15,c);
+        label(title,x,y+15,c,key==L"SmartCapture"?104.f:90.f);
     }
     void center(const wstring& key,const wstring& title,float hover=0){
         if(key.empty()){

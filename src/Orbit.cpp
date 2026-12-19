@@ -154,6 +154,7 @@ static void action(int id){
     case Protocol::Mixer:case Protocol::Shortcuts:dismiss();QuickPanel::open(id==Protocol::Shortcuts);break;
     case Protocol::Customize:dismiss();appearanceWindow(true);break;
     case Protocol::Appearance:dismiss();appearanceWindow();break;
+    case Protocol::BaseCurrency:dismiss();pending=L"BaseCurrency\n0";launch(Protocol::Dispatch);break;
     case Protocol::Smart:case Protocol::Compress:{
         auto target=GetForegroundWindow();dismiss();
         pending=wstring(id==Protocol::Smart?L"Smart\n":L"Compress\n")+std::to_wstring((uintptr_t)target);launch(Protocol::Dispatch);break;
@@ -215,6 +216,7 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
         if(QuickPanel::captureHotkey(int(w)))return 0;
         if(w>=51&&w<=53){action(int(w));return 0;}
         if((w>=RING&&w<=LOOK)||w==Protocol::Capture||w==Protocol::LiveInk||(w==Protocol::Ruler||w==Protocol::Smart)||w==Protocol::Compress||w==Protocol::Translate)action((int)w);return 0;
+    case WM_TIMECHANGE:case WM_POWERBROADCAST:Countdown::syncTime();break;
     case WM_TIMER:
         if(w==Peek::motionId){Peek::tick();return 0;}
         if(w==Peek::releaseId){Peek::poll();return 0;}
@@ -339,6 +341,7 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE prev,LPSTR cmd,int show){
     DWORD prefSize=sizeof selectionHints;
     RegGetValueW(HKEY_CURRENT_USER,History::pref,L"ArabicSelection",RRF_RT_REG_DWORD,nullptr,&selectionHints,&prefSize);
     Keys::start();
+    Countdown::restore();
     dragEvents=SetWinEventHook(EVENT_SYSTEM_DRAGDROPSTART,EVENT_SYSTEM_DRAGDROPEND,nullptr,
                               dragEvent,0,0,WINEVENT_OUTOFCONTEXT|WINEVENT_SKIPOWNPROCESS);
     scheduleDrag();

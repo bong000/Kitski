@@ -2,6 +2,15 @@
 
 [Download the latest installer](https://github.com/bong000/Oryn/releases/latest/download/Oryn-Setup.exe)
 
+## [0.4.0](https://github.com/bong000/Oryn/releases/tag/v0.4.0)
+
+- Type `15% of 840` or `convert five miles into kilometers` in Search. Press **Enter** to copy the result.
+- Convert currencies by name, symbol, country, or code. Choose **Settings > Base currency** for prices you select on screen.
+- Use **Smart Capture** to copy a table into a spreadsheet, calculate an expression, or copy a clean link from a screenshot.
+- Open **Extract** with images or PDFs selected. Scan a page, make a PDF searchable, or save text from multiple files at once.
+- Set a one-time or repeating alarm in Timer. Try `alarm 9am weekdays for Standup` in Search.
+- Choose **Report a problem** in the tray menu to open a GitHub issue.
+
 ## [0.3.0](https://github.com/bong000/Oryn/releases/tag/v0.3.0)
 
 - Save browser links to Shelf, clip selected text to Notes, copy a clean URL, or download video or audio to a folder you choose.

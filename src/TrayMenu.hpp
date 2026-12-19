@@ -44,6 +44,7 @@ static HMENU build(int page){
         break;
     case Settings:
         add(Protocol::Customize,L"Customize home ring");add(Protocol::Appearance,L"Appearance");add(Protocol::Shortcuts,L"Shortcuts");
+        add(Protocol::BaseCurrency,L"Base currency");
         group(Documents,L"Document converter");
         add(Protocol::Packs,L"Languages and components");divider();
         toggle(Protocol::BrowserRing,L"Browser ring",browserRingEnabled!=0);

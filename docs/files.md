@@ -50,6 +50,31 @@ that lasts until you close the window. Select the same button to switch back.
 - Clear the shelf to forget the paths without deleting your original files.
   **Rename** changes the originals.
 
+## Scan documents and extract text
+
+Select an image or PDF in File Explorer and open **Extract** on the ring.
+
+| Selection | Extract actions |
+| --- | --- |
+| One image | Copy text, Table, Scan page, Read QR |
+| Multiple images | Batch OCR, Scan page |
+| One PDF | Save text, Table, Searchable, Page grid |
+| Multiple PDFs | Batch OCR, Searchable, Page grid |
+
+For a mix of images and PDFs, select the files and search for **Batch OCR**.
+
+You can also find these actions in Search:
+
+| Action | What you get |
+| --- | --- |
+| Scan document | A grayscale PDF for each photo. Oryn finds the edges of the page, corrects perspective, and evens out shadows. Photograph the whole sheet against a darker surface. |
+| Searchable PDF | A PDF copy with an invisible text layer on scanned pages. Open the copy and press **Ctrl+F** to find a word. Oryn skips pages that already contain text. |
+| Batch OCR | One text file from the selected images and PDFs, in selection order. Oryn reads existing PDF text directly and recognizes scanned pages locally. |
+| Extract table | Tab-separated cells you can [paste into a spreadsheet](screen.md#paste-a-table-into-a-spreadsheet). |
+
+For a searchable copy of a photo, run **Scan document**, save the PDF,
+then select it and run **Searchable PDF**.
+
 ## Rename files
 
 1. Select one or more files, then search for **Rename files**.

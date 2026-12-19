@@ -26,7 +26,7 @@ static Str stringValue(const Obj& o,int n){
     HSTRING s=nullptr;call(o,n,&s);Str value=WindowsGetStringRawBuffer(s,nullptr);WindowsDeleteString(s);return value;
 }
 struct Readout {Str body;vector<Rect> boxes;};
-static Readout recognize(Pic src){
+static Readout recognize(Pic src,bool splitColumns=false){
     auto factory=activation(L"Windows.Media.Ocr.OcrEngine",L"{5BFFA85A-3384-3540-9940-699120D428A8}");
     auto engine=get(factory,10);require(bool(engine),L"Install an OCR language in Windows language settings.");
     UINT maxEdge=0;call(factory,6,&maxEdge);
@@ -50,27 +50,56 @@ static Readout recognize(Pic src){
     Readout out;
     for(UINT i=0;i<n;i++){
         Obj line;call(lines,6,i,line.GetAddressOf());auto s=stringValue(line,7);
-        if(!out.body.empty())out.body+=L"\r\n";out.body+=s;
+        auto append=[&](const Str& value,Rect bounds){
+            if(value.empty())return;
+            if(!out.body.empty())out.body+=L"\r\n";
+            out.body+=value;out.boxes.push_back(bounds);
+        };
+        Str cell;
 
         auto words=get(line,6);UINT count=0;call(words,7,&count);
         Rect box;
         for(UINT j=0;j<count;j++){
             Obj word;call(words,6,j,word.GetAddressOf());RectF f;call(word,6,&f);
             Rect b(int(f.X/scale),int(f.Y/scale),int(ceil(f.Width/scale)),int(ceil(f.Height/scale)));
-            if(!j)box=b;else Rect::Union(box,box,b);
+            if(splitColumns){
+                if(j&&b.X-box.GetRight()>max(6,max(b.Height,box.Height))){
+                    append(cell,box);cell.clear();
+                }
+                if(cell.empty())box=b;
+                else{cell+=L' ';Rect::Union(box,box,b);}
+                cell+=stringValue(word,7);
+            }else if(!j)box=b;else Rect::Union(box,box,b);
         }
-        out.boxes.push_back(box);
+        append(cell.empty()?s:cell,box);
     }
     return out;
 }
 #include "Paddle.hpp"
-static Readout read(Pic pic){
-    try{auto result=paddle(pic);if(!result.body.empty())return result;}catch(...){}
-    return std::async(std::launch::async,[pic]{
-        require(SUCCEEDED(RoInitialize(RO_INIT_MULTITHREADED)),L"OCR initialization failed.");
-        struct Cleanup{~Cleanup(){RoUninitialize();}} done;
-        return recognize(pic);
-    }).get();
+static bool sparseOCR(const Readout& result){
+    // An implausibly short transcription of a wide line can indicate
+    // partial recognition. Avoid replacing other scripts with English.
+    if(result.body.empty())return true;
+    if(any_of(result.body.begin(),result.body.end(),[](wchar_t c){return c>=0x370;}))return false;
+    double spans=0;
+    for(auto b:result.boxes)spans+=double(b.Width)/max(1,b.Height);
+    return spans>10&&result.body.size()<spans*.95;
+}
+static Readout read(Pic pic,DWORD* status=nullptr,size_t* peak=nullptr,bool cache=true,bool* checked=nullptr,bool splitColumns=false){
+    Readout result;
+    try{result=paddle(pic,status,peak,nullptr,cache);}catch(...){}
+    if(!sparseOCR(result))return result;
+    if(checked)*checked=true;
+    try{
+        auto alternative=std::async(std::launch::async,[pic,splitColumns]{
+            require(SUCCEEDED(RoInitialize(RO_INIT_MULTITHREADED)),L"OCR initialization failed.");
+            struct Cleanup{~Cleanup(){RoUninitialize();}} done;
+            return recognize(pic,splitColumns);
+        }).get();
+        auto letters=[](const Str& s){return count_if(s.begin(),s.end(),[](wchar_t c){return iswalnum(c);});};
+        if(result.body.empty()||letters(alternative.body)>letters(result.body)*1.25+3)return alternative;
+    }catch(...){if(result.body.empty())throw;}
+    return result;
 }
 static void copyOCR(HWND h,Pic pic){
     auto body=read(pic).body;require(!body.empty(),L"No text recognized.");copyText(h,body);

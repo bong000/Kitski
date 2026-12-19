@@ -15,5 +15,5 @@ enum Command : int {Ring=1,Shelf=2,Look=3,Drag=4,Browse=5,Tools=6,Quit=7,Pause=8
     Ruler=19,Smart=20,CleanLinks=23,Compress=24,Packs=25,Translate=26,
     SelectionHints=27,Appearance=28,Customize=29,
     ReadScreen=30,ReadQR=31,Present=33,Magnify=34,Spotlight=35,Laser=36,Board=37,FadeInk=38,Record=39,StopRecording=40,
-    Music=49,Notes=50,Peek=51,Mixer=52,PinPeek=53,Shortcuts=54,BrowserRing=55,HistoryTest=91};
+    Music=49,Notes=50,Peek=51,Mixer=52,PinPeek=53,Shortcuts=54,BrowserRing=55,BaseCurrency=56,HistoryTest=91};
 }

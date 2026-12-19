@@ -19,6 +19,18 @@ struct FakeVolume final: ISimpleAudioVolume{
 };
 int main(){
     OleInitialize(nullptr);
+    {
+        using Countdown::parse;
+        if(parse(L"remind me in 5 minutes").seconds!=300||parse(L"timer 1h30m").seconds!=5400||
+           parse(L"timer 0s")||parse(L"timer 100h")||parse(L"alarm 24:00")||parse(L"alarm 7:60"))return 81;
+        auto wake=parse(L"wake me up at 8am");
+        auto later=parse(L"alarm 7:30 tomorrow");
+        auto daily=parse(L"alarm 7:15 pm weekdays for Dinner");
+        if(!wake||wake.spec.minutes!=480||!later||later.spec.minutes!=450||later.spec.due<=time(nullptr)||
+           !daily||daily.spec.minutes!=1155||daily.spec.repeat!=2||daily.spec.label!=L"Dinner")return 82;
+        tm local{};localtime_s(&local,&daily.spec.due);
+        if(local.tm_wday==0||local.tm_wday==6)return 83;
+    }
     // A tightly grouped stack must not change width or spacing between tools.
     for(float scale:{1.f,1.25f,1.5f,2.f})for(bool right:{false,true}){
         RECT work{-1920,-48,0,1032};

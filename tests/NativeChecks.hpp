@@ -23,6 +23,18 @@ static int checks(bool office){
         DWORD rc=99;size_t peak=0;auto startOCR=GetTickCount64();
         auto recognized=Vision::paddle(slide,&rc,&peak);
         log<<"Paddle "<<rc<<" "<<utf8(recognized.body)<<" peak KiB "<<peak/1024<<" time ms "<<GetTickCount64()-startOCR<<endl;
+        require(!rc&&recognized.body.find(L"123456789")!=Str::npos,L"OCR digits");
+        require(Vision::sparseOCR({L"ab",{{0,0,640,24}}})&&
+                !Vision::sparseOCR({L"\u0639\u0631\u0628\u064a",{{0,0,640,24}}})&&
+                !Vision::sparseOCR(recognized),L"OCR fallback selection");
+        auto tilted=canvas(840,135);
+        {
+            Graphics g(tilted.get());g.Clear(Color::White);
+            g.TranslateTransform(10,30);g.RotateTransform(-1.5f);
+            text(g,L"Please keep your ticket until the end of the journey.",{0,0,810,70},24,Color::Black);
+        }
+        auto repeat=Vision::paddle(tilted,&rc);
+        require(!rc&&repeat.body.find(L"keep your ticket")!=Str::npos,L"OCR tilted line");
         if(fs::exists(home/L"ocr/arabic_pp-ocrv5_mobile_rec.onnx")){
         auto arabic=canvas(700,128);
         {Graphics g(arabic.get());g.Clear(Color::White);text(g,L"\u0645\u0631\u062d\u0628\u0627 \u0628\u0627\u0644\u0639\u0627\u0644\u0645",{10,10,670,105},48,Color::Black);}

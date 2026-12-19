@@ -8,6 +8,7 @@ using Files=vector<Str>;
 #include "Smart.hpp"
 #include "Selected.hpp"
 #include "BrowserPage.hpp"
+#include "SmartCapture.hpp"
 static HWND host,receiver;
 static int active=0;
 static bool computing=false;
@@ -24,6 +25,11 @@ static void dispatch(int command,Str payload){
     if(command==Protocol::Dispatch){
         auto fields=split(payload,L'\n');if(fields.size()<2)return;
         op=fields[0];target=(HWND)(uintptr_t)wcstoull(fields[1].c_str(),nullptr,10);for(size_t i=2;i<fields.size();i++)if(!fields[i].empty())paths.emplace_back(fields[i]);
+    }
+    if(op==L"BaseCurrency"){Insight::configure();return;}
+    if(op==L"SmartCapture"||op==L"TableCapture"){
+        require(!computing,L"Another conversion is in progress.");
+        Capture c;c.afterSelection=op==L"SmartCapture"?122:118;c.start();return;
     }
     if(op==L"OpenLook"){dispatch(Protocol::Look,{});return;}
     if(op==L"WebSave"||op==L"WebNote"||op==L"WebCopy"){BrowserPage::run(op,target,receiver);return;}
@@ -108,6 +114,24 @@ static void dispatch(int command,Str payload){
         return;
     }
     if(paths.empty())return;
+    if(op==L"OCR"&&paths.size()>1)op=L"BatchOCR";
+    if(op==L"TableFile"||op==L"ScanDocument"||op==L"BatchOCR"||op==L"Searchable"){
+        require(!computing,L"Another conversion is in progress.");
+        for(auto& p:paths){
+            auto type=matchesType(p);
+            require((type==L"Images"&&op!=L"Searchable")||(type==L"PDF"&&op!=L"ScanDocument"),L"Choose a compatible image or PDF.");
+        }
+        if(op==L"TableFile"){
+            require(paths.size()==1,L"Choose one table at a time.");
+            auto f=paths.front();
+            if(matchesType(f)==L"PDF"){
+                PDF::Doc doc(f);int count=doc.count();
+                int n=count>1?int(number(Prompt().ask(L"Table page",L"1"),1,count)):1;
+                smartSelection(receiver,doc.render(n-1,2000),true);
+            }else smartSelection(receiver,load(f),true);
+            return;
+        }
+    }
     auto f=paths[0];auto parent=f.parent_path();auto name=f.filename().wstring();
     if(op==L"Compare"){Compare().start(paths);return;}
     if(op==L"PasteFile"){smartPaste(receiver,target,f);return;}

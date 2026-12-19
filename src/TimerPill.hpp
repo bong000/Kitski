@@ -43,19 +43,28 @@ struct Pill {
         MONITORINFO mi{sizeof mi};GetMonitorInfoW(mon,&mi);work=mi.rcWork;
         scale=monitorDpi(mon)/96.f;
     }
+    ULONGLONG ringing=0;
+    bool finished()const{return !notes&&clock.state==Clock::Finished;}
+    void alert(){
+        dropped=false;setHover(true);
+        if(p.motion){ringing=GetTickCount64();SetTimer(h,3,16,nullptr);}
+        refresh();
+    }
     bool draw(){
         auto left=clock.remaining(GetTickCount64());
         int seconds=int((left+999)/1000);
         wchar_t time[12];
         if(seconds>=3600)swprintf(time,12,L"%d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60);
         else swprintf(time,12,L"%02d:%02d",seconds/60,seconds%60);
-        constexpr float compact=DockMotion::expanded-sizeDip;
+        bool wide=!notes&&(finished()||!alarm.label.empty());
+        float full=wide?254:DockMotion::expanded;
+        float compact=full-sizeDip;
         // Crop the same small bitmap throughout hover, including both endpoints.
         float height=sizeDip;
         float dpi=drag?dragScale:scale;
-        int side=int((drag?disc:DockMotion::expanded)*dpi+.5f);
+        int side=int((drag?disc:full)*dpi+.5f);
         if(!p.surface(side,drag?side:int(height*dpi+.5f)))return false;
-        visibleWidth=drag?side:int(DockMotion::span(expand)*dpi+.5f);
+        visibleWidth=drag?side:int((sizeDip+compact*DockMotion::ease(expand))*dpi+.5f);
         float width=visibleWidth/dpi;
         auto r=p.rt.Get();r->BeginDraw();r->SetTransform(Matrix3x2F::Scale(dpi,dpi));r->Clear(ColorF(0,0));
         auto body=RoundedRect(RectF(right?0:-20,0,right?width+20:width,height),15,15);
@@ -111,9 +120,17 @@ struct Pill {
             }
         }
         auto line=[&](float a,float b,float c,float d){r->DrawLine(Point2F(x+a,b),Point2F(x+c,d),p.color(accent),1.65f,p.stroke.Get());};
-        if(paused){line(-2,17.5,-2,22.5);line(2,17.5,2,22.5);}
-        if(done){line(-4,20,-1,23);line(-1,23,4,17);}
-        if(!paused&&!done){
+        if(alarm.mode||done){
+            float swing=ringing?float(GetTickCount64()-ringing)/1150:1;
+            float angle=swing<1?24*sinf(swing*26)*(1-swing):0;
+            D2D1_MATRIX_3X2_F savedTransform;r->GetTransform(&savedTransform);
+            r->SetTransform(Matrix3x2F::Rotation(angle,Point2F(x,17))*savedTransform);
+            line(-4,22,4,22);line(-4,22,-3,20);line(4,22,3,20);
+            line(-3,20,-3,18);line(3,20,3,18);
+            line(-3,18,-1,16);line(3,18,1,16);line(-1,16,1,16);line(-.6f,24,.6f,24);
+            r->SetTransform(savedTransform);
+        }else if(paused){line(-2,17.5,-2,22.5);line(2,17.5,2,22.5);}
+        if(!paused&&!done&&!alarm.mode){
             auto hands=p.color(p.ink);
             auto hand=[&](unsigned period,float length){
                 auto tip=handOffset(clock.duration,left,period,length);
@@ -126,7 +143,15 @@ struct Pill {
             float fade=DockMotion::labelOpacity(expand);
             float offset=right?sizeDip:width-sizeDip-compact+10;
             r->SetTransform(Matrix3x2F::Scale(scale,scale));
-            r->DrawText(time,UINT32(wcslen(time)),font.Get(),RectF(offset,0,offset+compact-11,height),p.color(done||paused?accent:p.ink,fade));
+            wstring label=alarm.mode?alarm.timeText():wstring(time);
+            if(done)label=alarm.label.empty()?L"Time\u2019s up":alarm.label;
+            else if(!alarm.label.empty())label+=L"   "+alarm.label;
+            r->DrawText(label.data(),UINT32(label.size()),font.Get(),RectF(offset,0,offset+compact-(done?92:11),height),p.color(done||paused?accent:p.ink,fade),D2D1_DRAW_TEXT_OPTIONS_CLIP);
+            if(done){
+                p.scale=scale;
+                p.symbol(snoozeIcon,offset+compact-70,18,.81f,p.ink,fade);
+                p.symbol(checkMark,offset+compact-32,18,.84f,accent,fade);
+            }
         }
         return SUCCEEDED(p.end());
     }
@@ -202,6 +227,16 @@ struct Pill {
         POINT pt;GetCursorPos(&pt);
         switch(msg){
         case WM_TIMER:
+            if(w==3){
+                if(!a->finished()||GetTickCount64()-a->ringing>=1150){KillTimer(h,3);a->ringing=0;}
+                a->refresh();return 0;
+            }
+            if(w==4){
+                KillTimer(h,4);RECT rect{};GetWindowRect(h,&rect);
+                if(!a->finished()&&!PtInRect(&rect,pt))a->setHover(false);
+                else{TRACKMOUSEEVENT ev{sizeof ev,TME_LEAVE,h,0};TrackMouseEvent(&ev);}
+                return 0;
+            }
             if(w==1){if(a->drag)a->refresh();else a->present();}
             if(w==2){
                 auto elapsed=std::chrono::steady_clock::now()-a->hoverStart;
@@ -219,7 +254,7 @@ struct Pill {
             }
             if(!a->landing&&!a->dropped&&!a->hover){a->setHover(true);TRACKMOUSEEVENT e{sizeof e,TME_LEAVE,h,0};TrackMouseEvent(&e);}
             return 0;
-        case WM_MOUSELEAVE:a->dropped=false;a->setHover(false);return 0;
+        case WM_MOUSELEAVE:a->dropped=false;if(!a->finished())a->setHover(false);return 0;
         case WM_LBUTTONDOWN:a->dropped=false;a->press=pt;a->down=true;a->drag=false;SetCapture(h);return 0;
         case WM_CAPTURECHANGED:
             if(a->drag)a->land(pt,false);
@@ -230,6 +265,14 @@ struct Pill {
                 a->land(pt,true);ReleaseCapture();
             }else{
                 a->down=false;ReleaseCapture();
+                if(a->finished()&&a->expand>.9f){
+                    int x=int(GET_X_LPARAM(l)/a->scale)-(a->right?0:10);
+                    if(x>=164&&x<241){
+                        resolve(x<203);
+                        if(clock.state==Clock::Ready){DestroyWindow(h);return 0;}
+                        a->setHover(false);schedule();return 0;
+                    }
+                }
                 if(a->notes)Flow::publish(host,pt);
                 PostMessageW(host,CONTROL,a->notes?NOTES:COUNTDOWN,0);
             }
@@ -238,15 +281,24 @@ struct Pill {
             HMENU menu=CreatePopupMenu();
             if(a->notes)AppendMenuW(menu,0,2,L"Open notes");
             else{
-            AppendMenuW(menu,clock.duration?0:MF_GRAYED,1,clock.state==Clock::Running?L"Pause":clock.state==Clock::Paused?L"Resume":clock.state==Clock::Ready?L"Start":L"Start again");
+            if(a->finished()){
+                AppendMenuW(menu,0,5,L"Snooze 5 minutes");AppendMenuW(menu,0,6,L"Dismiss");
+            }else if(alarm.mode)AppendMenuW(menu,0,7,alarm.due?L"Cancel alarm":L"Set alarm");
+            else AppendMenuW(menu,clock.duration?0:MF_GRAYED,1,clock.state==Clock::Running?L"Pause":clock.state==Clock::Paused?L"Resume":clock.state==Clock::Ready?L"Start":L"Start again");
             AppendMenuW(menu,0,2,L"Open timer");}AppendMenuW(menu,0,3,L"Hide pill");
             SetForegroundWindow(host);
             int id=OrynMenu::show(menu,host,pt);
             DestroyMenu(menu);
             if(!IsWindow(h)||GetWindowLongPtrW(h,GWLP_USERDATA)!=(LONG_PTR)a)return 0;
+            if(id==5||id==6||id==7){
+                if(id==7){if(alarm.due)clear();else arm(alarm.next(time(nullptr)));}
+                else resolve(id==5);
+                if(clock.state==Clock::Ready){DestroyWindow(h);return 0;}
+                a->setHover(false);schedule();return 0;
+            }
             if(id==1){clock.toggle(GetTickCount64());schedule();}
             if(id==2)PostMessageW(host,CONTROL,a->notes?NOTES:COUNTDOWN,0);
-            if(id==3){if(a->onHide)a->onHide();DestroyWindow(h);}
+            if(id==3){if(a->finished())resolve(false);if(a->onHide)a->onHide();DestroyWindow(h);}
             return 0;}
         case WM_DPICHANGED:case WM_DISPLAYCHANGE:case WM_SETTINGCHANGE:case WM_THEMECHANGED:{
             if(a->drag||a->landing&&msg==WM_DPICHANGED)return 0;
@@ -274,7 +326,7 @@ static bool dock(HWND panel,const wchar_t* noteTitle=nullptr,void(*hide)()=nullp
     if(!a->p.init()||FAILED(a->p.dw->CreateTextFormat(L"Segoe UI",nullptr,DWRITE_FONT_WEIGHT_SEMI_BOLD,
         DWRITE_FONT_STYLE_NORMAL,DWRITE_FONT_STRETCH_NORMAL,14.f,L"en-us",&a->font)))return false;
     a->font->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-    if(notes){DWRITE_TRIMMING trim{DWRITE_TRIMMING_GRANULARITY_CHARACTER,0,0};a->font->SetTrimming(&trim,a->p.ellipsis.Get());}
+    {DWRITE_TRIMMING trim{DWRITE_TRIMMING_GRANULARITY_CHARACTER,0,0};a->font->SetTrimming(&trim,a->p.ellipsis.Get());}
     a->font->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
     a->font->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
     DWORD pos=0,n=4;
@@ -299,5 +351,6 @@ static bool dock(HWND panel,const wchar_t* noteTitle=nullptr,void(*hide)()=nullp
     if(tab->p.motion&&DockMotion::begin(h,1))tab->start=DockMotion::now();
     if(!tab->present()){DestroyWindow(h);return false;}
     SetWindowPos(h,HWND_TOPMOST,0,0,0,0,SWP_NOSIZE|SWP_NOMOVE|SWP_NOACTIVATE|SWP_SHOWWINDOW);
-    if(panel)DestroyWindow(panel);return true;
+    if(panel)DestroyWindow(panel);
+    if(!notes&&tab->finished())tab->alert();return true;
 }

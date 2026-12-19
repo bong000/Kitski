@@ -285,7 +285,7 @@ static vector<Str> formats(Str kind){
     if(kind==L"Images")return {L"PNG",L"JPG",L"WebP",L"AVIF",L"TIFF",L"BMP",L"PDF"};
     if(kind==L"Video")return {L"MP4",L"MOV",L"GIF",L"MP3",L"WAV",L"M4A"};
     if(kind==L"Audio")return {L"MP3",L"WAV",L"M4A",L"FLAC"};
-    if(kind==L"PDF")return {L"PNG",L"JPG",L"Text"};
+    if(kind==L"PDF")return {L"PNG",L"JPG",L"Text",L"Searchable"};
     if(kind==L"Office")return {L"PDF"};
     return {};
 }
@@ -341,6 +341,7 @@ static Str suffix(Str type,Str op){
     return L".pdf";
 }
 #include "Cutout.hpp"
+#include "DocumentOCR.hpp"
 struct Conversion{
     map<Path,PDF::Stamp> stamps;map<Path,Path> prepared;
     CropPlan framing;GifOptions gif;
@@ -354,7 +355,9 @@ struct Conversion{
     }
     void processPDF(Path f){
         PDF::Doc doc(prepared.count(f)?prepared[f]:f);
-        if(op==L"Contact"){
+        if(op==L"Searchable"){
+            DocumentOCR::searchable(doc,stage(f,L".pdf",L"Searchable"));
+        }else if(op==L"Contact"){
             // Limit a sheet to twelve pages so even large PDFs use bounded memory.
             for(int start=0;start<doc.count();start+=12){
                 int n=min(12,doc.count()-start),cols=min(3,n);
@@ -398,7 +401,15 @@ struct Conversion{
         }
     }
     void process(){
+        if(op==L"BatchOCR"){
+            DocumentOCR::batch(files,stage(files.front(),L".txt",L"Extracted text"),current);return;
+        }
         for(auto& f:files){
+            if(op==L"ScanDocument"){
+                checkpoint();
+                PDF::Doc page;auto image=Paper::clean(load(f));
+                page.insert(image);page.save(stage(f,L".pdf",L"Scan"));current++;continue;
+            }
             checkpoint();Str type=matchesType(f);
             if(op==L"Crop"){
                 if(type==L"Images")savePic(framing.image(load(f,true)),stage(f,L".png"));

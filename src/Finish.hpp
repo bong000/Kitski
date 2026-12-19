@@ -53,7 +53,7 @@ void panelEdge(D2D1_RECT_F rect,int radius,float opacity=1,int fixedHeight=0){
 #pragma GCC optimize("O3")
 #endif
 // Computed once on open. The Windows compositor supplies the live blur.
-void prepare(const DWORD* source=nullptr,float tilt=.54f,bool gridOnly=false){
+void prepare(const DWORD* source=nullptr,float tilt=.54f,bool gridOnly=false,bool live=false){
     if(opaque||finish)return;
     bool lens=look.style==Appearance::Liquid;
     bool grain=look.style==Appearance::Acrylic||look.style==Appearance::Frost;
@@ -151,6 +151,8 @@ void prepare(const DWORD* source=nullptr,float tilt=.54f,bool gridOnly=false){
                 };
                 // Fade with the actual adaptive tint, including on bright pages.
                 float weight=(.38f+.17f*s*s+.11f*s*s*s*s)*(1-alpha);
+                // On long-lived panels let the compositor update the centre.
+                if(live)weight*=s*s*s*s*s*s;
                 over(channel(16),channel(8),channel(0),weight);
             }
             // Broad, off-axis reflection across the dome. Its gradient
@@ -196,7 +198,7 @@ void prepare(const DWORD* source=nullptr,float tilt=.54f,bool gridOnly=false){
 #pragma GCC pop_options
 #endif
 // Liquid only: sample once before showing, retain only the low-pass grid and rim until dismissal.
-void refract(POINT at,float tilt,bool gridOnly=false){
+void refract(POINT at,float tilt,bool gridOnly=false,bool live=false){
     BITMAPINFO info={};auto& h=info.bmiHeader;
     h.biSize=sizeof h;h.biWidth=360;h.biHeight=-360;h.biPlanes=1;h.biBitCount=32;
     HDC screen=GetDC(nullptr),temp=CreateCompatibleDC(screen);void* src=nullptr;
@@ -204,7 +206,7 @@ void refract(POINT at,float tilt,bool gridOnly=false){
     if(sample&&temp&&screen){
         auto old=SelectObject(temp,sample);
         bool ok=StretchBlt(temp,0,0,360,360,screen,at.x,at.y,side,rows,SRCCOPY);
-        GdiFlush();prepare(ok?(DWORD*)src:nullptr,tilt,gridOnly);
+        GdiFlush();prepare(ok?(DWORD*)src:nullptr,tilt,gridOnly,live);
         SelectObject(temp,old);
     }else prepare();
     if(sample)DeleteObject(sample);

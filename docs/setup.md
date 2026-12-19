@@ -41,7 +41,7 @@ Click the tray icon or use the ring shortcut. The default home ring starts with
 **Notes** at the top. Clockwise, the other slots are **Capture**, **Annotate**,
 **Shelf**, **Clipboard**, **Music**, **Translate**, and **Tools**.
 
-- Press **1** through **8** to run a slot, starting at the top. You can also
+- Press **Ctrl+1** through **Ctrl+8** to run a slot, starting at the top. You can also
   use the arrow keys and press **Enter**.
 - Start typing to search. To browse all commands, select the center
   magnifying glass, scroll over it, or press **Ctrl+K**.
@@ -58,6 +58,70 @@ Compress, Crop, and Sign. The submenu skips tools already on the main ring.
 You can find every tool in Search.
 
 In a browser, use the [browser ring](files.md#save-a-page-or-selection) to save a link, copy a clean URL, save video or audio, or clip text to Notes. To keep your home layout in browsers, turn off **Settings > Browser ring** in the tray menu.
+
+## Calculate in Search
+
+Open the ring and type or paste an expression, such as `12*8`.
+The number row and numeric keypad both start Search.
+
+Click the answer or press **Enter** to copy the number and close Search.
+Press **Ctrl+C** to copy and keep Search open. Type `ans` to use the last
+copied result in another calculation. Oryn remembers it until you quit.
+
+| Try | Result |
+| --- | --- |
+| `1250 * 1.15` | 1,437.5 |
+| `15% of 840` | 126 |
+| `20% off 90` | 72 |
+| `200 + 15%` | 230 |
+| `sqrt(144) + 2^3` | 20 |
+| `180 cm in ft` | Decimal feet and the nearest whole inch |
+| `2 GiB in MB` | 2,147.483648 MB |
+| `32 F to C` | 0 degrees Celsius |
+| `255 to hex` | 0xFF |
+| `100 USD to GBP` | Pounds and the exchange rate date |
+
+You can also ask a question or spell out a calculation:
+
+| Try | Result |
+| --- | --- |
+| `How many feet are in 180 cm?` | 5 ft 11 in, rounded to the nearest inch |
+| `5 feet 11 inches to cm` | 180.34 cm |
+| `1h 30m in minutes` | 90 min |
+| `What percent of 200 is 40?` | 20% |
+| `square root of 144` | 12 |
+| `twenty five plus seven` | 32 |
+
+As you type, Search suggests a completion in lighter text. Press **Tab**
+or **Right arrow** to accept it. For example, `180 cm in f` suggests
+feet, while `20 c in f` suggests Fahrenheit. If several units match,
+use the arrow keys and press **Enter** to select one.
+
+Use a period for decimals. You can group thousands with commas.
+Search supports parentheses, powers, factorials, `mod`, `pi`, `e`, `abs`,
+`round`, `floor`, `ceil`, `sqrt`, `cbrt`, `exp`, `ln`, `log` (base 10),
+and `log2`. Use radians for `sin`, `cos`, and `tan`, or add a degree sign.
+Convert length, weight, temperature, time, speed, area, angle, energy,
+storage, and volume with `in` or `to`. Cups and gallons use US measures.
+
+You can use a currency name, country, symbol, or code. Try
+`100 USD in Pakistani`, `100 dollars to Pakistan`, or `$100 to PKR`.
+If you type `rupees`, select the country from the list.
+
+Oryn uses [European Central Bank reference rates](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html)
+for supported pairs and [Frankfurter](https://frankfurter.dev/) for other
+currencies, including the Pakistani rupee. The date below the answer shows
+the older of the two rates when the dates differ.
+
+Oryn downloads each rate table on first use and refreshes it on demand
+after 24 hours. Your expression stays on your PC. Offline conversions
+use the last saved table.
+
+To change your base currency, search for **Base currency** or open
+**Settings > Base currency** from the tray. Enter a currency name or
+code such as `PKR`. Oryn starts with the currency from your Windows
+region. Type a price such as `GBP 25` in Search or select it with
+[Smart Capture](screen.md#use-smart-capture) to convert it.
 
 ## Customize the home ring
 

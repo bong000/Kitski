@@ -8,7 +8,7 @@ turns visible characters into text you can edit.
 | Source | Action |
 | --- | --- |
 | Text on the screen | Search for **Copy text from screen** and drag across the text. In Capture, select a region and press **O**. |
-| Image file | Select the file, open the ring, and search for **Extract image text**. |
+| Image file | Select the file and choose **Extract > Copy text** on the ring. |
 | Copied screenshot | Open **Smart Paste > Paste recognized text** in the destination app. |
 | PDF page | In **Quick Look**, select **Copy text**. Oryn uses embedded text when available and otherwise tries OCR. |
 | PDF with selectable text | Use **Extract PDF text** for a text file. |
@@ -57,7 +57,7 @@ save the text in its history.
 
 - **From the screen:** Search for **Scan QR code**, then select the code.
   In Capture, select the code and press **Q**.
-- **From a file:** Select the image and search for **Read QR from image**.
+- **From a file:** Select the image and choose **Extract > Read QR**.
 - **From the clipboard:** Copy the image and select **Smart Paste > Copy QR contents**.
 - **From text:** Copy text or a URL and search for **Create QR code**.
   You can also select **Make QR** in Smart Paste.
