@@ -4,6 +4,7 @@ param(
     [string[]]$Profile = @('native','older','budget','potato'),
     [switch]$Quick,
     [switch]$Tools,
+    [switch]$CheckView,
     [switch]$BuildOnly,
     [switch]$NoBuild
 )
@@ -14,11 +15,27 @@ try {
     if (!$NoBuild) {
         windres assets/Oryn.rc -O coff -o checks/bench/icon.o
         if ($LASTEXITCODE) {throw 'Cannot compile icon'}
-        g++ -mwindows -o checks/Oryn.Benchmark.exe tests/Benchmark.cpp -Isrc -Itests -std=c++17 -Os -s -static checks/bench/icon.o -lgdiplus -lwinmm -lcrypt32 -lwindowscodecs -ld2d1 -ldwrite -lcomdlg32 -lruntimeobject -ldwmapi -lole32 -loleaut32 -luuid -lshlwapi -lshell32 -lgdi32 -luser32 -ladvapi32 -lpsapi
+        $qr = foreach ($part in 'quirc','identify','decode','version_db') {
+            $obj="checks/bench/$part.o"
+            gcc -std=c11 -O2 -c "vendor/qr/$part.c" -o $obj
+            if ($LASTEXITCODE) {throw "Cannot compile $part"}
+            $obj
+        }
+        $links=@('vendor/qr/qrcodegen.cpp')+$qr+@('checks/bench/icon.o')+(
+            '-lruntimeobject -lcrypt32 -ldwrite -ld2d1 -lgdiplus -lmfplay -lmfplat -lmfuuid -lwindowscodecs -lbcrypt -lcomctl32 -lcomdlg32 -ldwmapi -lole32 -loleaut32 -luuid -lshlwapi -lshell32 -lgdi32 -luser32 -lpsapi -lwinmm -ladvapi32' -split ' ')
+        g++ -std=c++17 -Os -Isrc -Itests -c tests/Benchmark.cpp -o checks/bench/engine.o
+        if ($LASTEXITCODE) {throw 'Cannot compile ring tests'}
+        g++ -Isrc -Itests -std=c++17 -Os -s -mwindows -static -o checks/Oryn.Benchmark.exe tests/BenchmarkUI.cpp checks/bench/engine.o @links
         if ($LASTEXITCODE) {throw 'Cannot compile benchmark'}
+        if ($CheckView) {
+            g++ -Isrc -Itests -std=c++17 -Os -s -static -o checks/bench/TestView.exe tests/BenchmarkViewTest.cpp checks/bench/engine.o @links
+            if ($LASTEXITCODE) {throw 'Cannot compile view tests'}
+            & .\checks\bench\TestView.exe
+            if ($LASTEXITCODE) {throw "View checks failed: $LASTEXITCODE"}
+        }
         if ($Tools) {
             if (!(Test-Path release/pdfium.dll)) {throw 'Run .\build.ps1 first for the tools suite.'}
-            g++ -Isrc -Itests -std=c++17 -Os -s -mwindows -static -o checks/ToolBench.exe tests/ToolBench.cpp vendor\qr\qrcodegen.cpp release/quirc.o release/identify.o release/decode.o release/version_db.o checks/bench/icon.o -lruntimeobject -lcrypt32 -ldwrite -ld2d1 -lgdiplus -lmfplay -lmfplat -lmfuuid -lwindowscodecs -lbcrypt -lcomctl32 -lcomdlg32 -ldwmapi -lole32 -loleaut32 -luuid -lshlwapi -lshell32 -lgdi32 -luser32 -lpsapi
+            g++ -Isrc -Itests -std=c++17 -Os -s -mwindows -static -o checks/ToolBench.exe tests/ToolBench.cpp @links
             if ($LASTEXITCODE) {throw 'Cannot compile tools suite'}
         }
     }

@@ -1,14 +1,45 @@
 # Benchmark Oryn
 
-[Download Oryn Benchmark for Windows x64](https://github.com/bong000/Oryn/releases/download/benchmark-v1.0.0/Oryn.Benchmark.exe)
+[Download Oryn Benchmark for Windows x64](https://github.com/bong000/Oryn/releases/download/benchmark-v1.1.0/Oryn.Benchmark.exe)
 
-1. Open **Oryn.Benchmark.exe** and select **OK**. You can run it without installing Oryn.
-2. Keep the test window visible for about a minute. Press **Esc** to cancel.
-3. Save the text report. To share it, review the file and attach it to your issue.
+1. Open **Oryn.Benchmark.exe**. The standard test runs without installing Oryn.
+2. Optional: Turn on **Include file and media tools** to test up to 65 more operations.
+3. Select **Start benchmark**. Keep the window visible. Press **Esc** to stop.
+4. Select **View details** to browse the results or **Save report** to export them.
 
-The report includes your CPU model, Windows build, memory, display settings,
-power source and test results. It stays on your PC. The benchmark uses a
-test background, sample text and synthetic audio.
+The standard test takes about a minute. It uses a test background, sample text
+and synthetic audio. The extended test creates temporary images, video and audio.
+It uses PDFium and offline models from Oryn's default installation folder and
+looks for FFmpeg and ffprobe there or on your PATH. View details lists skipped tests.
+
+## Share results
+
+1. Select **Share results** and review the timing summary.
+2. Optional: Include your CPU model, memory capacity, Windows build, power source
+   and display settings.
+3. Select **Open GitHub draft**. Add any background workloads or power settings
+   and submit the issue on GitHub.
+
+The browser receives the summary in the draft URL. The saved text report
+also includes available memory and individual tool measurements. You can
+attach the file to an issue after reviewing it.
+
+[Browse community benchmarks](https://github.com/bong000/Oryn/issues?q=is%3Aissue%20in%3Atitle%20%22Oryn%20Benchmark%22%20-%22Bug%22)
+
+To compare submitted results, sign in to GitHub CLI and run the following
+command from the repository in PowerShell. The script reads up to 500
+issues and sorts reports by ring response. Hardware details are optional.
+
+~~~powershell
+.\scripts\Compare-Benchmarks.ps1 | Format-Table
+~~~
+
+## Report a problem
+
+Right-click the Oryn tray icon and select **Report a problem**. The same
+action is available in Oryn Benchmark. The draft includes your Windows
+build, screen resolution and display scale. Add steps to reproduce the
+problem and describe what you expected.
 
 ## Read the timings
 
@@ -80,4 +111,4 @@ corresponding report. **report.txt** covers the interface.
 translation, PDF tools and media conversions. The recording test sends
 60 generated 1080p frames to the encoder as fast as possible.
 Tool timings include workers. The memory columns cover the UI helper.
-Check **skipped.txt** and **cutout-bench.log** for unavailable tests.
+Check **skipped.txt** for unavailable tests.

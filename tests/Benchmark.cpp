@@ -17,7 +17,6 @@ static wstring status;
 static bool cancelled=false,quick=false;
 static POINT center{};
 static HWND panel;
-static double bubble=0;
 static LRESULT CALLBACK panelProc(HWND h,UINT m,WPARAM w,LPARAM l){
     if(m==WM_CLOSE||(m==WM_KEYDOWN&&w==VK_ESCAPE)){cancelled=true;return 0;}
     if(m!=WM_PAINT)return DefWindowProcW(h,m,w,l);
@@ -108,7 +107,7 @@ static void opens(int style,string name,int count){
         pump(quick?20:55);dismiss();prime(false);
     }
     stats(name+" submit",submit);
-    double v=stats(name+" sync",sync);if(name=="Bubble")bubble=v;
+    stats(name+" sync",sync);
     stats(name+" settle",settle);stats(name+" animation gap",gaps);
 }
 template<class Fn> static void measure(string label,Fn work){
@@ -192,7 +191,7 @@ static void run(HINSTANCE inst,wstring profile){
     RegGetValueA(HKEY_LOCAL_MACHINE,"HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0","ProcessorNameString",RRF_RT_REG_SZ,nullptr,cpu,&size);
     size=sizeof build;RegGetValueA(HKEY_LOCAL_MACHINE,"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion","CurrentBuildNumber",RRF_RT_REG_SZ,nullptr,build,&size);
     report<<"Profile: "<<(profile==L"native"?"Host hardware":"Simulated CPU limits; host RAM and graphics")<<"\r\n";
-    report<<fixed<<setprecision(3)<<"Oryn Benchmark 1.0 | "<<string(profile.begin(),profile.end())<<(quick?" quick":" full")
+    report<<fixed<<setprecision(3)<<"Oryn Benchmark 1.1 | "<<string(profile.begin(),profile.end())<<(quick?" quick":" full")
         <<"\r\nWindows build "<<build<<" | "<<cpu<<" | "<<GetActiveProcessorCount(ALL_PROCESSOR_GROUPS)<<" logical CPUs"
         <<"\r\nAllowed CPUs: "<<BenchLimits::threads<<" | machine CPU cap: "<<(BenchLimits::rate?BenchLimits::rate*.01:100)
         <<"%\r\nRAM MiB total/free: "<<(ram.ullTotalPhys>>20)<<"/"<<(ram.ullAvailPhys>>20)
@@ -212,32 +211,21 @@ static void run(HINSTANCE inst,wstring profile){
     memory("After workload");stage(L"Recovery");idle();memory("Recovered");
 }
 }
-int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR,int){
+int WINAPI runBenchmark(HINSTANCE inst){
     using namespace Bench;
-    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     int n=0;auto args=CommandLineToArgvW(GetCommandLineW(),&n);
     if(!args)return 1;
-    bool interactive=n==1;
-    if(!interactive&&((n!=4&&n!=5)||wstring(args[1])!=L"--run"||(n==5&&wstring(args[4])!=L"--quick")))return 1;
-    wstring profile=interactive?L"native":args[2],path=interactive?L"":args[3];quick=n==5;LocalFree(args);
-    if(interactive&&MessageBoxW(nullptr,L"Test all five ring styles, search, edge tabs and Music? Allow about a minute. Press Esc to stop.\n\nThe report includes hardware and timing data. You choose where to save it. Nothing is uploaded.",L"Oryn Benchmark",MB_OKCANCEL|MB_ICONINFORMATION)!=IDOK)return 0;
+    if((n!=4&&n!=5)||wstring(args[1])!=L"--run"||(n==5&&wstring(args[4])!=L"--quick"))return 1;
+    wstring profile=args[2],path=args[3];quick=n==5;LocalFree(args);
     if(!BenchLimits::apply(profile))return 3;
     OleInitialize(nullptr);
     int code=0;
     try{run(inst,profile);}catch(int err){code=err;}catch(...){code=4;}
     if(visible)dismiss();
     releaseWindows();if(host)DestroyWindow(host);if(panel)DestroyWindow(panel);
-    if(interactive&&!code){
-        wchar_t file[MAX_PATH]=L"Oryn-benchmark.txt";
-        OPENFILENAMEW d{sizeof d};d.lpstrFile=file;d.nMaxFile=MAX_PATH;d.lpstrDefExt=L"txt";
-        d.lpstrFilter=L"Text report\0*.txt\0";d.Flags=OFN_OVERWRITEPROMPT|OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
-        wstring title=L"Bubble p95 sync: "+to_wstring(lround(bubble))+L" ms. Save report";
-        d.lpstrTitle=title.c_str();if(GetSaveFileNameW(&d))path=file;
-    }
-    if(!code&&!path.empty()){
+    if(!code){
         std::ofstream out(std::filesystem::path(path),std::ios::binary);
         out<<report.str();out.close();if(!out)code=6;
     }
-    if(interactive&&code&&code!=5)MessageBoxW(nullptr,code==6?L"Could not save the report.":L"Could not complete the display test.",L"Oryn Benchmark",MB_ICONERROR);
     OleUninitialize();return code;
 }

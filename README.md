@@ -103,6 +103,12 @@ In our Windows x64 tests, the Bubble ring opened in **146 ms** and Oryn used
 [Compare ring materials](docs/Ring-materials.md) or see the
 [full performance results](docs/Oryn-Performance.md).
 
+[Run the benchmark on your PC](docs/Benchmarking.md) or
+[browse community results](https://github.com/bong000/Oryn/issues?q=is%3Aissue%20in%3Atitle%20%22Oryn%20Benchmark%22%20-%22Bug%22).
+
+To report a problem, right-click the Oryn tray icon and select **Report a problem**.
+You can also [open an issue on GitHub](https://github.com/bong000/Oryn/issues/new/choose).
+
 ## Privacy
 
 **Clipboard history is on by default.** Recent items stay in memory until

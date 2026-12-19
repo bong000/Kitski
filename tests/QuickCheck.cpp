@@ -117,7 +117,7 @@ int main(){
         for(auto& i:popup.items)if(i.enabled()&&i.id<TrayMenu::Main)commands.push_back(i.id);
         if(page==TrayMenu::Main){
             std::cout<<"tray "<<popup.width<<"x"<<popup.height<<std::endl;
-            if(popup.height>275||popup.items.size()!=9)return 31;
+            if(popup.height>300||popup.items.size()!=9||popup.items[7].id!=TrayMenu::FeedbackIssue)return 31;
             std::ofstream out("checks/tray-small.bgra",std::ios::binary);
             GdiFlush();out.write((const char*)popup.bits,popup.width*popup.height*4);
         }else if(page==TrayMenu::Documents){

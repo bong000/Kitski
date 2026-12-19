@@ -1,8 +1,9 @@
 #pragma once
 #include "OfficeEngine.hpp"
+#include "Feedback.hpp"
 namespace TrayMenu {
 enum Page {Main=OrynMenu::Popup::back,Tools,Files,Clipboard,Settings,Documents};
-enum DocumentCommand {AutoOffice=Documents+1,UseMicrosoft,UseLibre,DownloadLibre};
+enum DocumentCommand {AutoOffice=Documents+1,UseMicrosoft,UseLibre,DownloadLibre,FeedbackIssue};
 static HMENU build(int page){
     HMENU m=CreatePopupMenu();
     auto add=[&](int id,LPCWSTR text){AppendMenuW(m,0,id,Keys::menu(id,text).c_str());};
@@ -17,12 +18,12 @@ static HMENU build(int page){
         add(RING,L"Open Oryn");
         add(Protocol::Capture,L"Capture");
         if(Peek::depth)add(Protocol::PinPeek,L"Restore Peek");
-        divider();
         group(Tools,L"Tools");
         group(Files,L"Files");
         group(Clipboard,L"Clipboard");
         group(Settings,L"Settings");
         divider();
+        AppendMenuW(m,0,FeedbackIssue,L"Report a problem");
         AppendMenuW(m,0,QUIT,L"Quit Oryn");
         break;
     case Tools:
@@ -68,6 +69,10 @@ static int choose(HWND owner,POINT pt){
         int id=OrynMenu::show(menu,owner,pt,0,focus);
         DestroyMenu(menu);
         if(!IsWindow(owner))return 0;
+        if(id==FeedbackIssue){
+            if(!Feedback::open(owner,false,L"Oryn"))note(L"Could not open GitHub.");
+            return 0;
+        }
         if(id==DownloadLibre){OfficeEngine::download();return 0;}
         if(id>=AutoOffice&&id<=UseLibre){
             if(!OfficeEngine::save(id-AutoOffice))note(L"Could not save the document converter.");
