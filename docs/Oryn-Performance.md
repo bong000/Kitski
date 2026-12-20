@@ -2,26 +2,28 @@
 
 [Benchmark Oryn on your PC](Benchmarking.md)
 
-## Oryn 0.2.9
+## Oryn 0.5.0 on Windows x64
 
-Windows x64, December 18, 2026.
-
-Bubble opened in **146 ms** and Smoked glass opened in **135 ms**. With Music open, Oryn used
-**41.8 MiB of RAM**. Windows reported 15.8 MiB of private commit and
-no measurable CPU use during a 12-second sample.
+The Bubble ring opened in **140 ms**. The ring test process used **34.9 MiB**
+with Bubble open. Each result is the median of 10 openings after startup.
 
 [Compare opening times and memory use across all five materials](Ring-materials.md).
 
 ### Rendering and search
 
-The test runs each drawing or search operation 15 times before timing it.
+RenderBench runs each operation 15 times before timing it. Drawing times
+measure individual frames. The search test matches a command in the palette.
 
 | Operation | Runs | Median (ms) | 95th percentile (ms) |
 | --- | ---: | ---: | ---: |
-| Draw the ring | 400 | 1.40 | 2.02 |
-| Search for `voice notes` | 400 | 0.19 | 0.32 |
-| Draw the player | 200 | 1.32 | 1.90 |
-| Update the record and bars | 400 | 0.44 | 0.69 |
+| Draw the ring | 400 | 0.87 | 0.96 |
+| Search for `voice notes` | 400 | 0.23 | 0.27 |
+| Draw the player | 200 | 1.05 | 1.19 |
+| Update the record and bars | 400 | 0.39 | 0.45 |
+
+## Archive: Oryn 0.2.9
+
+The file, media, and language benchmarks below ran on Windows x64 on December 18, 2026.
 
 ### File and media tools
 

@@ -1,6 +1,6 @@
 #pragma once
 namespace Glacier {
-    // Point Glacier, kept vector-sharp at the monitor's DPI.
+    // Draw the logo at the target DPI.
     static void symbol(Graphics& g,int W,float size,float y,float t){
         auto state=g.Save();
         g.TranslateTransform(W*.5f,y);

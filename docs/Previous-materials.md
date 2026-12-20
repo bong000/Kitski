@@ -1,10 +1,9 @@
 # Historical ring measurements
 
-See [current measurements](Ring-materials.md). This test predates Bubble.
+For results with Bubble, see the [Oryn 0.5.0 comparison](Ring-materials.md).
 
-In this historical test, Solid had the shortest median time to synchronize
-with Windows. Liquid glass took the longest because it sampled the desktop
-to create the edge effect.
+Solid had the shortest median time to the first visible frame.
+Liquid glass had the longest.
 
 ## Opening time
 

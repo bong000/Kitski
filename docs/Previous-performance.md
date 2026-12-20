@@ -1,6 +1,6 @@
 # Historical Oryn performance
 
-For the current benchmarks, see [Oryn performance](Oryn-Performance.md).
+For the Oryn 0.5.0 benchmarks, see [Oryn performance](Oryn-Performance.md).
 
 The test PC ran Windows x64 with 12 logical processors.
 
@@ -11,8 +11,8 @@ The test PC ran Windows x64 with 12 logical processors.
 | Tray process | 41.7 MiB | 13.9 MiB |
 | Same process after 88.7 seconds with Music open | 41.7 MiB | 13.8 MiB |
 
-The tray used 46.9 ms of CPU time over 10.6 seconds. That's 0.44% of one
-logical processor or 0.037% of the total capacity. The later sample had 341 open handles.
+The tray used 46.9 ms of CPU time over 10.6 seconds, or 0.037% of total
+CPU capacity. The second sample recorded 341 open handles.
 
 Resident memory includes shared Windows pages in RAM. Private commit measures
 private allocations.

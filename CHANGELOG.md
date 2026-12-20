@@ -2,15 +2,15 @@
 
 [Download the latest installer](https://github.com/bong000/Oryn/releases/latest/download/Oryn-Setup.exe)
 
-## 0.5.0
+## [0.5.0](https://github.com/bong000/Oryn/releases/tag/v0.5.0)
 
 - Open **Storage** to explore disk usage, find large files and review items before moving them to the Recycle Bin.
 - Use **Edit image** to crop, resize, adjust colours, blur or pixelate a region and compare the result with the original.
 - Combine trimming, cropping, rotation, mirroring, speed changes, mute and reverse in **Edit video**.
 - Select a region in **Capture** and press **S** for smart actions. Search for **Smart Capture** to start in that mode.
-- Search apps and files from the ring. Try `video I just recorded`. Setup uses Oryn Index by default or reuses Everything if it's running.
+- Find apps and files by name, type, or date. For example, enter `screenshots from last week`. Setup selects Everything if it's running and Oryn Index otherwise.
 - Arrange, merge, sign and split PDFs in **Edit PDF**. Export pages as images or text, compress scans or create a searchable copy.
-- **Cutout (preview)** lets you select subjects, remove or replace backgrounds and brush details back in. Fine details like hair and fur can be tricky. Improvements are on the way.
+- Remove or replace image backgrounds with **Cutout (preview)**. Select the subjects to keep, then use **Erase** or **Restore** to refine edges around hair and fur.
 
 ## [0.4.0](https://github.com/bong000/Oryn/releases/tag/v0.4.0)
 
@@ -26,9 +26,9 @@
 - Save browser links to Shelf, clip selected text to Notes, copy a clean URL, or download video or audio to a folder you choose.
 - Convert documents with Microsoft Office or LibreOffice. **Settings > Document converter** uses Microsoft Office first by default.
 - Export worksheets and slides individually or together. Convert CSV, TSV, JSON and Markdown files.
-- Find compatible formats in grouped rows. Rotate crops to any angle and preview the results.
-- Try Bubble, the default appearance for new installs. Drag Music, Notes or Timer to either edge and watch it settle into place.
-- The timer uses live background blur. Quick Look, Signature, Rename and Translate have simpler controls.
+- Rotate crops to any angle and preview the results.
+- New installations use Bubble by default. Drag Music, Notes or Timer to either edge of the screen to dock it.
+- Timer supports live background blur.
 
 ## [0.2.10](https://github.com/bong000/Oryn/releases/tag/v0.2.10)
 
@@ -38,7 +38,7 @@
 
 ## [0.2.9](https://github.com/bong000/Oryn/releases/tag/v0.2.9)
 
-- Setup shows a ripple around the pointer when Windows animations are enabled.
+- Setup follows the Windows animation setting.
 
 ## [0.2.8](https://github.com/bong000/Oryn/releases/tag/v0.2.8)
 
@@ -50,7 +50,7 @@
 
 - Timer, Music, and Notes remember their monitor and position.
 - Clipboard image previews use less temporary memory. The collapsed player skips unnecessary rendering.
-- Setup checks file paths before replacing or removing files. The mixer handles failed layout changes more safely.
+- Setup checks file paths before replacing or removing files.
 
 ## [0.2.6](https://github.com/bong000/Oryn/releases/tag/v0.2.6)
 

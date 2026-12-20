@@ -46,14 +46,15 @@ For a copied link, choose [Download media](convert.md#download-a-video) to save 
 
 ## Clean a link
 
-For example, if you copy `https://open.spotify.com/track/123?si=abc`, use
-**Paste clean link** to paste `https://open.spotify.com/track/123`.
+Use **Paste clean link** to remove tracking parameters when you paste.
+For example, `https://example.com/search?q=books&utm_source=email`
+becomes `https://example.com/search?q=books`.
 
 - **Clean link** in search updates the clipboard without pasting. It removes
   known tracking fields and preserves recognized signed URLs.
 - **Paste base URL** removes the entire query and fragment. This can break
   links that use a parameter to identify content, such as `watch?v=123`.
-- **Paste domain** pastes only the host, such as `open.spotify.com`.
+- **Paste domain** pastes only the host, such as `example.com`.
 
 Turn on **Settings > Features > Clipboard > Auto-clean links** in the tray to remove trackers from
 copied HTTP and HTTPS links. Oryn replaces each cleaned link on the clipboard

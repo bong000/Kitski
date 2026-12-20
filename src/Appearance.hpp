@@ -314,8 +314,8 @@ struct AppearancePanel {
         float x=GET_X_LPARAM(l)/p->dpi-p->rail,y=GET_Y_LPARAM(l)/p->dpi;
         int id=p->hit(x,y);
         switch(msg){
-        // A standard top-level frame gives DWM a taskbar target. Keep our
-        // edge-to-edge client but never change the region during minimization.
+        // DWM needs a standard top-level frame for taskbar minimization.
+        // Keep the window region stable throughout the transition.
         case WM_NCCALCSIZE:return 0;
         case WM_NCACTIVATE:return DefWindowProcW(hwnd,msg,wParam,-1);
         case WM_SYSCOMMAND:

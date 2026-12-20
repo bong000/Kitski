@@ -1,6 +1,6 @@
 #pragma once
-// A colour key is an alternative matte, not a filter on the predicted alpha.
-// Keep gaps between branches even when they don't touch the image perimeter.
+// Compute the matte from colour distance across the entire image,
+// including background regions enclosed by the subject.
 namespace ColourKey{
 inline float distance(Color p,Color ref){
     int r=int(p.GetR())-ref.GetR(),g=int(p.GetG())-ref.GetG(),b=int(p.GetB())-ref.GetB();

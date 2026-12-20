@@ -12,11 +12,15 @@ and exited. The operating system retained its file cache between runs.
 | English to Arabic | 1360, 1354, 1463 ms | 1360 ms | 2188 ms | 358.4 MiB |
 | Arabic to English | 1381, 1344, 1358 ms | 1358 ms | 2338 ms | 359.0 MiB |
 
-A second configuration (basic graph optimizations, disabled CPU arena and prepacking) reduced fresh-process medians to 1192 and 1176 ms, but six-line times rose to 2974 and 2998 ms. It saved about 7 MiB at peak. The release keeps extended optimizations for better multi-line performance. All translation model memory is released when the worker exits.
+With basic graph optimizations and both the CPU arena and prepacking disabled,
+peak memory fell by about 7 MiB. Single-sentence medians fell to 1192 ms
+for English to Arabic and 1176 ms for Arabic to English. Six-line translations
+took longer: 2974 ms and 2998 ms, respectively.
 
 ## Phrase review
 
-Numbers and time were retained in these examples. The Arabic phrase about changing an appointment came back as “change my date”, and the greeting was more informal than the original. Check context before pasting.
+Both directions preserved the verification code and train time. The Arabic
+to English translation used “date” for “appointment” and an informal greeting.
 
 | Original | Translation | Inference only |
 | --- | --- | --- |

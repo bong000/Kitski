@@ -9,9 +9,9 @@ and installer. It combines a source review with targeted Windows tests.
 | --- | --- | --- |
 | High | Setup could follow a linked folder while updating or removing files. | Check the destination and each path component before changing files. Reject linked paths, ambiguous names, and invalid manifest entries. Limit the uninstall manifest to 1 MiB. |
 | High | If a mixer resize failed, layout could destroy the panel before the click handler finished using it. | Return immediately after layout. Refresh icons if an app changes without changing the number of rows. |
-| Medium | A pending tool request could outlive the helper that was supposed to receive it. | Check the running child and destination process before delivery. Reject malformed packets, clear failed requests, and close process handles on exit. |
+| Medium | Tool requests could remain queued after the helper exited. | Verify the target process before delivery. Reject malformed packets, clear failed requests, and close process handles on exit. |
 | Medium | Temporary copies of decrypted notes, signatures, and clipboard favorites could remain in freed memory. | Clear temporary buffers on scope exit. Validate favorites and bound text reads before allocating. |
-| Medium | A saved fraction of screen height didn't identify a monitor or preserve an exact pixel. | Save each tab's display identifier, edge, offset, and available height. Resolve the monitor on restore. Keep the saved location if the display is missing. |
+| Medium | Edge tabs could reopen on the wrong monitor or at a different position. | Save each tab's display identifier, edge, offset, and available height. Preserve the saved location while the display is disconnected. |
 
 ## Performance
 
@@ -27,6 +27,8 @@ and installer. It combines a source review with targeted Windows tests.
 
 ## Verification
 
+After changes to polling intervals, test full-screen detection and media controls.
+
 The home settings test writes and reads all three locations in separate
 processes. It also checks a shifted desktop, a shorter work area, an unknown
 display ID, and an invalid offset. The unknown ID simulates a disconnected monitor. The installer fixture checks path rejection
@@ -39,4 +41,3 @@ and runs install, upgrade, and uninstall in a temporary profile.
 - The request checks verify the target process ID. Other processes under the
   same Windows account remain within the trust boundary.
 - The installer is unsigned. See the [dependency review](Dependencies.md) for upstream checks.
-- Test full-screen detection and media controls after changing polling intervals.

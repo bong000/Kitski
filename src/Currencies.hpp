@@ -100,8 +100,7 @@ inline wstring currency(View s,wstring* completion=nullptr){
     if(match&&!ambiguous){*completion=suggestion.substr(s.size());return match->code;}
     return {};
 }
-// For ambiguous targets such as "rupees", offer the matching currencies
-// instead of assuming a country. No rates are requested until a choice is made.
+// Resolve ambiguous currency names before requesting rates.
 template<class Add> inline void choices(wstring query,Add add){
     for(auto& c:query)if(c>='A'&&c<='Z')c+=32;
     View text=trim(query);

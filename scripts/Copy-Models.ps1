@@ -1,6 +1,6 @@
 param([Parameter(Mandatory)][string]$Destination, [switch]$IncludeArabic)
 $ErrorActionPreference='Stop'
-# Only ship runtime assets. Experiments and training inputs stay out of setup.
+# List runtime files explicitly so setup has a reproducible payload.
 $files=@(
     'onnxruntime.dll','cutout-detail.onnx','cutout-select.onnx','cutout12.onnx',
     'en_pp-ocrv5_mobile_rec.onnx','pp-ocrv5_mobile_det.onnx',

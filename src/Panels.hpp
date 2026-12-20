@@ -253,7 +253,7 @@ struct ConvertPanel:ToolView{
         int noticeRight=W-(job.outputs.size()>1?180:18);
         text(g,(sheetExport?pair.dest:pair.src).filename().wstring(),{16,5,cutoutNotice?noticeRight-400:W-201,40},16,ink,true);
         if(cutoutNotice)
-            text(g,L"Preview: Fine details may be lost. Improvements are coming.",{noticeRight-376,5,376,40},13,muted,false,true);
+            text(g,L"Cutout preview: Use the brush to restore missing details.",{noticeRight-376,5,376,40},13,muted,false,true);
         if(brush||sampling||original){
             Str state=brush?(brush->mode==2?L"Erase":L"Restore"):sampling?L"Pick background":L"Original";
             text(g,state,{W-170,5,150,40},14,tint,true,true);

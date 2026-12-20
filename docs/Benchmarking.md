@@ -72,7 +72,7 @@ in the guest. Use a physical laptop to check integrated graphics and battery use
 
 ## Run from source
 
-Use the [build tools](../README.md) in PowerShell.
+Install the [build tools](development.md) and open PowerShell in the repository root.
 
 ~~~powershell
 .\benchmark.ps1 -Profile native
@@ -96,9 +96,8 @@ builds on the same PC. Quick runs use five measured opens per material.
 
 ### Include file and media tools
 
-Build Oryn first. Make FFmpeg and ffprobe available on PATH. Install the
-OCR, background removal and English-to-Arabic packs in the build folder
-to include those tests.
+Add FFmpeg and ffprobe to PATH. The build includes OCR and Cutout.
+For translation tests, install the English-to-Arabic pack in the build folder.
 
 ~~~powershell
 .\build.ps1

@@ -104,12 +104,12 @@ Select **Cutout** for image files, or copy a screenshot and search for
 **Remove clipboard background**. With no selection, search for **Remove
 background** to choose a file.
 
-Cutout runs locally. While it's in preview, check fine details such as hair
-and the edges of glass against the checkerboard. Select the split circle to compare
-the original. Copy the result or save a transparent PNG.
+**Cutout (preview)** runs locally. Select the split circle to compare the
+result with the original. Check hair, fur, and transparent edges against
+the checkerboard before you copy the result or save a transparent PNG.
 
 For a plain background, select the wand and click the background in the original.
-This removes matching colours across the photo, including gaps between branches.
+The wand removes matching colours across the image, including enclosed areas.
 If Oryn suggests a background colour, click its swatch to try it. Select
 **Restore automatic cutout** to undo the colour key.
 

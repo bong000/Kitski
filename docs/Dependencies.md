@@ -7,7 +7,7 @@ with the source tree, upstream releases, and published advisories.
 
 - **Media tools:** The optional FFmpeg 9.0.2 package falls within the range
   in [CVE-2026-107678](https://github.com/advisories/GHSA-rp4v-7m3g-89vg).
-  The catalog now selects the [9.1 essentials build](https://github.com/GyanD/codexffmpeg/releases/tag/9.1).
+  The review tested the [9.1 essentials build](https://github.com/GyanD/codexffmpeg/releases/tag/9.1).
   The archive matched its published digest. A synthetic two-second clip
   cropped to 160 × 120 and trimmed to one second passed inspection with
   ffprobe.
@@ -27,7 +27,7 @@ To update FFmpeg, open **Languages and components**, deselect **FFmpeg
 and ffprobe** under **General**, and apply the change. Select it again and
 apply. For an external installation, use its own updater.
 
-## What matched
+## Files verified in Oryn 0.2.7
 
 All 64 vendor files in the 0.2.7 core archive matched the checkout, including
 notices and dictionaries. The following checks compared files to upstream
@@ -80,7 +80,7 @@ The build and installer check the dependency lock offline. It covers vendor
 code, binaries, data, notices, and the download catalog. Text checks ignore
 CRLF versus LF. The installer also checks the staged PDFium and resvg copies.
 The workflows pin GitHub Actions to commit IDs.
-The runner image and MSYS2 compiler packages still receive rolling updates.
+The runner image and MSYS2 compiler packages receive rolling updates.
 
 For an update, verify the source, license notices, and release digest before
 editing the corresponding lock entry. Review changes to the lock and the

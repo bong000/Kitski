@@ -1,21 +1,20 @@
 # Reliability checks
 
-## Compare rendering times
+## Historical rendering comparison
 
-The baseline was the first commit in this repository. Both versions used the same RenderBench
-test. Each process warmed up, then measured 400 draws or searches, or 200
-player draws. The test alternated the order of the two versions.
+RenderBench compared two builds, alternating their run order. After warmup,
+each process measured 400 ring draws, 400 searches, 200 player draws,
+and 400 updates to the record and audio bars.
 
-The table shows the mean of each run's median time in milliseconds. Read
-each pair as **baseline / updated build**. The second series pinned only the
-benchmark processes to the same logical processor.
+Each column shows the mean of the run medians in milliseconds. The first
+six pairs used normal scheduling. The next eight ran on one logical processor.
 
-| Work | Normal scheduling, 6 pairs, old / new | Same logical CPU, 8 pairs, old / new |
-| --- | --- | --- |
-| Ring | 1.02 / 1.12 | 1.80 / 1.71 |
-| Search | 0.16 / 0.19 | 0.18 / 0.19 |
-| Player | 1.11 / 1.34 | 1.95 / 1.83 |
-| Vinyl and bars | 0.44 / 0.45 | 0.46 / 0.48 |
+| Operation | Normal: baseline | Normal: updated | Single CPU: baseline | Single CPU: updated |
+| --- | ---: | ---: | ---: | ---: |
+| Draw the ring | 1.02 | 1.12 | 1.80 | 1.71 |
+| Search | 0.16 | 0.19 | 0.18 | 0.19 |
+| Draw the player | 1.11 | 1.34 | 1.95 | 1.83 |
+| Update the record and audio bars | 0.44 | 0.45 | 0.46 | 0.48 |
 
 Scheduling changed which build drew the ring and player faster. The timings
 include offscreen drawing and the graphics flush.

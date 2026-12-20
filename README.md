@@ -25,14 +25,13 @@ Select a file for relevant actions, or start typing to find a tool.</p>
 To change or disable the shortcut, right-click the tray icon and select
 **Settings > Shortcuts > Oryn ring**.
 
-[Find apps and files](docs/setup.md#find-apps-and-files) by typing a name into the ring.
-Oryn Index searches local NTFS drives in the background without an extra service.
-Try `app:spotify`, `pdf:invoice`, or `video I just recorded`. Press **Tab**
-on a file to see available actions.
+[Find apps and files](docs/setup.md#find-apps-and-files) by name, type, or date.
+Type `app:spotify`, `pdf:invoice`, or `screenshots from last week`.
+Select a file and press **Tab** to see its actions.
 
-[Storage](docs/setup.md#explore-storage) shows where your space goes. Open
-**Tools > Storage** or type `largest folders in downloads`. Select a segment
-to explore a folder or see the largest files of a given type.
+To find large files, open [**Tools > Storage**](docs/setup.md#explore-storage)
+or type `largest folders in downloads`. Select a segment to explore a folder
+or filter by file type.
 
 To [calculate in Search](docs/setup.md#calculate-in-search), open the ring and type
 `15% of 840`, `180 cm in ft`, or `100 USD to GBP`. Press **Enter** to copy the answer.
@@ -108,8 +107,8 @@ In **Customize home ring**, select a slot to change its tool.
 
 ## Performance
 
-In our Windows x64 tests, the Bubble ring opened in **146 ms** and Oryn used
-**42 MiB of RAM** with Music open.
+In the Oryn 0.5.0 benchmark on Windows x64, the default Bubble ring
+opened in **140 ms**. Searching for the `voice notes` command took **0.23 ms**.
 
 [Compare ring materials](docs/Ring-materials.md) or see the
 [full performance results](docs/Oryn-Performance.md).

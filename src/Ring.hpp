@@ -873,7 +873,7 @@ static int smoke(std::ostream& out){
     SendMessageW(ring,WM_LBUTTONUP,0,MAKELPARAM(n/2,n/2));drain(225);
     if(!palette.active||!palette.query.empty()||palette.rows.empty()||palette.mix!=1)return 25;
     if(frosted){
-        // The corners inside Search used to lose the backdrop during the morph.
+        // Verify that the Search backdrop updates inside the rounded corners.
         fill(blue);drain(160);auto first=pixel(38,68);
         fill(orange);drain(160);auto second=pixel(38,68);
         out<<"Search backdrop delta "<<int(GetRValue(second))-int(GetRValue(first))<<std::endl;

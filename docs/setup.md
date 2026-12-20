@@ -110,17 +110,17 @@ Use a prefix to narrow a search, or describe what you remember:
 | Try | What Oryn looks for |
 | --- | --- |
 | `pdf:assignment`, `image:sunset`, `video:lecture` | Names that match the selected file type |
-| `video I just recorded` | Videos created in the last 15 minutes, then older candidates if needed |
+| `recordings from today` | Recordings created today |
 | `big videos on D` | Videos on D:, largest first |
-| `that PDF I downloaded yesterday` | PDFs created yesterday in folders with “download” in the path |
+| `PDFs downloaded yesterday` | PDFs created yesterday in folders with “download” in the path |
 | `screenshots from last week` | Screenshot names and folders from the previous Monday through Sunday |
 | `photos from December` | Images by file timestamp |
 | `last PowerPoint I edited` | Presentations by last modification |
 | `files larger than 500 MB` | Files over 500 million bytes |
 | `recent downloads except images` | Recently added downloads, excluding image formats |
 
-Recording searches use timestamps, filenames and folders such as OBS and
-Captures. Another app’s clips can appear if they match those clues.
+Oryn identifies recordings by date, file name, and folders such as OBS and
+Captures. Add `just` to prioritize recordings from the last 15 minutes.
 
 Select a file with the arrow keys. Press **Space** for Quick Look or **Tab**
 for actions such as **Compress**, **Convert**, **Rename**, or **Add to Shelf**.
@@ -128,8 +128,8 @@ You can also right-click a result. **Esc** returns to the same result.
 Press **Shift+Space** to preview the first result while typing.
 
 To find files you opened or saved through Oryn, turn on **Remember files**
-in **Settings > Features > Search**. Try `recent files`, `last thing I
-converted`, or `the file I just compressed`. Turn it off to clear the list.
+in **Settings > Features > Search**. Search for `recent files`,
+`converted files`, or `compressed files`. Turn off **Remember files** to clear the list.
 
 Choose a source in **Settings > Features > Search > Search source**:
 
@@ -254,13 +254,13 @@ and `log2`. Use radians for `sin`, `cos`, and `tan`, or add a degree sign.
 Convert length, weight, temperature, time, speed, area, angle, energy,
 storage, and volume with `in` or `to`. Cups and gallons use US measures.
 
-You can use a currency name, country, symbol, or code. Try
-`100 USD in Pakistani`, `100 dollars to Pakistan`, or `$100 to PKR`.
-If you type `rupees`, select the country from the list.
+Enter a currency name, country, symbol, or code. For example,
+`50 dollars to Japan` and `$50 to JPY` both convert US dollars to yen.
+If several currencies match a name such as `rupees`, select a country.
 
 Oryn uses [European Central Bank reference rates](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html)
 for supported pairs and [Frankfurter](https://frankfurter.dev/) for other
-currencies, including the Pakistani rupee. The date below the answer shows
+currencies. The date below the answer shows
 the older of the two rates when the dates differ.
 
 Oryn downloads each rate table on first use and refreshes it on demand
@@ -318,7 +318,7 @@ Select **Settings > Appearance** or search for `appearance`.
 
 | Setting | Effect |
 | --- | --- |
-| Material | Choose Bubble (default), Smoked glass, Frosted glass, Acrylic, or Solid. Bubble gently magnifies the background across the ring and catches light as you hover over tools. |
+| Material | Choose Bubble (default), Smoked glass, Frosted glass, Acrylic, or Solid. Bubble magnifies the background under the ring. |
 | Transparency | Drag the slider. Oryn saves the value when you release it. The default is 33%. |
 | Accent | Select a preset or the rainbow swatch. Use the spectrum and brightness control or enter six hexadecimal digits, such as `#4CA6FF`. Press **Enter** to save or **Esc** to cancel. |
 | Adaptive contrast | Limits transparency evenly across the ring and adjusts the accent for readability. |

@@ -155,8 +155,7 @@ void prepare(const DWORD* source=nullptr,float tilt=.54f,bool gridOnly=false,boo
                 if(live)weight*=s*s*s*s*s*s;
                 over(channel(16),channel(8),channel(0),weight);
             }
-            // Broad, off-axis reflection across the dome. Its gradient
-            // continues through the centre instead of forming a circular band.
+            // Extend the off-axis reflection through the centre.
             float lightSide=.5f+.5f*slope;
             float sheen=lightSide*lightSide*(1-.65f*s);
             over(.94f,.975f,1.f,sheen*.145f*(1-alpha));

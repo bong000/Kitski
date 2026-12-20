@@ -6,7 +6,7 @@ Start with the entry point for the process you want to change.
 
 | Executable | Entry point | Responsibility |
 | --- | --- | --- |
-| `Oryn.exe` | [Orbit.cpp](Orbit.cpp) | Owns the tray, shortcut registration, ring, and docked tools. The source filename predates the Oryn name. |
+| `Oryn.exe` | [Orbit.cpp](Orbit.cpp) | Manages the tray, shortcut registration, ring, and docked tools. |
 | `Oryn.UI.exe` | [Tools.cpp](Tools.cpp) | Dispatches tool requests, opens editors and previews, and starts isolated Office conversion. |
 | `Oryn.OCR.exe` | [OCR.cpp](OCR.cpp) | Runs image recognition and background removal. |
 | `Oryn.Translate.exe` | [Translate.cpp](Translate.cpp) | Translates text with installed local models. |
