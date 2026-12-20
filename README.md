@@ -147,6 +147,6 @@ follow the [security reporting instructions](SECURITY.md).
 ## License
 
 Oryn's application code is available under the [MIT License](LICENSE).
-[Cutout 12 Light](docs/Dependencies.md#cutout-12-light) is distributed as
+[Cutout](docs/Dependencies.md#cutout) is distributed as
 open weights, separately from the application license. Third-party
 libraries, tools, and models retain their own licenses.

@@ -104,9 +104,8 @@ Select **Cutout** for image files, or copy a screenshot and search for
 **Remove clipboard background**. With no selection, search for **Remove
 background** to choose a file.
 
-Oryn runs Cutout 12 Light locally. The model is in preview and can miss fine details.
-Check the edges of hair, glass,
-and fine details against the checkerboard. Select the split circle to compare
+Cutout runs locally. While it's in preview, check fine details such as hair
+and the edges of glass against the checkerboard. Select the split circle to compare
 the original. Copy the result or save a transparent PNG.
 
 For a plain background, select the wand and click the background in the original.

@@ -43,9 +43,9 @@ distributions independently of the local lock.
 | OCR and cutout | Three OCR model hashes matched the [pinned model conversion](https://huggingface.co/OllmOne/PP-OCRv5/tree/7f1ea9170f68d4f88bf8cb457399dedc9b2acd11). The U2NetP hash matched the local source notice. |
 | Optional downloads | Checked 31 Hugging Face hashes against revision metadata or file bytes. Both GitHub archive hashes matched release metadata. Setup checks file sizes and SHA-256 before use. |
 
-## Cutout 12 Light
+## Cutout
 
-Cutout 12 Light is an open-weight model. Oryn loads three ONNX files
+Cutout is an open-weight model. Oryn loads three ONNX files
 from `vendor/ocr` on demand:
 
 | Weights | Purpose |

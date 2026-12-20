@@ -10,7 +10,7 @@
 - Select a region in **Capture** and press **S** for smart actions. Search for **Smart Capture** to start in that mode.
 - Search apps and files from the ring. Try `video I just recorded`. Setup uses Oryn Index by default or reuses Everything if it's running.
 - Arrange, merge, sign and split PDFs in **Edit PDF**. Export pages as images or text, compress scans or create a searchable copy.
-- Remove backgrounds with Cutout 12 Light. Select subjects, erase or restore details, remove a background colour and replace the backdrop. **Cutout is in preview.** It can miss fine details or keep parts of the background. We're improving the model.
+- **Cutout (preview)** lets you select subjects, remove or replace backgrounds and brush details back in. Fine details like hair and fur can be tricky. Improvements are on the way.
 
 ## [0.4.0](https://github.com/bong000/Oryn/releases/tag/v0.4.0)
 
