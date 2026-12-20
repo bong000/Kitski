@@ -66,6 +66,21 @@ static void exercise(){
     require(!startup()&&fs::file_size(exe)==size,L"Upgrade failed.");
     self=dest/L"Oryn.Packs.exe";setup=false;removing=true;uninstall();
     require(!fs::exists(dest)&&!fs::exists(link),L"Incomplete removal.");
+    setup=true;removing=false;
+    require(unattended("--uninstall --silent")==ERROR_INVALID_PARAMETER,L"Unexpected uninstall");
+    require(unattended("--silent")==0&&fs::exists(link)&&fs::exists(exe)&&!startup(),L"Silent install");
+    auto value=[](LPCWSTR name){
+        wchar_t buf[2048]{};DWORD n=sizeof buf;
+        require(!RegGetValueW(HKEY_CURRENT_USER,unKey,name,RRF_RT_REG_SZ,nullptr,buf,&n),L"Missing uninstall metadata");
+        return Str(buf);
+    };
+    require(value(L"Publisher")==L"bong000"&&value(L"DisplayVersion")==OrynVersion::version(OrynVersion::current)&&
+        value(L"QuietUninstallString")==quoted(self)+L" --uninstall --silent",L"Wrong uninstall metadata");
+    writeText(exe,L"old");
+    require(!unattended("--silent")&&fs::file_size(exe)==size,L"Silent upgrade");
+    setup=false;
+    require(unattended("--silent")==ERROR_INVALID_PARAMETER,L"Unexpected pack install");
+    require(!unattended("--uninstall --silent")&&!fs::exists(link)&&!fs::exists(dest),L"Silent removal");
     require(Keys::read(Keys::list[0])==first.keys[0],L"Uninstall lost preferences.");
 }
 int main(){

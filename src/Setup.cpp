@@ -1,4 +1,5 @@
 #include "Studio.hpp"
+#include "OrynVersion.hpp"
 #include "Glacier.hpp"
 #include "ShortcutConfig.hpp"
 #include <shobjidl.h>
@@ -169,14 +170,18 @@ static void commit(Path stage,Path backup,vector<Path> remove){
     }
 }
 static Path manifest(){return dest/(fs::exists(dest/L"oryn.files")?L"oryn.files":L"orbit.files");}
-static void uninstall(){
-    require(fs::exists(manifest())&&dest==folder(CSIDL_LOCAL_APPDATA)/L"Programs"/L"Oryn",L"Not an installed copy.");
+static bool runningInstalledCopy(){
     if(auto handle=FindWindowW(L"Oryn.Native.Tray",nullptr)){
         DWORD pid=0;GetWindowThreadProcessId(handle,&pid);
         auto p=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid);
         if(p){wchar_t path[32768];DWORD n=32768;bool active=QueryFullProcessImageNameW(p,0,path,&n)&&Path(path)==dest/L"Oryn.exe";CloseHandle(p);
-            if(active)throw Str(L"Quit Oryn from its tray menu first.");}
+            if(active)return true;}
     }
+    return false;
+}
+static void uninstall(){
+    require(fs::exists(manifest())&&dest==folder(CSIDL_LOCAL_APPDATA)/L"Programs"/L"Oryn",L"Not an installed copy.");
+    require(!runningInstalledCopy(),L"Quit Oryn from its tray menu first.");
     checkEntry(dest,manifest().filename());
     require(fs::file_size(manifest())<=1024*1024,L"Invalid installation manifest.");
     wistringstream input(readText(manifest()));vector<Path> files;
@@ -274,6 +279,9 @@ struct Setup:View{
                 require(!RegSetKeyValueW(HKEY_CURRENT_USER,AppPaths::key,Keys::name(Keys::list[i].id).c_str(),
                     REG_DWORD,&keys[i],4),L"Cannot save shortcut preferences.");
             registry(unKey,L"DisplayName",L"Oryn");registry(unKey,L"DisplayIcon",(dest/L"Oryn.exe").wstring());
+            registry(unKey,L"Publisher",L"bong000");
+            registry(unKey,L"DisplayVersion",OrynVersion::version(OrynVersion::current));
+            registry(unKey,L"QuietUninstallString",quoted(dest/L"Oryn.Packs.exe")+L" --uninstall --silent");
             registry(unKey,L"InstallLocation",dest.wstring());
             registry(unKey,L"UninstallString",quoted(dest/L"Oryn.Packs.exe")+L" --uninstall");
             registry(unKey,L"ModifyPath",quoted(dest/L"Oryn.Packs.exe")+L" --manage");
@@ -539,9 +547,33 @@ struct Setup:View{
     }
 };
 
+// Keep unattended setup independent of window creation, optional downloads and first launch.
+static int unattended(const string& args){
+    if((setup&&args!="--silent")||(!setup&&args!="--uninstall --silent"))return ERROR_INVALID_PARAMETER;
+    removing=!setup;
+    cancelled=false;
+    try{
+        if(runningInstalledCopy())return ERROR_SHARING_VIOLATION;
+        Setup ui;ui.init();ui.apply();
+        return ERROR_SUCCESS;
+    }catch(...){return ERROR_INSTALL_FAILURE;}
+}
 int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR cmd,int){
     instance=inst;SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     OleInitialize(nullptr);GdiplusStartupInput gd;ULONG_PTR token;GdiplusStartup(&token,&gd,nullptr);
+    const bool silent=string(cmd).find("--silent")!=string::npos;
+    if(silent){
+        int code=ERROR_INSTALL_FAILURE;
+        try{
+            wchar_t path[32768];DWORD n=GetModuleFileNameW(nullptr,path,32768);
+            require(n&&n<32768,L"Cannot locate setup.");
+            self=path;home=self.parent_path();
+            setup=FindResourceW(nullptr,MAKEINTRESOURCEW(301),RT_RCDATA)!=nullptr;
+            dest=setup?folder(CSIDL_LOCAL_APPDATA)/L"Programs"/L"Oryn":home;
+            code=unattended(cmd);
+        }catch(...){}
+        GdiplusShutdown(token);OleUninitialize();return code;
+    }
     auto typeEngine=make_unique<ToolTypography>();
     int result=0;
 #ifdef ORYN_ENABLE_TESTS

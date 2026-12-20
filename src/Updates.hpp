@@ -1,15 +1,14 @@
 #pragma once
 #include <winhttp.h>
+#include "OrynVersion.hpp"
 namespace Updates {
-constexpr DWORD current=4001; // major * 1000000 + minor * 1000 + patch
+using OrynVersion::current;
+using OrynVersion::version;
 constexpr UINT done=WM_APP+156,timer=954;
 constexpr int show=9254;
 constexpr DWORD day=86400000;
 static DWORD latest=0;
 static bool enabled=true,busy=false,failed=false;
-static std::wstring version(DWORD n){
-    return std::to_wstring(n/1000000)+L"."+std::to_wstring(n/1000%1000)+L"."+std::to_wstring(n%1000);
-}
 static DWORD parse(LPCWSTR path){
     constexpr wchar_t prefix[]=L"https://github.com/bong000/Oryn/releases/tag/v";
     if(wcsncmp(path,prefix,std::size(prefix)-1))return 0;

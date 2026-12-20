@@ -26,6 +26,12 @@ that folder.
 | FFmpeg and ffprobe | Record your screen, convert media and extract audio. Choose both media tools for MP4 and audio downloads. |
 | Offline transcription | Turn voice notes into text locally. |
 
+## Install without prompts
+
+Quit Oryn before upgrading. Run `Oryn-Setup.exe --silent` to install for the current Windows user. Setup keeps existing preferences and optional packs. It skips extra downloads and leaves Oryn closed. Open Oryn from Start.
+
+To remove the app from PowerShell, quit Oryn and run `& "$env:LOCALAPPDATA\Programs\Oryn\Oryn.Packs.exe" --uninstall --silent`. Oryn keeps your personal data.
+
 ## Open Settings
 
 Right-click the tray icon and select **Settings**, or type **settings** in the ring.
