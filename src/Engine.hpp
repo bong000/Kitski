@@ -1,4 +1,5 @@
 #pragma once
+#include "FileActivity.hpp"
 static void checkpoint();
 #include "Documents.hpp"
 #include <wincodec.h>
@@ -178,8 +179,14 @@ static void media(Path src,Path out,bool video,Str op,Str arg,const CropPlan* ed
     auto add=[&](Args a){base.insert(base.end(),a.begin(),a.end());};
     if(edit){
         require(video&&movie&&edit->duration>0,L"Expected video.");
-        add({L"-map",L"0:V:0",L"-map",L"0:a:0?",L"-map_chapters",L"-1",L"-vf",edit->filter(),
-             L"-t",to_wstring(edit->end-edit->start),L"-movflags",L"+faststart"});
+        add({L"-map",L"0:V:0",L"-map_chapters",L"-1",L"-vf",edit->filter(),
+             L"-t",to_wstring((edit->end-edit->start)/edit->speed),L"-movflags",L"+faststart"});
+        if(edit->muted)add({L"-an"});
+        else{
+            add({L"-map",L"0:a:0?"});
+            auto audio=edit->audioFilter();
+            if(!audio.empty())add({L"-af",audio});
+        }
     }
     Str seek;
     bool shortClip=edit&&edit->end-edit->start<=2&&int64_t(edit->box.Width)*edit->box.Height<=1280*720;
@@ -235,6 +242,8 @@ static void media(Path src,Path out,bool video,Str op,Str arg,const CropPlan* ed
                 auto encode=[&]{
                     if(!edit)return ff(src,cfg,out,seek);
                     auto a=CropPlan::input(src,edit->start);
+                    // Limit decoded input before reversing or changing playback speed.
+                    a.insert(a.end()-2,{L"-t",to_wstring(edit->end-edit->start)});
                     a.insert(a.begin(),{L"-nostdin",L"-y"});
                     a.insert(a.end(),cfg.begin(),cfg.end());a.push_back(out);
                     return run(L"ffmpeg",a);
@@ -313,7 +322,93 @@ static Str suffix(Str type,Str op){
 }
 #include "Cutout.hpp"
 #include "DocumentOCR.hpp"
+#include "PdfExport.hpp"
 struct Conversion{
+    struct Mark {Pic image;PDF::Stamp spot;int turns;};
+    struct Sheet {
+        int file,page,turns=0;
+        bool selected=false,splitBefore=false;
+        shared_ptr<Mark> mark;
+    };
+    Str pdfMode=L"PDF";
+    Path pdfOriginal;
+    int comparePage=0;
+    vector<Sheet> layout;
+    void assemble(PDF::Doc& out,size_t begin,size_t stop){
+        for(size_t i=begin;i<stop;){
+            auto source=layout[i].file;
+            PDF::Doc doc(files.at(source));
+            do{
+                checkpoint();
+                auto first=layout[i].page;
+                size_t end=i+1;
+                while(end<stop&&layout[end].file==source&&layout[end].page==layout[end-1].page+1)++end;
+                auto range=to_string(first+1);
+                if(end>i+1)range+="-"+to_string(layout[end-1].page+1);
+                out.append(doc,range);
+                require(out.count()==int(end-begin),L"Could not import all pages.");
+                for(;i<end;i++){
+                    auto& sheet=layout[i];int at=int(i-begin);
+                    auto rotateBy=[&](int turns){
+                        if(!turns)return;
+                        auto& lib=PDF::api();auto page=lib.FPDF_LoadPage(out.doc,at);
+                        require(page,L"Could not rotate page.");
+                        lib.FPDFPage_SetRotation(page,(lib.FPDFPage_GetRotation(page)+turns+4)%4);
+                        lib.FPDF_ClosePage(page);
+                    };
+                    if(sheet.mark){
+                        rotateBy(sheet.mark->turns);
+                        auto spot=sheet.mark->spot;spot.page=at;
+                        out.insert(sheet.mark->image,true,0,0,spot);
+                        rotateBy(sheet.turns-sheet.mark->turns);
+                    }else rotateBy(sheet.turns);
+                }
+            }while(i<stop&&layout[i].file==source);
+        }
+    }
+    void organize(){
+        auto f=files.front();
+        if(pdfMode==L"Split"){
+            bool each=none_of(layout.begin()+1,layout.end(),[](auto& p){return p.splitBefore;});
+            for(size_t start=0;start<layout.size();){
+                size_t end=start+1;
+                while(!each&&end<layout.size()&&!layout[end].splitBefore)end++;
+                PDF::Doc piece;assemble(piece,start,end);
+                piece.save(stage(f,L".pdf",(each?L"Page ":L"Part ")+to_wstring(outputs.size()+1)));
+                start=end;
+            }
+            return;
+        }
+        PDF::Doc out;assemble(out,0,layout.size());
+        if(pdfMode==L"Searchable")DocumentOCR::searchable(out,stage(f,L".pdf",L"Searchable"));
+        else if(pdfMode==L"Text"){
+            ofstream stream(stage(f,L".txt",L"Text"),ios::binary);
+            bool found=false;
+            for(int i=0;i<out.count();i++){
+                checkpoint();auto body=out.pageText(i);found|=DocumentOCR::hasText(body);
+                stream<<utf8(body)<<"\r\n";
+            }
+            stream.close();require(bool(stream),L"Could not write text.");
+            require(found,L"No embedded text. Choose Searchable PDF to run OCR first.");
+        }else if(pdfMode==L"PNG"||pdfMode==L"JPG"){
+            for(int i=0;i<out.count();i++){
+                checkpoint();savePic(out.render(i,2200),stage(f,pdfMode==L"PNG"?L".png":L".jpg",L"Page "+to_wstring(i+1)));
+            }
+        }else if(pdfMode==L"Compress"){
+            pdfOriginal=work.root/L"before.pdf";out.save(pdfOriginal);
+            bool unchanged=files.size()==1&&PDF::Doc(f).count()==int(layout.size());
+            for(size_t i=0;unchanged&&i<layout.size();i++)
+                unchanged=layout[i].page==int(i)&&!layout[i].turns&&!layout[i].mark;
+            auto dest=stage(f,L".pdf",L"Compressed");
+            PDF::compressScans(out,work.root/L"scan.jpg",dest);
+            outputs.back().page=clamp(comparePage,0,out.count()-1);
+            if(fs::file_size(dest)>=fs::file_size(pdfOriginal))outputs.back().temp=pdfOriginal;
+            if(unchanged){
+                pdfOriginal=f;
+                if(fs::file_size(outputs.back().temp)>=fs::file_size(f))outputs.clear();
+            }
+        }else out.save(stage(f,L".pdf",L"Edited"));
+    }
     map<Path,PDF::Stamp> stamps;map<Path,Path> prepared;
     CropPlan framing;GifOptions gif;
     Temp work;Items files;Str op,arg;Pic signature;
@@ -372,6 +467,7 @@ struct Conversion{
         }
     }
     void process(){
+        if(op==L"Pages"&&!layout.empty()){organize();current=int(files.size());return;}
         if(op==L"BatchOCR"){
             DocumentOCR::batch(files,stage(files.front(),L".txt",L"Extracted text"),current);return;
         }
@@ -459,6 +555,8 @@ struct Conversion{
         current=int(files.size());
     }
     void save(){
-        for(auto& out:outputs){checkpoint();out.dest=available(out.dest);fs::copy_file(out.temp,out.dest);}
+        for(auto& out:outputs){checkpoint();out.dest=available(out.dest);fs::copy_file(out.temp,out.dest);
+            FileActivity::remember(op==L"Compress"?FileActivity::Compressed:FileActivity::Converted,out.dest.wstring());
+        }
     }
 };

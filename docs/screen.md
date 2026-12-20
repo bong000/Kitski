@@ -20,6 +20,7 @@ Hover over a toolbar icon to see its name.
 | Add an arrow, rectangle, ellipse, pen stroke, highlight, number, or text | Press **1** through **7**, respectively. Select a color and stroke width on the toolbar. |
 | Undo or redo | **Ctrl+Z** or **Ctrl+Y** |
 | Hide or show the toolbar | **Tab** |
+| Get smart actions for text, prices, links, or tables | Press **S** or select **Smart Capture** on the toolbar. |
 | Copy text, read a QR code, translate, or measure | **O**, **Q**, **T**, or **M** after selecting a region |
 | Switch to recording | **V** or the video camera icon |
 
@@ -28,8 +29,8 @@ Open **Smart Paste > Compress and paste** in the destination app.
 
 ## Use Smart Capture
 
-Search for **Smart Capture** and drag over text. In an existing
-screenshot selection, press **S**. Choose a result to copy it.
+In **Capture**, select a region and press **S**. Choose a result to copy it.
+To go straight to recognition, search for **Smart Capture** and drag over text.
 To add Smart Capture to your [home ring](setup.md#customize-the-home-ring),
 select a slot and choose **Everyday > Smart Capture**.
 

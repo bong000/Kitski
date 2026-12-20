@@ -1,6 +1,6 @@
 #pragma once
 // Explorer, thumbnail codecs and shell extensions live only in this one-shot process.
-enum class Task:DWORD { Selection, Thumbnail, Choose };
+enum class Task:DWORD { Selection, Thumbnail, Choose, Apps };
 struct ShellData {
     Task task;
     DWORD parent;
@@ -44,6 +44,17 @@ static bool serveShell(ShellData& data){
         if(hr!=S_OK||FAILED(dialog->GetResults(&items)))return false;
         paths=pathsFrom(items.Get());
         AllowSetForegroundWindow(data.parent);
+        }
+    }else if(data.task==Task::Apps){
+        // The existing shell broker transports NUL-delimited strings. Offset
+        // each PIDL byte by one so embedded zero bytes survive the transfer.
+        for(auto& app:LocalSearch::installedApps()){
+            auto id=app.target.pidl.get();
+            auto bytes=ILGetSize(id);if(!bytes||bytes>65535)continue;
+            paths.push_back(app.target.title);
+            wstring encoded(bytes,0);
+            for(unsigned i=0;i<bytes;i++)encoded[i]=1+((BYTE*)id)[i];
+            paths.push_back(std::move(encoded));
         }
     }else if(data.task==Task::Selection){
         paths=explorerFiles(data.folder);

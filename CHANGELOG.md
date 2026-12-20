@@ -2,6 +2,16 @@
 
 [Download the latest installer](https://github.com/bong000/Oryn/releases/latest/download/Oryn-Setup.exe)
 
+## 0.5.0
+
+- Open **Storage** to explore disk usage, find large files and review items before moving them to the Recycle Bin.
+- Use **Edit image** to crop, resize, adjust colours, blur or pixelate a region and compare the result with the original.
+- Combine trimming, cropping, rotation, mirroring, speed changes, mute and reverse in **Edit video**.
+- Select a region in **Capture** and press **S** for smart actions. Search for **Smart Capture** to start in that mode.
+- Search apps and files from the ring. Try `video I just recorded`. Setup uses Oryn Index by default or reuses Everything if it's running.
+- Arrange, merge, sign and split PDFs in **Edit PDF**. Export pages as images or text, compress scans or create a searchable copy.
+- Remove backgrounds with Cutout 12 Light. Select subjects, erase or restore details, remove a background colour and replace the backdrop. **Cutout is in preview.** It can miss fine details or keep parts of the background. We're improving the model.
+
 ## [0.4.0](https://github.com/bong000/Oryn/releases/tag/v0.4.0)
 
 - Type `15% of 840` or `convert five miles into kilometers` in Search. Press **Enter** to copy the result.

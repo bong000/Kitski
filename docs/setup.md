@@ -6,10 +6,14 @@
 2. Run `Oryn-Setup.exe`.
 3. Select **Continue**. To choose recognition models, translation languages,
    or shortcuts first, select **Customize installation**.
-4. On **Tools and startup**, choose any extras and select **Install Oryn**.
+4. On **Tools and startup**, choose any extras and select **Continue**.
    Setup checks for yt-dlp and the FFmpeg tools in the app folder and on
    your PATH. You can skip all downloads and add tools when prompted.
-5. Select **Open Oryn**. Press **Ctrl+Alt+Space** or click the tray icon to open the ring.
+5. Choose a [file search option](#find-apps-and-files) and select **Install Oryn**.
+   Setup selects **Oryn Index** for local NTFS drives. If Everything is running,
+   setup selects **Everything** instead and reuses its index for file names.
+   You can also search only your personal folders or turn file search off.
+6. Select **Open Oryn**. Press **Ctrl+Alt+Space** or click the tray icon to open the ring.
    New installs enable only the ring shortcut. Upgrades keep your saved shortcuts.
 
 Setup installs Oryn for your account in `%LOCALAPPDATA%\Programs\Oryn` and
@@ -28,7 +32,7 @@ that folder.
 
 ## Install without prompts
 
-Quit Oryn before upgrading. Run `Oryn-Setup.exe --silent` to install for the current Windows user. Setup keeps existing preferences and optional packs. It skips extra downloads and leaves Oryn closed. Open Oryn from Start.
+Close Oryn and its tools before upgrading. Run `Oryn-Setup.exe --silent` to install for the current Windows user. New installs use Everything if running, otherwise Oryn Index. Upgrades keep existing preferences and optional packs. Silent setup skips extra downloads and leaves Oryn closed. Open Oryn from Start.
 
 To remove the app from PowerShell, quit Oryn and run `& "$env:LOCALAPPDATA\Programs\Oryn\Oryn.Packs.exe" --uninstall --silent`. Oryn keeps your personal data.
 
@@ -83,11 +87,127 @@ Click the tray icon or use the ring shortcut. The default home ring starts with
   Press **Esc** to return to the ring. Select the center of a submenu to go back.
 - With files selected, press **Space** on the ring to preview the selection.
 
-**Tools** includes Smart Paste, Quick Look, Convert, Timer, Pick colour,
+**Tools** includes Smart Paste, Storage, Convert, Timer, Pick colour,
 Compress, Crop, and Sign. The submenu skips tools already on the main ring.
 You can find every tool in Search.
 
 In a browser, use the [browser ring](files.md#save-a-page-or-selection) to save a link, copy a clean URL, save video or audio, or clip text to Notes. To keep your home layout in browsers, turn off **Settings > General > Browser ring** in the tray menu.
+
+## Find apps and files
+
+Open the ring and type a name. Matching Oryn tools appear first, followed
+by installed apps and files. For example, type `music` to open Music player.
+Use `app:visual studio` to search installed
+apps or `file:trip budget` to search file and folder names. File search
+starts after two characters.
+
+Press **Enter** to launch an app, open a folder, or open a supported document.
+Press **Ctrl+Enter** on a file or folder to show it in Explorer. Oryn shows
+scripts, executables, shortcuts, and unfamiliar file types in Explorer by default.
+
+Use a prefix to narrow a search, or describe what you remember:
+
+| Try | What Oryn looks for |
+| --- | --- |
+| `pdf:assignment`, `image:sunset`, `video:lecture` | Names that match the selected file type |
+| `video I just recorded` | Videos created in the last 15 minutes, then older candidates if needed |
+| `big videos on D` | Videos on D:, largest first |
+| `that PDF I downloaded yesterday` | PDFs created yesterday in folders with “download” in the path |
+| `screenshots from last week` | Screenshot names and folders from the previous Monday through Sunday |
+| `photos from December` | Images by file timestamp |
+| `last PowerPoint I edited` | Presentations by last modification |
+| `files larger than 500 MB` | Files over 500 million bytes |
+| `recent downloads except images` | Recently added downloads, excluding image formats |
+
+Recording searches use timestamps, filenames and folders such as OBS and
+Captures. Another app’s clips can appear if they match those clues.
+
+Select a file with the arrow keys. Press **Space** for Quick Look or **Tab**
+for actions such as **Compress**, **Convert**, **Rename**, or **Add to Shelf**.
+You can also right-click a result. **Esc** returns to the same result.
+Press **Shift+Space** to preview the first result while typing.
+
+To find files you opened or saved through Oryn, turn on **Remember files**
+in **Settings > Features > Search**. Try `recent files`, `last thing I
+converted`, or `the file I just compressed`. Turn it off to clear the list.
+
+Choose a source in **Settings > Features > Search > Search source**:
+
+- **Oryn Index** searches names on local fixed NTFS drives. The first scan
+  runs in the background and can take several minutes. Oryn skips system
+  entries, inaccessible folders, and reparse points such as directory links.
+  It uses the NTFS change journal to refresh changed folders when you search.
+  If the journal no longer covers the last scan, Oryn rebuilds the snapshot.
+- **Everything** uses [Everything](https://www.voidtools.com/) for name
+  searches if it is running. Descriptive filters use personal folders in this mode.
+- **Personal folders** searches your local Desktop, Downloads, Documents,
+  Pictures, Music, and Videos. This temporary index covers up to 65,536
+  entries and skips hidden folders and some development folders.
+
+Oryn searches personal folders on drives whose index is still being built. Switching
+sources leaves the Everything app and its startup preferences unchanged.
+
+Open **Settings > Features > Search** to choose sources or reset ranking.
+Frequently used apps and actions move up in the results. Exact command
+matches stay first.
+
+## Explore storage
+
+Open **Tools > Storage**, or select a folder in File Explorer and open
+**Storage** on its ring. In Search, press **Tab** on a folder and choose
+**Storage**. You can also pin Storage to your home ring.
+
+| Type in Search | View |
+| --- | --- |
+| `what's taking up space on D` | Files and folders at the root of D: |
+| `largest folders in downloads` | Folders ranked by the size of their contents |
+| `biggest files from this week` | Files created in the last seven days |
+| `files I haven't modified in a year` | Files last modified at least 365 days ago |
+
+Use the drive selector or folder icon to change location. Hover over the
+ring or list for a size and percentage. Select a folder to explore it.
+Click the centre or press **Backspace** to go up. Select a parent folder
+in the path to jump directly to it. Press **F5** to refresh.
+
+Use the filter icon beside **Types** to show folders, recently added files,
+or files unchanged for a year. Sort the list by name or size. **Types**
+groups files by extension. Select a type to see its largest files.
+The list shows up to 180 files or 256 items.
+The centre total includes smaller items grouped under **Remaining**.
+
+Hold **Ctrl** and scroll over a segment or list item to zoom in.
+Percentages in the zoomed ring use the selection total. Click the centre
+to reset zoom. Hover over a file and press **Space** for Quick Look, or
+drag a file to an open Shelf window.
+
+Select a file to show it in Explorer. Supported media and PDFs also have
+**Open** and **Compress** actions.
+
+### Move items to the Recycle Bin
+
+Hover over a file or folder and press **Delete**, or right-click it and
+choose **Move to Recycle Bin**. To select multiple items, use **Ctrl+click**
+to toggle individual items or **Shift+click** to select a range in list order.
+Press **Delete** or select the trash icon to review the selection.
+
+Check the names, locations, file count and size, then choose **Move to Bin**.
+Folders move with all their contents, including files excluded from the map.
+Press **Esc** to cancel. Storage refreshes after the operation.
+
+Oryn blocks drive roots, folders directly under a drive root, core Windows
+and application directories, and user folders such as Desktop and Downloads.
+You can select individual items inside Desktop and Downloads. If a selection
+includes a protected location, remove it from the selection and try again.
+
+Storage shows the space files occupy on disk and counts hard links once
+within the selected location. Hover over a file to see both sizes when
+its file size differs significantly from its space on disk.
+Storage uses Oryn Index and recent NTFS changes.
+If the index is off or unavailable, Storage scans the selected location.
+Press **F5** to bypass cached folder totals or close Storage to stop a scan.
+Storage works on fixed NTFS drives and skips system entries, junctions,
+other reparse points and inaccessible folders. The free space meter uses
+Windows' total for the whole drive.
 
 ## Calculate in Search
 

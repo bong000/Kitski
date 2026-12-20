@@ -119,7 +119,7 @@ template<class Fn> static void measure(string label,Fn work){
 }
 static void components(){
     stage(L"Search and edge tabs");
-    measure("Search",[](int){palette.query=L"voice notes";palette.collect();});
+    measure("Command search",[](int){palette.query=L"voice notes";palette.collect();});
     palette.reset();
     Countdown::Panel timer;if(!timer.init(GetDpiForWindow(panel)))throw 4;
     measure("Timer draw",[&](int){timer.draw();});

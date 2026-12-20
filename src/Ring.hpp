@@ -11,6 +11,8 @@ static float level[8],searchHover=0;
 static constexpr int searchHot=-3;
 static int hot=-1;
 static bool dragging,visible,frosted,waiting,testing;
+static double actionsReady=0;
+static constexpr double actionFadeMs=65;
 static bool convertOnSelection=false;
 static POINT pos;
 static DWORD generation;
@@ -56,7 +58,9 @@ static const wchar_t* caption(const wstring& id){
     if(id==L"OCR")return L"Copy text";
     if(id==L"Pixels")return L"Copy image";
     if(id==L"Contact")return L"Page grid";
-    if(id==L"Crop"&&kind==L"Video")return L"Crop + trim";
+    if(id==L"Pages")return L"Edit PDF";
+    if(id==L"ImageEditor")return L"Edit image";
+    if(id==L"VideoEditor")return L"Edit video";
     if(id==L"Level")return L"Level audio";
     if(id==L"Plain")return L"Plain text";
     if(id==L"Count")return L"Word count";
@@ -93,6 +97,8 @@ static wstring classify(const Files& group){
 }
 static void menu(const wstring& name){
     page=name;hot=-1;searchHover=0;std::fill_n(level,8,0.f);
+    // Keep search available while Explorer resolves the selection.
+    if(waiting){slots=0;actions.fill(L"");rootActions=actions;return;}
     if(page==kind&&kind==L"Quick tools"){
         slots=8;
         for(int i=0;i<8;i++){
@@ -104,22 +110,22 @@ static void menu(const wstring& name){
     bool multi=files.size()>1;
     const wchar_t* keys=
         page==L"Browser"?L"WebSave Capture WebDownload WebCopy Shelf Translate WebNote Tools":
-        page==L"Images"?(multi?L"Universal Compress Resize Extract Edit Collage Cutout Files":L"Universal Compress Cutout Crop Edit Extract Preview Files"):
-        page==L"PDF"?(multi?L"Universal Split Pages Sign Rotate Extract Merge Files":L"Universal Split Pages Sign Rotate Extract Preview Files"):
-        page==L"Video"?L"Universal Compress Crop Speed Silent Preview Edit Files":
-        page==L"Extract"?(kind==L"PDF"?(multi?L"BatchOCR Searchable Contact":L"BatchOCR TableFile Searchable Contact"):
+        page==L"Images"?(multi?L"Universal Compress Resize Extract Edit Collage Cutout Files":L"Universal Compress Cutout Crop ImageEditor Extract Preview Files"):
+        page==L"PDF"?L"Universal Pages Preview Extract Shelf Files":
+        page==L"Video"?(multi?L"Universal Compress Preview Files":L"Universal Compress VideoEditor Preview Files"):
+        page==L"Extract"?(kind==L"PDF"?(multi?L"BatchOCR Contact":L"BatchOCR TableFile Contact"):
             multi?L"BatchOCR ScanDocument":L"OCR TableFile ScanDocument Scan"):
-        page==L"Edit"?(kind==L"Images"?(multi?(files.size()==2?L"Crop Mirror Mono Rotate Compare":L"Crop Mirror Mono Rotate"):L"Resize Rotate Mirror Mono Pixels Pin"):L"Rotate Mirror Reverse"):
+        page==L"Edit"?(files.size()==2?L"Crop Mirror Mono Rotate Compare":L"Crop Mirror Mono Rotate"):
         page==L"Audio"?L"Universal Compress Trim Speed Level Preview Files":
         page==L"Files"?L"Shelf Preview ZIP Rename Path Copy More Reveal":
-        page==L"Folders"?L"PasteFile Shelf Preview Terminal Rename Path Name Reveal":
+        page==L"Folders"?L"PasteFile Shelf Preview Terminal Rename Path Storage Reveal":
         page==L"Code"?(std::all_of(files.begin(),files.end(),[](auto& p){return ext(p,L"*.json");})?
            L"Universal Preview Shelf Format Minify Path SHA256 Files":
            std::all_of(files.begin(),files.end(),[](auto& p){return ext(p,L"*.csv;*.tsv;*.md;*.markdown");})?
            L"Universal Preview Shelf Stats Contents Path SHA256 Files":L"Preview Shelf Terminal Stats Contents Path SHA256 Files"):
         page==L"Office"?L"Universal Sign Preview Shelf ZIP Files":
         page==L"More"?L"Duplicate Name SHA256 Collect Info":
-        page==L"Tools"?L"Smart PreviewFile Universal Timer Colour Compress Pick:Crop Pick:Sign":
+        page==L"Tools"?L"Smart Storage Universal Timer Colour Compress Pick:Crop Pick:Sign":
         L"Notes Capture Annotate Shelf Clipboard Music Translate Tools";
     std::wistringstream stream(keys);
     actions.fill(L"");slots=0;
@@ -133,7 +139,7 @@ static void menu(const wstring& name){
 }
 #include "Palette.hpp"
 static void renderOnce(){
-    pristine=!palette.active&&!palette.mix&&reveal==(paint.motion?0.f:1.f)&&files.empty()&&page==kind&&hot==-1&&searchHover==0&&std::all_of(level,level+8,[](float a){return a==0;});
+    pristine=!waiting&&!actionsReady&&!palette.active&&!palette.mix&&reveal==(paint.motion?0.f:1.f)&&files.empty()&&page==kind&&hot==-1&&searchHover==0&&std::all_of(level,level+8,[](float a){return a==0;});
     lastPage=page;lastAwake=awake;lastFrost=frosted;
     paint.zoom=.935f+.065f*reveal;
     paint.begin(frosted,palette.mix,palette.height);
@@ -141,7 +147,13 @@ static void renderOnce(){
         palette.draw();paint.end();return;
     }
     paint.opacity=1-palette.mix/.34f;
+    float centerOpacity=paint.opacity;
+    if(actionsReady){
+        float remaining=std::clamp(1.f-float((nowMs()-actionsReady)/actionFadeMs),0.f,1.f);
+        paint.opacity*=1-remaining*remaining*remaining;
+    }
     for(int i=0;i<slots;i++)paint.item(i,slots,Home::icon(actions[i]),caption(actions[i]),level[i]);
+    paint.opacity=centerOpacity;
     if(page!=kind)paint.center(L"Back",L"Back");
     else if(dragging&&!files.empty())paint.center(L"Shelf",L"File shelf");
     else if(paint.thumb&&kind==L"Images"&&searchHover<.01f)
@@ -172,6 +184,7 @@ static void animate(){
     float u=std::clamp(float((now-started)/130),0.f,1.f);
     reveal=1-(1-u)*(1-u)*(1-u);
     bool more=reveal<1;
+    if(actionsReady){if(now-actionsReady<actionFadeMs)more=true;else actionsReady=0;}
     if((palette.active||palette.mix)&&palette.step(now))more=true;
     for(int i=0;i<8;i++){
         float& v=level[i];v=i==hot?std::min(1.f,v+step):std::max(0.f,v-step);
@@ -207,11 +220,11 @@ static void selectItem(int next){
     }
 }
 static int hit(POINT p){
-    if(slots<=0)return -2;
     float x=p.x/paint.scale-180,y=p.y/paint.scale-180;
     float r=x*x+y*y;
     if(r<69*69)return -1;
     if(r>172*172)return -2;
+    if(slots<=0)return -4;
     return (int(round(atan2(x,-y)*slots/6.28318530718))+slots)%slots;
 }
 // While hidden, reuse the existing DIB for the next opening frame.
@@ -242,7 +255,7 @@ static void dismiss(){
     if(!visible)return;
     KillTimer(ring,8);
     departureBlur=backdropOpacity();
-    palette.reset();visible=dragging=waiting=false;generation++;
+    palette.reset();visible=dragging=waiting=false;actionsReady=0;generation++;
     cancelFrame();KillTimer(ring,2);
     if(paint.look.style==Appearance::Liquid){paint.finish.Reset();paint.clearLens();pristine=false;}
     paint.thumb.Reset();Files().swap(files);
@@ -274,6 +287,7 @@ static void execute(wstring op){
         SetForegroundWindow(ring);redraw();return;
     }
     if(visible&&!testing&&!dragging){
+        SearchUsage::used(op);
         int picked=0;
         while(picked<slots&&actions[picked]!=op)++picked;
         float a=picked*6.2831853f/std::max(1,slots);
@@ -282,7 +296,7 @@ static void execute(wstring op){
         Flow::publish(host,pt);
         // Do not leave any ring pixels in screen samples or focus-sensitive commands.
         if(paint.motion&&!palette.active&&(op==L"Notes"||op==L"Timer"||op==L"Annotate"||op==L"Shelf"||op==L"Clipboard"||op==L"Appearance"||op==L"Customize"||
-            op==L"Packs"||op==L"Signature"||op==L"Preview"||op==L"Universal"||op==L"Compress"||
+            op==L"Storage"||op==L"ImageEditor"||op==L"VideoEditor"||op==L"Packs"||op==L"Signature"||op==L"Preview"||op==L"Universal"||op==L"Compress"||
             op==L"Pick:Sign"||op==L"Pick:Rename"||op==L"Rename"||op==L"Sign"||op==L"Compare"||op==L"Crop"||op==L"Cutout"||op==L"CutClipboard"||op==L"MakeQR"))
             departing=nowMs();
     }
@@ -329,6 +343,30 @@ static void choose(int index){
 }
 #include "Explorer.hpp"
 #include "ShellJob.hpp"
+static LocalSearch::AppsList LocalSearch::brokerApps(){
+    Lookup job{0,nullptr,{},Task::Apps};
+    AppsList list;
+    if(!runShell(job))return list;
+    for(size_t i=1;i<job.paths.size();i+=2){
+        auto& bytes=job.paths[i];auto& title=job.paths[i-1];
+        if(bytes.size()<2||bytes.size()>65535)continue;
+        Pidl id((ITEMIDLIST*)CoTaskMemAlloc(bytes.size()),CoTaskMemFree);
+        if(!id)break;
+        auto data=(BYTE*)id.get();
+        for(size_t j=0;j<bytes.size();j++)data[j]=BYTE(bytes[j]-1);
+        size_t at=0;
+        while(at+2<=bytes.size()){
+            USHORT n;memcpy(&n,data+at,2);
+            if(!n){
+                if(at+2==bytes.size())list.push_back({{App,title,{},id},lower(title)});
+                break;
+            }
+            if(n<2)break;
+            at+=n;
+        }
+    }
+    return list;
+}
 static void openRing(int,Files);
 static bool choosing=false;
 static std::mutex resultGuard;
@@ -355,6 +393,15 @@ static void thumb(){
     if(!dragging&&!testing&&kind==L"Images"&&files.size()==1)SetTimer(ring,8,260,nullptr);
 #endif
 }
+static void resolveSelection(Files paths,wstring type){
+    waiting=false;
+    if(!paths.empty()){files=std::move(paths);kind=std::move(type);}
+    menu(kind);
+    if(convertOnSelection){convertOnSelection=false;execute(L"Universal");return;}
+    if(palette.active){palette.collect();requestFrame();}
+    else if(paint.motion){actionsReady=nowMs();requestFrame();}
+    redraw();thumb();
+}
 static void pump(){
     std::unique_ptr<Lookup> job;
     {std::lock_guard<std::mutex> lock(resultGuard);
@@ -376,10 +423,7 @@ static void pump(){
     if(job->task==Task::Thumbnail&&!job->success)ExitProcess(13);
 #endif
     if(job->fg){
-        waiting=false;
-        if(!job->paths.empty()){files=std::move(job->paths);kind=std::move(job->type);menu(kind);}
-        if(convertOnSelection){convertOnSelection=false;execute(L"Universal");return;}
-        if(!files.empty()){if(palette.active){palette.collect();requestFrame();}redraw();thumb();}
+        if(waiting)resolveSelection(std::move(job->paths),std::move(job->type));
     }else if(!job->pixels.empty()){paint.thumbnail(job->width,job->height,job->pixels);redraw();}
 }
 // Resolve installed browsers once. Never inspect browser profiles or page contents here.
@@ -416,11 +460,13 @@ static void openRingAt(int id,Files supplied,HWND source,POINT cursor){
     previous=source;generation++;dragging=id==DRAG;convertOnSelection=false;
     bool detect=id==RING&&supplied.empty();
     waiting=detect&&selectionSource(previous);
+    actionsReady=0;
     files=std::move(supplied);
     kind=detect&&!waiting&&browserRingEnabled&&browser(previous)?L"Browser":classify(files);
-    menu(kind);
     HMONITOR monitor=MonitorFromPoint(cursor,MONITOR_DEFAULTTONEAREST);
     int oldSize=paint.side;if(!paint.resize(monitorDpi(monitor)))return;
+    if(waiting)lookup(previous);
+    menu(kind);
     if(oldSize!=paint.side)pristine=false;
     MONITORINFO mi={sizeof(mi)};GetMonitorInfoW(monitor,&mi);
     RECT work=mi.rcWork;int n=paint.side;
@@ -436,13 +482,14 @@ static void openRingAt(int id,Files supplied,HWND source,POINT cursor){
     started=tick=nowMs();
     reveal=paint.motion?0.f:1.f;
     if(paint.motion)requestFrame();
-    bool warm=pristine&&files.empty()&&kind==lastPage&&lastAwake==awake&&lastFrost==frosted;
+    bool warm=!waiting&&pristine&&files.empty()&&kind==lastPage&&lastAwake==awake&&lastFrost==frosted;
     if(!warm)redraw();
     SetWindowPos(ring,HWND_TOPMOST,pos.x,pos.y,0,0,SWP_SHOWWINDOW|SWP_NOACTIVATE|SWP_NOSIZE);
     if(frosted)glass.show(ring,pos.x+inset,pos.y+inset);
     if(!dragging&&!testing){SetForegroundWindow(ring);SetFocus(ring);}
     if(dragging)SetTimer(ring,2,50,nullptr);
-    if(waiting)lookup(previous);else thumb();
+    if(!waiting)thumb();
+    if(!dragging&&!testing){bool loading=false;LocalSearch::loadApps(loading);}
 }
 static void openRingFrom(int id,Files supplied,HWND source){
     POINT cursor{};GetCursorPos(&cursor);
@@ -493,7 +540,7 @@ static DropTarget drop;
 static bool explicitPalette=false;
 static void editPalette(bool close=false,bool typed=false){
     if(!palette.active)explicitPalette=!typed;
-    if(close){palette.allSelected=false;palette.toggle(false);palette.query.clear();}
+    if(close){palette.clearLocal();palette.allSelected=false;palette.toggle(false);palette.query.clear();}
     else{
         if(!palette.active)palette.toggle(true);
         palette.collect();
@@ -538,8 +585,29 @@ static void pasteQuery(){
     if(palette.query.size()+value.size()>96)return;
     palette.query+=value;editPalette();
 }
+static void fileAction(LocalSearch::Target target,wstring op){
+    if(target.path.empty()||GetFileAttributesW(target.path.c_str())==INVALID_FILE_ATTRIBUTES){
+        note(L"File no longer available.");return;
+    }
+    waiting=convertOnSelection=false;files={target.path};kind=classify(files);
+    execute(op);
+}
 static void invokeResult(int index){
     if(index<0||index>=int(palette.rows.size())||!palette.active)return;
+    if(palette.actionsOpen()){
+        fileAction(palette.actionTarget,GetKeyState(VK_CONTROL)<0?L"Reveal":palette.rows[index].op);return;
+    }
+    if(palette.rows[index].op.rfind(L"Local:",0)==0){
+        size_t i=wcstoul(palette.rows[index].op.c_str()+6,nullptr,10);
+        if(i>=palette.targets.size())return;
+        auto target=palette.targets[i].target;
+        bool reveal=GetKeyState(VK_CONTROL)<0;
+        dismiss();
+        if(!LocalSearch::open(target,reveal))note(L"Could not open this result.");
+        else if(!reveal&&target.kind==LocalSearch::Document&&!LocalSearch::revealOnly(target))FileActivity::remember(FileActivity::Opened,target.path);
+        else if(target.kind==LocalSearch::App)SearchUsage::used(L"App:"+LocalSearch::lower(target.title));
+        return;
+    }
     if(palette.rows[index].op==L"Schedule"){
         auto request=Countdown::parse(palette.query+palette.completion);
         if(request){dismiss();Countdown::start(request);}return;
@@ -568,6 +636,37 @@ static void invokeResult(int index){
     execute(palette.rows[index].op);
 }
 static LRESULT CALLBACK ringProc(HWND h,UINT msg,WPARAM w,LPARAM l){
+    if(msg==WM_TIMER&&w==LocalSearch::warmTimer){
+        KillTimer(h,w);bool loading=false;LocalSearch::loadApps(loading);
+        if(!testing&&!SearchUsage::source&&SearchUsage::enabled(SearchUsage::files))LocalSearch::Index::start(h);
+        return 0;
+    }
+    if(msg==LocalSearch::Index::request){
+        if(!testing&&!SearchUsage::source&&SearchUsage::enabled(SearchUsage::files))LocalSearch::Index::start(h,DWORD(w));
+        return 0;
+    }
+    if(msg==LocalSearch::Index::finished){
+        LocalSearch::Index::job.reset();
+        DWORD queued=LocalSearch::Index::queued&~DWORD(w);
+        LocalSearch::Index::queued=0;
+        LocalSearch::Index::nextTry=queued?0:GetTickCount64()+(w?300000:5000);
+        if(queued&&!testing&&!SearchUsage::source&&SearchUsage::enabled(SearchUsage::files))
+            LocalSearch::Index::start(h,queued);
+        if(visible&&palette.active&&!palette.query.empty()&&palette.selected==0&&palette.underPointer<0){
+            LocalSearch::cancel();editPalette();
+        }
+        return 0;
+    }
+    if(msg==WM_TIMER&&w==LocalSearch::expireTimer){
+        if(!palette.active){KillTimer(h,w);LocalSearch::expire();}
+        return 0;
+    }
+    if(msg==LocalSearch::ready){
+        if(visible&&palette.active&&!palette.query.empty()&&palette.answer.title.empty()&&
+           palette.selected==0&&palette.goal==0&&palette.underPointer<0&&!(GetKeyState(VK_LBUTTON)&0x8000))
+            editPalette();
+        return 0;
+    }
     if(msg==Rates::ready){
         Rates::finished(w!=0,l!=0);
         if(visible&&palette.active&&!palette.answer.title.empty())editPalette();
@@ -582,6 +681,7 @@ static LRESULT CALLBACK ringProc(HWND h,UINT msg,WPARAM w,LPARAM l){
     if(departing&&msg==WM_NCHITTEST)return HTTRANSPARENT;
     if(visible&&!dragging){
         if(msg==WM_CHAR){
+            if(palette.actionsOpen())return 0;
             if(w==22){pasteQuery();return 0;}
             if(w==3&&palette.active){copyAnswer(false);return 0;}
             // TranslateMessage delivers Ctrl+A as SOH, including on non-US layouts.
@@ -608,7 +708,20 @@ static LRESULT CALLBACK ringProc(HWND h,UINT msg,WPARAM w,LPARAM l){
         if(palette.active){
             switch(msg){
             case WM_KEYDOWN:
+                if(palette.actionsOpen()&&(w==VK_ESCAPE||w==VK_BACK||w==VK_LEFT)){
+                    palette.backToResults();requestFrame();redraw();return 0;
+                }
                 if(w==VK_ESCAPE){editPalette(true);return 0;}
+                if(w==VK_TAB&&!palette.allSelected&&GetKeyState(VK_SHIFT)>=0&&palette.fileMenu(palette.selected)){
+                    requestFrame();redraw();return 0;
+                }
+                if(w==VK_SPACE&&!palette.allSelected){
+                    auto target=palette.actionsOpen()?&palette.actionTarget:palette.document(palette.selected);
+                    if(target&&target->kind==LocalSearch::Document&&
+                       (palette.actionsOpen()||palette.previewArmed||GetKeyState(VK_SHIFT)<0)){
+                        fileAction(*target,L"Preview");return 0;
+                    }
+                }
                 if(palette.allSelected&&(w==VK_DELETE||w==VK_BACK)){
                     palette.allSelected=false;palette.query.clear();editPalette();return 0;
                 }
@@ -629,6 +742,7 @@ static LRESULT CALLBACK ringProc(HWND h,UINT msg,WPARAM w,LPARAM l){
                 }
                 if(w==VK_RETURN){invokeResult(palette.selected);return 0;}
                 if(w==VK_DOWN||w==VK_UP||w==VK_TAB){
+                    palette.previewArmed=true;
                     palette.move(w==VK_UP||(w==VK_TAB&&GetKeyState(VK_SHIFT)<0)?-1:1);redraw();
                 }
                 return 0;
@@ -647,7 +761,10 @@ static LRESULT CALLBACK ringProc(HWND h,UINT msg,WPARAM w,LPARAM l){
             case WM_MOUSELEAVE:palette.underPointer=-1;return 0;
             case WM_LBUTTONDOWN:if(palette.allSelected){palette.allSelected=false;redraw();}return 0;
             case WM_LBUTTONUP:invokeResult(palette.hit({GET_X_LPARAM(l),GET_Y_LPARAM(l)}));return 0;
-            case WM_RBUTTONUP:editPalette(true);return 0;
+            case WM_RBUTTONUP:
+                if(palette.actionsOpen())palette.backToResults();
+                else if(!palette.fileMenu(palette.hit({GET_X_LPARAM(l),GET_Y_LPARAM(l)})))editPalette(true);
+                requestFrame();redraw();return 0;
             }
         }
     }
@@ -667,7 +784,7 @@ static LRESULT CALLBACK ringProc(HWND h,UINT msg,WPARAM w,LPARAM l){
         if(visible&&!dragging){
             int index=hit({GET_X_LPARAM(l),GET_Y_LPARAM(l)});
             if(index==-1&&page==kind)editPalette();
-            else choose(index);
+            else if(!waiting)choose(index);
         }
         return 0;
     case WM_RBUTTONUP:dismissSmooth();return 0;
@@ -860,14 +977,26 @@ static int testRing(HINSTANCE inst,bool bench,bool verify){
         }
     }
     files.clear();menu(kind=L"Quick tools");
+    bool motion=paint.motion;paint.motion=false;reveal=1;
+    for(bool pdf:{true,false}){
+        files.clear();waiting=true;menu(kind=L"Quick tools");render();
+        LONG mid=LONG(180*paint.scale);
+        if(slots||pristine||hit({mid,mid})!=-1||hit({mid,mid/3})!=-4)return 24;
+        resolveSelection(pdf?Files{L"Example.pdf"}:Files{},L"PDF");
+        if(actionsReady||waiting||(pdf?(slots!=6||actions[1]!=L"Pages"):(slots!=8||kind!=L"Quick tools")))return 25;
+    }
+    paint.motion=motion;
+    out<<"Selection first frame: PDF and empty desktop passed\n";
     double searchBegin=nowMs();
     int searches=0;
     for(auto example:std::initializer_list<std::pair<wstring,wstring>>{
         {L"setting",L"Settings"},{L"settings",L"Settings"},{L"15% of 840",L"Calculation"},{L"2 GiB in MB",L"Calculation"},{L"download video",L"Download"},{L"remove background",L"Pick:Cutout"},{L"saved signature",L"Signature"},{L"spotify",L"Music"},{L"clean spotify link",L"Clean"},{L"customize",L"Customize"},{L"smoked glass",L"Appearance"},{L"make this smaller",L"Compress"},{L"grab words",L"ReadScreen"},
         {L"transalte",L"Translate"},{L"screnshot",L"Capture"},{L"compres",L"Compress"},{L"qr",L"ReadQR"},
+        {L"capture",L"Capture"},{L"smart capture",L"SmartCapture"},{L"edit video",L"Pick:VideoEditor"},
         {L"combine pdf",L"Pick:Merge"},{L"crop",L"Pick:Crop"},{L"prsentation",L"Present"},
         {L"png to jpg",L"Pick:As:JPG"},{L"extract audio",L"Pick:As:MP3"},{L"clpbrd",L"Clipboard"},{L"stop sleeping",L"Awake"},{L"measure pixels",L"Ruler"}}){
         palette.query=example.first;palette.collect();searches++;
+        if(std::count_if(palette.rows.begin(),palette.rows.end(),[](const auto& r){return r.op==L"Capture"||r.op==L"SmartCapture";})>1)return 23;
         if(palette.rows.empty()||palette.rows.front().op!=example.second){
             out<<"Bad search "<<std::string(example.first.begin(),example.first.end())<<std::endl;return 21;
         }

@@ -1,10 +1,18 @@
 // Two-process persistence test with an isolated registry root. No real Orbit preferences.
+#define ORYN_ISOLATED_FILE_HISTORY
 #include "Orbit.cpp"
 int wmain(int argc,wchar_t** argv){
     if(argc!=3||wcsncmp(argv[1],L"Software\\OrbitHomeTest-",23))return 1;
     HKEY root=nullptr;
     if(RegOpenKeyExW(HKEY_CURRENT_USER,argv[1],0,KEY_ALL_ACCESS,&root))return 2;
     if(RegOverridePredefKey(HKEY_CURRENT_USER,root))return 3;
+    if(FileActivity::enabled()||!FileActivity::set(true))return 90;
+    FileActivity::remember(FileActivity::Recorded,L"D:\\Demo\\clip.mkv");
+    FileActivity::remember(FileActivity::Recorded,L"D:\\Demo\\clip.mkv");
+    FileActivity::remember(FileActivity::Opened,L"C:\\Demo\\report.pdf");
+    auto activity=FileActivity::load();
+    if(activity.size()!=2||activity[0].event!=FileActivity::Opened||activity[1].event!=FileActivity::Recorded)return 91;
+    if(!FileActivity::set(false)||!FileActivity::load().empty())return 92;
     std::vector<HMONITOR> screens;
     EnumDisplayMonitors(nullptr,nullptr,[](HMONITOR h,HDC,LPRECT,LPARAM l)->BOOL{
         reinterpret_cast<std::vector<HMONITOR>*>(l)->push_back(h);return TRUE;

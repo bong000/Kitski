@@ -173,6 +173,11 @@ struct Placement:ToolView{
         if(moving&&m==WM_LBUTTONUP){moving=false;ReleaseCapture();return 0;}
         return View::message(m,w,l);
     }
+    bool placePage(Pic rendered,Pic image){
+        sig=image;preview=rendered;
+        create(L"Oryn Sign",740,620,false,0,0,true);
+        loop();return ok;
+    }
     bool place(Path file,Pic image){
         sig=image;
         if(matchesType(file)==L"PDF"){doc=make_unique<PDF::Doc>(file);spot.page=doc->count()-1;preview=doc->render(spot.page,1400);}

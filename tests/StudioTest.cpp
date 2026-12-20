@@ -13,6 +13,125 @@ struct Probe:View{
 };
 static int checksHidden(){
     {
+        Temp temp;
+        auto page=canvas(120,160);
+        {Graphics g(page.get());g.Clear(Color::White);}
+        auto first=temp.root/L"first.pdf",second=temp.root/L"second.pdf";
+        {PDF::Doc pdf;pdf.insert(page,false,120,160);pdf.insert(page,false,140,180);pdf.save(first);}
+        {PDF::Doc pdf;pdf.insert(page,false,200,150);pdf.save(second);}
+        Conversion c;c.files={first};c.op=L"Pages";
+        PageEditor editor(c);editor.W=824;editor.H=536;editor.append(c.files,false);
+        editor.nextThumb();editor.collectThumb();
+        require(editor.thumbs.at({0,0})!=nullptr,L"PDF thumbnail");
+        editor.onlySelected=true;editor.message(WM_SIZE,0,MAKELPARAM(824,536));
+        require(editor.onlySelected,L"Resize broadened export scope");
+        editor.onlySelected=false;
+        editor.append({second},true);editor.drop(0);editor.click(4);editor.click(5);
+        editor.click(6);editor.click(2);editor.click(3);editor.click(2);
+        require(c.layout.size()==4&&c.layout[0].file==1&&c.layout[1].turns==1,L"Page history");
+        editor.click(7);require(c.layout.size()==1,L"Extract page");editor.click(2);
+        c.process();PDF::Doc result(c.outputs.front().temp);
+        require(result.count()==4&&result.render(0,200)->GetWidth()==150&&
+            result.render(1,200)->GetWidth()==150&&result.render(2,160)->GetWidth()==120&&
+            result.render(3,180)->GetWidth()==140&&PDF::Doc(first).count()==2,L"Edited PDF order and rotation");
+        auto sig=canvas(40,20);
+        {Graphics g(sig.get());g.Clear(Color::Black);}
+        c.layout.front().mark=make_shared<Conversion::Mark>(Conversion::Mark{sig,{0,.25,.3,.4},1});
+        c.layout[2].splitBefore=true;c.pdfMode=L"Split";c.process();
+        require(c.outputs.size()==3&&PDF::Doc(c.outputs[1].temp).count()==2&&PDF::Doc(c.outputs[2].temp).count()==2,L"Split points");
+        auto signedPage=PDF::Doc(c.outputs[1].temp).render(0,200);Color signedPixel;
+        signedPage->GetPixel(60,70,&signedPixel);require(signedPixel.GetR()<20,L"Rotated signature");
+        c.pdfMode=L"Compress";c.process();
+        require(PDF::Doc(c.outputs.back().temp).count()==4,L"Compress scan");
+        c.pdfMode=L"PNG";c.layout.resize(1);c.process();
+        require(load(c.outputs.back().temp)->GetHeight()==2200,L"Export image");
+        auto image=canvas(128,128);
+        {Graphics g(image.get());g.Clear(Color(255,110,150,190));SolidBrush orange(Color(255,238,140,30));g.FillRectangle(&orange,32,32,64,64);}
+        auto matte=canvas(128,128);
+        {Graphics g(matte.get());g.Clear(Color(0,0,0,0));SolidBrush b(Color::White);g.FillRectangle(&b,32,32,32,32);}
+        Color key,p;
+        require(ColourKey::suggest(image,matte,key),L"Colour key suggestion");
+        auto cut=ColourKey::apply(image,key);cut->GetPixel(10,10,&p);require(!p.GetA(),L"Sky");
+        cut->GetPixel(85,85,&p);require(p.GetA()==255&&!ColourKey::suggest(image,cut,key),L"Recover foreground");
+        CutoutEditor edit;edit.prepare(image,cut);edit.trim=true;
+        require(edit.result()->GetWidth()==64,L"Trim margins");
+        edit.subtract=true;
+        edit.task=async(launch::async,[]{
+            vector<BYTE> mask(320*320);
+            for(int i=0;i<320*320;i++)if(i%320>160)mask[i]=255;
+            return mask;
+        });
+        edit.task.wait();edit.finishSelection();
+        require(edit.alpha[64*128+42]==255&&!edit.alpha[64*128+85],L"Exclude preserves other subjects");
+        edit.click(7);edit.subtract=false;
+        edit.box={0,0,128,128};edit.mode=2;edit.last={64,64};edit.saveState();edit.brush(edit.last);
+        require(!edit.alpha[64*128+64],L"Erase subject");edit.click(7);
+        require(edit.alpha[64*128+64]==255,L"Undo erase");edit.click(4);
+        require(edit.alpha[32*128+32]<255,L"Feather edges");
+        ConvertPanel panel;panel.W=688;panel.H=446;panel.done=true;
+        panel.job.op=L"Cutout";panel.job.outputs.push_back({L"test.png",L"out.png"});
+        panel.before=image;panel.after=cut;
+        panel.message(WM_KEYDOWN,'B',0);
+        require(panel.brush&&panel.brush->mode==2,L"Open brush directly");
+        auto stroke=[&]{
+            panel.message(WM_LBUTTONDOWN,MK_LBUTTON,MAKELPARAM(344,219));
+            panel.message(WM_LBUTTONUP,0,MAKELPARAM(344,219));
+            auto result=panel.brush->touchUp(cut);
+            result->GetPixel(85,85,&p);require(p.GetA()==255,L"Keep untouched detail");
+            result->GetPixel(64,64,&p);return p.GetA();
+        };
+        require(stroke()==0,L"Erase directly on preview");
+        panel.click(57);require(stroke()==255,L"Restore original pixels");
+        panel.click(60);require(!panel.brush->alpha[64*128+64],L"Undo restore");
+        panel.message(WM_KEYDOWN,VK_ESCAPE,0);
+        cut->GetPixel(64,64,&p);require(!panel.brush&&p.GetA()==255,L"Cancel without modifying cutout");
+    }
+    {
+        Color p;
+        ImageEditor editor;auto photo=canvas(8,4);
+        photo->SetPixel(0,0,Color(255,255,0,0));
+        editor.prepare(photo);editor.click(3);editor.click(2);
+        auto turned=editor.render(true);turned->GetPixel(3,7,&p);
+        require(p.GetR()==255&&turned->GetWidth()==4,L"Rotate after mirror");
+        editor.click(4);editor.render(true)->GetPixel(3,7,&p);
+        require(p.GetR()==p.GetB()&&p.GetR()>0,L"Grayscale");
+        editor.click(1);editor.digits=L"16000";require(!editor.validWidth(),L"Reject huge resize");
+        editor.digits=L"12";editor.click(10);
+        require(editor.render(true)->GetHeight()==24,L"Proportional resize");
+        editor.click(5);require(editor.state.width==4,L"Undo resize");
+        editor.click(6);require(editor.state.width==12,L"Redo resize");
+        photo->GetPixel(0,0,&p);require(p.GetR()==255&&!p.GetG(),L"Preserve image source");
+        editor.area={0,0,40,80};editor.click(editor.CropArea);editor.selection={20,40,20,40};
+        auto size=editor.croppedSize(editor.sourceBox(editor.selection));
+        editor.click(editor.Apply);
+        auto cropped=editor.render(true);
+        require(size.Width==int(cropped->GetWidth())&&size.Height==int(cropped->GetHeight()),L"Crop preview matches export");
+        require(cropped->GetWidth()==6&&cropped->GetHeight()==12&&editor.state.frame.X==0&&editor.state.frame.Y==0,L"Crop after rotate, flip and resize");
+        editor.click(5);require(editor.state.frame.Width==8,L"Undo crop");
+    }
+    {
+        auto photo=canvas(256,128);
+        {Graphics g(photo.get());g.Clear(Color::Black);SolidBrush white(Color::White);
+            for(int i=0;i<256;i+=2)g.FillRectangle(&white,i,0,1,128);}
+        ImageEditor editor;editor.prepare(photo);editor.area={0,0,256,128};
+        editor.click(editor.BlurArea);editor.selection={20,20,100,80};editor.previewRegion();
+        editor.click(editor.Apply);Color p;
+        editor.render(true)->GetPixel(50,50,&p);require(p.GetR()>0&&p.GetR()<255,L"Blur selection");
+        editor.render(true)->GetPixel(200,50,&p);require(p.GetR()==255,L"Outside selection");
+        editor.click(5);editor.click(editor.BlurArea);editor.selection={20,20,100,80};
+        editor.click(editor.Mosaic);editor.click(editor.Apply);editor.click(2);
+        editor.render(true)->GetPixel(77,50,&p);require(p.GetR()>0&&p.GetR()<255,L"Rotate pixelated region");
+        editor.click(editor.Adjust);editor.levels[0]=40;editor.click(editor.Apply);
+        editor.render(true)->GetPixel(77,201,&p);require(p.GetR()>80,L"Apply brightness");
+        editor.click(editor.Compare);editor.compare->GetPixel(77,201,&p);
+        require(!p.GetR(),L"Before view shares current orientation");
+        editor.click(editor.Compare);editor.mask.assign(1024*1024,0);editor.click(editor.Cutout);
+        editor.render(true)->GetPixel(77,201,&p);require(!p.GetA(),L"Cutout alpha");
+        editor.click(5);editor.render(true)->GetPixel(77,201,&p);require(p.GetA()==255,L"Undo cutout");
+        std::cout<<"Image editor geometry, effects, compare and alpha OK"<<std::endl;
+        std::cout<<"PDF page edits and colour key OK"<<std::endl;
+    }
+    {
         Vision::Readout cells{L"Item\r\nQty\r\nPrice\r\nTea\r\n=SUM(A1)",{
             {10,5,35,14},{130,6,20,14},{210,5,50,14},{10,35,24,14},{210,35,80,14}}};
         require(Insight::table(cells)==L"Item\tQty\tPrice\r\nTea\t\t'=SUM(A1)",L"Table alignment");
@@ -135,6 +254,12 @@ static int checksHidden(){
         invalid=edit.plan;invalid.duration=5;invalid.start=4;invalid.end=3;
         require(rejects(invalid),L"Reversed trim");
         invalid.end=NAN;require(rejects(invalid),L"Nonfinite trim");
+        CropPlan clip;clip.width=320;clip.height=180;clip.duration=5;clip.reset();
+        clip.backwards=true;clip.speed=1.5;clip.muted=true;
+        require(clip.filter().find(L",reverse,setpts=PTS/1.5")!=Str::npos&&
+                clip.audioFilter().find(L"areverse,atempo=1.5")==0,L"Combined video filters");
+        clip.speed=NAN;require(rejects(clip),L"Nonfinite playback speed");
+        clip.reset();require(!clip.backwards&&!clip.muted&&clip.speed==1&&clip.audioFilter().empty(),L"Reset video edits");
         Shelf collection;collection.paths={L"persistent"};collection.switchShelf();
         collection.paths={L"temporary"};collection.switchShelf();
         require(collection.paths[0]==L"persistent"&&collection.other[0]==L"temporary",L"Shelf isolation");

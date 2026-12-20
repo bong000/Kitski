@@ -11,7 +11,7 @@ These files aren't Oryn release binaries.
 | --- | --- |
 | `native/pdfium.dll` | Opens, renders, and writes PDFs. |
 | `native/resvg.exe` | Renders SVG images. |
-| `ocr/` | Contains ONNX Runtime, recognition dictionaries, text detection and recognition models, and the background removal model. |
+| `ocr/` | Contains ONNX Runtime, recognition dictionaries, OCR models and [Cutout 12 Light weights](../docs/Dependencies.md#cutout-12-light). |
 | `qr/` | Encodes and decodes QR codes. |
 | `json.hpp` | Parses, validates, and formats JSON. |
 

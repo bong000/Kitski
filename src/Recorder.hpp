@@ -1,4 +1,5 @@
 #pragma once
+#include "FileActivity.hpp"
 #include <mmdeviceapi.h>
 #include <audioclient.h>
 #include <ks.h>
@@ -238,6 +239,7 @@ struct Session {
             throw;
         }
         fs::copy_file(temp.root/L"out.mp4",dest);result=dest;
+        if(!test)FileActivity::remember(FileActivity::Recorded,dest.wstring());
     }
     void launch(Path dest,bool test=false){
         worker=thread([this,dest,test]{

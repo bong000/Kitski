@@ -104,6 +104,7 @@ void bindKey(UINT vk){
     invalidate();
 }
 static constexpr LPCWSTR musicKeys[]={L"StartMusic",L"HideFullscreen",L"ShowSongPreview",L"ReactiveBars",L"PreferSpotify"};
+static constexpr LPCWSTR searchSources[]={L"Oryn Index",L"Everything",L"Personal folders"};
 static constexpr LPCWSTR engines[]={L"Automatic",L"Microsoft Office",L"LibreOffice"};
 void toggleMusic(int i){
     HWND h=FindWindowW(Music::cls,nullptr);
@@ -126,7 +127,7 @@ void settingsAction(int id){
     warning.clear();listening=-1;
     if(id==1010){toggleRail();return;}
     if(id>=1000&&id<1007){navigate(id-1000);return;}
-    if(id>=1100&&id<1105){group=id-1100;focusId=-1;readOptions();}
+    if(id>=1100&&id<1106){group=id-1100;focusId=-1;readOptions();}
     if(id>=1200&&id<1200+int(std::size(Keys::list)))listening=id-1200;
     if(id>=1300&&id<1300+int(std::size(Keys::list))){
         auto& e=Keys::list[id-1300];
@@ -137,6 +138,29 @@ void settingsAction(int id){
         if((INT_PTR)ShellExecuteW(window,L"open",path,args,nullptr,SW_SHOWNORMAL)<=32)note(L"Could not open this item.");
     };
     switch(id){
+    case 253:{
+        int choice=selectOption(id,searchSources,3,int(SearchUsage::source));
+        if(choice<0||choice>2)break;
+        if(!SearchUsage::setSource(choice)){warning=L"Could not save search options.";break;}
+        LocalSearch::expire();
+        if(!choice&&SearchUsage::enabled(SearchUsage::files))LocalSearch::Index::start(ring);
+        else LocalSearch::Index::cancel();
+        break;}
+    case 251:case 252:case 254:{
+        constexpr SearchUsage::Option options[]={SearchUsage::apps,SearchUsage::files,SearchUsage::everything,SearchUsage::ranking};
+        if(!SearchUsage::toggle(options[id-251]))warning=L"Could not save search options.";
+        if(!SearchUsage::enabled(SearchUsage::apps))LocalSearch::applications.reset();
+        if(id==252){
+            if(!SearchUsage::source&&SearchUsage::enabled(SearchUsage::files))LocalSearch::Index::start(ring);
+            else LocalSearch::Index::cancel();
+        }
+        LocalSearch::expire();break;}
+    case 256:
+        if(!FileActivity::set(!FileActivity::enabled()))warning=L"Could not update recent files.";
+        LocalSearch::expire();break;
+    case 255:
+        SearchUsage::usage()={};
+        RegDeleteKeyValueW(HKEY_CURRENT_USER,Appearance::key,L"ActionCounts");warning=L"Ranking reset";break;
     case 201:{
         auto cmd=startupCommand();
         auto rc=atLogin?RegDeleteKeyValueW(HKEY_CURRENT_USER,runKey,L"Oryn"):
@@ -243,8 +267,9 @@ void drawSettings(ColorF fg,ColorF muted,ColorF accent){
     };
     float top=78;
     auto row=[&](int id,LPCWSTR title,LPCWSTR desc,int state=-1,wstring value=L"",bool drop=false){
-        float y=top+32;
-        bool over=item(id,RectF(29,top+1,850,top+63));
+        float spacing=page==Features&&group==5?57.f:64.f;
+        float y=top+spacing/2;
+        bool over=item(id,RectF(29,top+1,850,top+spacing-1));
         text(title,41,y-(desc[0]?10:0),535,over?accent:fg);
         if(desc[0])text(desc,41,y+11,550,muted,small.Get());
         if(state>=0)toggle(812,y,state);
@@ -256,7 +281,7 @@ void drawSettings(ColorF fg,ColorF muted,ColorF accent){
             }
             canvas.symbol(drop?"M6 9L12 15L18 9":"M9 5L16 12L9 19",824,y,.74f,over?accent:muted);
         }
-        top+=64;fill(RectF(41,top-1,831,top),fg,.08f);
+        top+=spacing;fill(RectF(41,top-1,831,top),fg,.08f);
     };
     if(page==General){
         row(201,L"Launch at sign-in",L"Start Oryn in the system tray when you sign in to Windows.",atLogin);
@@ -280,8 +305,8 @@ void drawSettings(ColorF fg,ColorF muted,ColorF accent){
         }
     }
     if(page==Features){
-        LPCWSTR tags[]={L"Clipboard",L"Music",L"Notes",L"Timer",L"Peek"};
-        for(int i=0;i<5;i++){
+        LPCWSTR tags[]={L"Clipboard",L"Music",L"Notes",L"Timer",L"Peek",L"Search"};
+        for(int i=0;i<6;i++){
             float x=40+i*128;
             bool over=item(1100+i,RectF(x-8,72,x+105,108));
             text(tags[i],x,90,106,i==group||over?accent:fg);
@@ -304,10 +329,19 @@ void drawSettings(ColorF fg,ColorF muted,ColorF accent){
         }else if(group==3){
             row(217,L"Alert sound",L"Used by timers and alarms.",-1,Countdown::tones[Countdown::tone],true);
             row(218,L"Open Timer",L"Start a countdown or set a repeating alarm.");
-        }else{
+        }else if(group==4){
             row(219,L"Hold to Peek",L"Hold the shortcut to see through the active window.",Keys::get(Protocol::Peek).active);
             row(220,L"Pin Peek",L"Toggle Peek without holding the shortcut.",Keys::get(Protocol::PinPeek).active);
             row(221,L"Change shortcuts",L"");
+        }else{
+            row(251,L"Installed apps",L"Find apps by name or initials.",SearchUsage::enabled(SearchUsage::apps));
+            row(252,L"Files and folders",L"Search names as you type. Ctrl+Enter shows a result in Explorer.",SearchUsage::enabled(SearchUsage::files));
+            row(253,L"Search source",SearchUsage::source==0?L"Index names on local NTFS drives.":SearchUsage::source==1?
+                L"Use Everything when running, or search personal folders.":L"Search your Desktop, Downloads, Documents and media.",
+                -1,searchSources[SearchUsage::source],true);
+            row(254,L"Rank by usage",L"Move frequently used apps and actions higher in search.",SearchUsage::enabled(SearchUsage::ranking));
+            row(256,L"Remember files",L"Keep the last 32 opens and exports in Oryn. Turn off to clear.",FileActivity::enabled());
+            row(255,L"Reset ranking",L"Clear local app and action counts.");
         }
     }
     if(page==Languages){

@@ -10,7 +10,11 @@ Copy-Item vendor\native\pdfium.dll,vendor\native\resvg.exe -Destination release
 & .\scripts\Copy-Manual.ps1 -Destination release
 Copy-Item vendor\licenses -Destination release -Recurse -Force
 New-Item -Path release\ocr -ItemType Directory -Force | Out-Null
-Copy-Item vendor\ocr\*.dll,vendor\ocr\*.onnx,vendor\ocr\*.txt -Destination release\ocr
+& .\scripts\Copy-Models.ps1 -Destination release\ocr -IncludeArabic
+$legacy=Join-Path $PSScriptRoot 'release\ocr\u2netp.onnx'
+if((Test-Path -LiteralPath $legacy -PathType Leaf) -and (Get-FileHash -LiteralPath $legacy).Hash -eq '309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8'){
+    Remove-Item -LiteralPath $legacy
+}
 g++ @warningFlags -std=c++17 -O2 -s -municode -static -o release\Oryn.OCR.exe src/OCR.cpp -isystem vendor/ocr
 if($LASTEXITCODE){exit $LASTEXITCODE}
 g++ @warningFlags -std=c++17 -O2 -s -municode -static -o release\Oryn.Translate.exe src/Translate.cpp -isystem vendor/ocr -lpsapi

@@ -3,6 +3,7 @@
 #include "Glacier.hpp"
 #include "ShortcutConfig.hpp"
 #include <shobjidl.h>
+#include <tlhelp32.h>
 static atomic<bool> cancelled{false};
 static void checkpoint(){if(cancelled)throw Str(L"Cancelled");}
 #include "Hash.hpp"
@@ -41,7 +42,8 @@ static Path folder(int id){
 #include "Process.hpp"
 static Str quoted(Path p){return Child::quote(p.wstring());}
 static void command(Str exe,Str args,function<void()> tick={}){
-    wchar_t sys[MAX_PATH];GetSystemDirectoryW(sys,MAX_PATH);auto path=Path(sys)/exe;
+    wchar_t sys[MAX_PATH];auto len=GetSystemDirectoryW(sys,MAX_PATH);
+    require(len&&len<MAX_PATH,L"Cannot locate Windows tools.");auto path=Path(sys)/exe;
     Str cmd=quoted(path)+L" "+args;STARTUPINFOW si{sizeof si};PROCESS_INFORMATION pi{};
     require(CreateProcessW(path.c_str(),cmd.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,sys,&si,&pi),L"Windows tool unavailable: "+exe);
     CloseHandle(pi.hThread);
@@ -147,11 +149,48 @@ static vector<Path> listing(Path root){
     }
     return paths;
 }
-static void commit(Path stage,Path backup,vector<Path> remove){
+struct SetupJournal {
+    struct Value {Str key,name;DWORD type=0;vector<BYTE> data;bool existed=false;};
+    vector<Value> entries;
+    Path link,saved;
+    bool hadLink=false;
+    void watch(Str key,Str name){
+        Value v{key,name};
+        DWORD n=0;
+        auto read=[&](BYTE* data){return RegGetValueW(HKEY_CURRENT_USER,key.c_str(),name.c_str(),
+            RRF_RT_ANY|RRF_NOEXPAND,&v.type,data,&n);};
+        auto status=read(nullptr);
+        if(!status){
+            require(n<=1048576,L"Unexpected Windows setting size.");
+            v.data.resize(n+2);n+=2;
+            require(!read(v.data.data()),L"Cannot back up Windows settings.");
+            v.data.resize(n);v.existed=true;
+        }else require(status==ERROR_FILE_NOT_FOUND||status==ERROR_PATH_NOT_FOUND,L"Cannot read Windows settings.");
+        entries.push_back(move(v));
+    }
+    bool restore(){
+        bool ok=true;
+        for(auto& v:entries){
+            auto rc=v.existed?RegSetKeyValueW(HKEY_CURRENT_USER,v.key.c_str(),v.name.c_str(),v.type,v.data.data(),DWORD(v.data.size())):
+                RegDeleteKeyValueW(HKEY_CURRENT_USER,v.key.c_str(),v.name.c_str());
+            if(rc&&(v.existed||(rc!=ERROR_FILE_NOT_FOUND&&rc!=ERROR_PATH_NOT_FOUND)))ok=false;
+        }
+        if(!link.empty()){
+            error_code ec;
+            if(hadLink)fs::copy_file(saved,link,fs::copy_options::overwrite_existing,ec);
+            else fs::remove(link,ec);
+            if(ec)ok=false;
+        }
+        return ok;
+    }
+};
+static void commit(Path stage,Path backup,vector<Path> remove,function<void()> configure={},
+                   SetupJournal* journal=nullptr,Temp* scratch=nullptr){
     auto put=listing(stage);vector<Path> old,added;
     for(auto& f:remove)checkEntry(dest,f);
     for(auto& f:put){checkEntry(stage,f);checkEntry(dest,f);}
     old.reserve(remove.size()+put.size());added.reserve(put.size());
+    bool configuring=false;
     try{
         for(auto& f:put)remove.push_back(f);
         for(auto& f:remove){
@@ -163,24 +202,38 @@ static void commit(Path stage,Path backup,vector<Path> remove){
             fs::create_directories((dest/f).parent_path());
             fs::rename(stage/f,dest/f);added.push_back(f);
         }
+        if(configure){configuring=true;configure();}
     }catch(...){
-        error_code ec;for(auto& f:added)fs::remove(dest/f,ec);
-        for(auto& f:old)fs::rename(backup/f,dest/f,ec);
+        bool ok=true;
+        error_code ec;
+        for(auto& f:added){fs::remove(dest/f,ec);if(ec)ok=false;}
+        for(auto& f:old){fs::rename(backup/f,dest/f,ec);if(ec)ok=false;}
+        if(configuring&&journal&&!journal->restore())ok=false;
+        if(!ok&&scratch){
+            auto recovery=move(scratch->root);scratch->root.clear();
+            throw Str(L"Setup could not restore every file or setting. Recovery folder: ")+recovery.wstring();
+        }
         throw;
     }
 }
 static Path manifest(){return dest/(fs::exists(dest/L"oryn.files")?L"oryn.files":L"orbit.files");}
 static bool runningInstalledCopy(){
-    if(auto handle=FindWindowW(L"Oryn.Native.Tray",nullptr)){
-        DWORD pid=0;GetWindowThreadProcessId(handle,&pid);
-        auto p=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid);
-        if(p){wchar_t path[32768];DWORD n=32768;bool active=QueryFullProcessImageNameW(p,0,path,&n)&&Path(path)==dest/L"Oryn.exe";CloseHandle(p);
-            if(active)return true;}
-    }
-    return false;
+    HANDLE list=CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS,0);
+    if(list==INVALID_HANDLE_VALUE)return true;
+    PROCESSENTRY32W e{sizeof e};
+    bool active=false;
+    if(Process32FirstW(list,&e))do{
+        if(e.th32ProcessID==GetCurrentProcessId()||_wcsnicmp(e.szExeFile,L"Oryn.",5))continue;
+        auto p=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,e.th32ProcessID);
+        if(!p)continue;
+        wchar_t path[32768];DWORD n=32768;
+        bool read=QueryFullProcessImageNameW(p,0,path,&n)!=0;CloseHandle(p);
+        if(read&&!_wcsicmp(path,(dest/e.szExeFile).c_str())){active=true;break;}
+    }while(Process32NextW(list,&e));
+    CloseHandle(list);return active;
 }
 static void uninstall(){
-    require(fs::exists(manifest())&&dest==folder(CSIDL_LOCAL_APPDATA)/L"Programs"/L"Oryn",L"Not an installed copy.");
+    require(fs::exists(manifest())&&!_wcsicmp(dest.c_str(),(folder(CSIDL_LOCAL_APPDATA)/L"Programs"/L"Oryn").c_str()),L"Not an installed copy.");
     require(!runningInstalledCopy(),L"Quit Oryn from its tray menu first.");
     checkEntry(dest,manifest().filename());
     require(fs::file_size(manifest())<=1024*1024,L"Invalid installation manifest.");
@@ -195,11 +248,18 @@ static void uninstall(){
     fs::create_directories(temp);
     GUID id;CoCreateGuid(&id);wchar_t name[48];StringFromGUID2(id,name,48);
     auto moved=temp/(Str(L"Oryn-remove-")+name+L".exe");
-    fs::rename(self,moved);
+    // Keep the uninstaller in place until all other files have been
+    // staged successfully. A sharing violation restores the previous layout.
+    Temp scratch(dest.parent_path());
+    fs::create_directory(scratch.root/L"empty");
+    auto retire=files;
+    retire.erase(remove_if(retire.begin(),retire.end(),[](const Path& f){
+        return !_wcsicmp((dest/f).c_str(),self.c_str());
+    }),retire.end());
+    retire.push_back(manifest().filename());
+    commit(scratch.root/L"empty",scratch.root/L"old",move(retire),[&]{fs::rename(self,moved);},nullptr,&scratch);
     if(!DeleteFileW(moved.c_str()))MoveFileExW(moved.c_str(),nullptr,MOVEFILE_DELAY_UNTIL_REBOOT);
     error_code ec;
-    for(auto& f:files)if(localEntry(dest,f)&&fs::is_regular_file(dest/f))fs::remove(dest/f);
-    fs::remove(manifest());
     for(auto& f:files)for(Path dir=f.parent_path();!dir.empty();dir=dir.parent_path())
         if(localEntry(dest,dir)&&fs::is_directory(dest/dir,ec))fs::remove(dest/dir,ec);
     fs::remove(dest,ec);fs::remove(folder(CSIDL_PROGRAMS)/L"Oryn.lnk",ec);
@@ -213,7 +273,55 @@ static void toggle(Graphics& g,int x,int y,bool on){
 }
 struct Setup:View{
     Pic logo;
-    bool customizing=false,extras=false;
+    bool customizing=false,extras=false,searchStep=false;
+    // SearchSource uses the same values as Settings. Off only changes the
+    // file-search bit so the previous provider and app preferences survive.
+    enum Source:DWORD {Index=0,Everything=1,Personal=2,Off=3};
+    DWORD source=Index,choice=Index,disabled=0;
+    bool everythingRunning=false,everythingFound=false;
+    void readSearch(){
+#ifndef ORYN_INSTALL_FIXTURE
+        everythingRunning=FindWindowW(L"EVERYTHING_TASKBAR_NOTIFICATION",nullptr)!=nullptr;
+        everythingFound=everythingRunning;
+        for(auto hive:{HKEY_CURRENT_USER,HKEY_LOCAL_MACHINE}){
+            for(auto key:{L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Everything",
+                          L"Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\Everything.exe"}){
+                HKEY detectedKey=nullptr;
+                if(RegOpenKeyExW(hive,key,0,KEY_QUERY_VALUE,&detectedKey)==ERROR_SUCCESS){
+                    everythingFound=true;RegCloseKey(detectedKey);
+                }
+            }
+        }
+        for(int location:{CSIDL_PROGRAM_FILES,CSIDL_PROGRAM_FILESX86,CSIDL_LOCAL_APPDATA}){
+            wchar_t path[MAX_PATH]{};
+            if(SUCCEEDED(SHGetFolderPathW(nullptr,location,nullptr,0,path))){
+                error_code ec;
+                if(fs::is_regular_file(Path(path)/L"Everything"/L"Everything.exe",ec))everythingFound=true;
+            }
+        }
+#endif
+        DWORD n=4;
+        if(RegGetValueW(HKEY_CURRENT_USER,AppPaths::key,L"SearchDisabled",RRF_RT_REG_DWORD,nullptr,&disabled,&n))disabled=0;
+        n=4;
+        if(RegGetValueW(HKEY_CURRENT_USER,AppPaths::key,L"SearchSource",RRF_RT_REG_DWORD,nullptr,&source,&n)||source>Personal){
+            source=(disabled&4)||fs::is_regular_file(dest/L"Oryn.exe")?Personal:(everythingRunning?Everything:Index);
+            // Early Index builds used an implicit default.
+            if(!(disabled&4)&&fs::is_regular_file(dest/L"Oryn.exe")){
+                auto dir=folder(CSIDL_LOCAL_APPDATA)/L"Oryn"/L"Index";
+                for(wchar_t d='A';d<='Z';++d){
+                    error_code ec;
+                    if(fs::is_regular_file(dir/(Str(1,d)+L".oxi5"),ec)||fs::is_regular_file(dir/(Str(1,d)+L".oxi4"),ec)){source=Index;break;}
+                }
+            }
+        }
+        choice=disabled&2?Off:source;
+    }
+    void saveSearch(){
+        DWORD provider=choice==Off?source:choice;
+        DWORD flags=choice==Off?disabled|2u:disabled&~2u;
+        require(!RegSetKeyValueW(HKEY_CURRENT_USER,AppPaths::key,L"SearchSource",REG_DWORD,&provider,4),L"Cannot save the search source.");
+        if(flags!=disabled)require(!RegSetKeyValueW(HKEY_CURRENT_USER,AppPaths::key,L"SearchDisabled",REG_DWORD,&flags,4),L"Cannot save file search preferences.");
+    }
     int offer=-1;
     bool detected[3]{};
     bool found(int i)const{return i>=videoPack&&i<=mediaPack&&detected[i-videoPack];}
@@ -239,6 +347,7 @@ struct Setup:View{
     void init(){
         start=startup();
         if(removing)return;
+        if(setup)readSearch();
         detected[0]=!findTool(dest,L"yt-dlp").empty();
         detected[2]=mediaPair(findTool(dest,L"ffmpeg"));
         if(setup)for(int i=0;i<int(_countof(keys));++i){
@@ -260,6 +369,13 @@ struct Setup:View{
             Str paths;for(auto f:listing(stage))paths+=f.generic_wstring()+L"\n";writeText(stage/L"oryn.files",paths);
         }
         vector<Path> remove;
+        // Retire the previous bundled segmenter on upgrade, leaving custom files alone.
+        if(setup){
+            checkEntry(dest,L"ocr/u2netp.onnx");
+            if(fs::is_regular_file(dest/L"ocr"/L"u2netp.onnx")&&
+               lower(hashFile(dest/L"ocr"/L"u2netp.onnx"))==L"309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8")
+                remove.push_back(L"ocr/u2netp.onnx");
+        }
         uint64_t total=0,completed=0;
         for(int i=0;i<int(catalog.size());i++)if(selected[i]&&!prior[i])for(auto& f:catalog[i].files)total+=f.bytes;
         for(int i=0;i<int(catalog.size());i++){
@@ -272,9 +388,25 @@ struct Setup:View{
             }
         }
         checkpoint();current=-1;progress=97;
-        commit(stage,temp.root/L"backup",remove);
+        if(setup)require(!runningInstalledCopy(),L"Close Oryn and its tools before upgrading.");
+        SetupJournal journal;
+        if(setup){
+            journal.link=folder(CSIDL_PROGRAMS)/L"Oryn.lnk";
+            journal.saved=temp.root/L"previous.lnk";
+            if(fs::exists(journal.link)){
+                fs::copy_file(journal.link,journal.saved);journal.hadLink=true;
+            }
+            for(auto name:{L"DisplayName",L"DisplayIcon",L"Publisher",L"DisplayVersion",L"QuietUninstallString",
+                           L"InstallLocation",L"UninstallString",L"ModifyPath"})journal.watch(unKey,name);
+            for(auto name:{L"SearchSource",L"SearchDisabled"})journal.watch(AppPaths::key,name);
+            for(int i=0;i<int(_countof(keys));++i)if(keys[i]!=original[i])
+                journal.watch(AppPaths::key,Keys::name(Keys::list[i].id));
+        }
+        if(offer<0&&(start||startup()))journal.watch(runKey,L"Oryn");
+        commit(stage,temp.root/L"backup",remove,[&]{
         if(setup){
             shortcut(dest);
+            saveSearch();
             for(int i=0;i<int(_countof(keys));++i)if(keys[i]!=original[i])
                 require(!RegSetKeyValueW(HKEY_CURRENT_USER,AppPaths::key,Keys::name(Keys::list[i].id).c_str(),
                     REG_DWORD,&keys[i],4),L"Cannot save shortcut preferences.");
@@ -288,7 +420,8 @@ struct Setup:View{
         }
         if(offer>=0){progress=100;return;}
         if(start)registry(runKey,L"Oryn",quoted(dest/L"Oryn.exe")+L" --quiet");
-        else if(startup())RegDeleteKeyValueW(HKEY_CURRENT_USER,runKey,L"Oryn");
+        else if(startup())require(!RegDeleteKeyValueW(HKEY_CURRENT_USER,runKey,L"Oryn"),L"Cannot update startup.");
+        },&journal,&temp);
         progress=100;
     }
     ~Setup(){cancelled=true;if(job.joinable())job.join();}
@@ -329,7 +462,7 @@ struct Setup:View{
         }else if(done){
             bool off=keys[0]&Keys::disabled;
             center(off?L"Open the ring from the Oryn tray icon.":L"Open the ring from anywhere.",top+57,28,16,muted);
-            center(Keys::label(keys[0]),top+96,30,18,ink,true);
+            center(off?L"Shortcut off":Keys::label(keys[0]),top+96,30,18,ink,true);
             center(off?L"Turn on this shortcut in Settings > Shortcuts.":L"Start typing to find a tool.",top+132,24,14,muted);
             action(24,L"Open Oryn",411,true);
         }else{
@@ -351,6 +484,7 @@ struct Setup:View{
     void draw(Graphics& g)override{
         if(setup)tint=light?Color(255,53,61,161):Color(255,131,208,255);
         if(offer>=0)prompt(g);
+        else if(searchStep&&!working&&!done&&failure.empty())searchOptions(g);
         else if(extras&&!working&&!done&&failure.empty())general(g);
         else if(setup&&(!customizing||working||done||!failure.empty()))welcome(g);
         else options(g);
@@ -403,6 +537,35 @@ struct Setup:View{
         uint64_t total=0;
         for(int i=0;i<int(catalog.size());i++)if(selected[i]&&!prior[i])total+=packBytes(i);
         text(g,total?sizeText(total)+L" download":L"No extra downloads",{24,H-62,W-180,48},14,muted);
+        btn(g,24,L"Continue",{W-153,H-56,130,39},true);
+    }
+    void searchOptions(Graphics& g){
+        hits.emplace_back(Rect(14,17,42,42),27);
+        Pen back(hover==27?tint:ink,1.8f);
+        g.DrawLine(&back,39,31,32,38);g.DrawLine(&back,32,38,39,45);
+        text(g,L"File search",{60,16,W-85,44},21,ink,true);
+        text(g,L"Where should Oryn look for files?",{25,68,W-50,26},15,muted);
+        bool showEverything=everythingFound||source==Everything;
+        int y=112,step=showEverything?74:94;
+        auto option=[&](DWORD value,LPCWSTR title,LPCWSTR description){
+            int id=300+int(value);
+            bool active=choice==value;
+            hits.emplace_back(Rect(14,y,W-28,step),id);
+            Pen edge(active||hover==id?tint:muted,1.6f);
+            g.DrawEllipse(&edge,26,y+12,16,16);
+            if(active){SolidBrush dot(tint);g.FillEllipse(&dot,30,y+16,8,8);}
+            text(g,title,{57,y+4,W-80,31},16,active||hover==id?tint:ink,true);
+            text(g,description,{57,y+35,W-84,39},14,muted,false,false,true);
+            y+=step;
+        };
+        option(Index,everythingRunning?L"Oryn Index":L"Oryn Index (recommended)",L"Search local NTFS drives by name, date and size. The first scan runs in the background.");
+        if(showEverything)option(Everything,everythingRunning?L"Everything (recommended)":L"Everything",
+            everythingRunning?L"Reuse your Everything index for file names. No second index needed.":
+                              L"Use Everything when running. Otherwise search personal folders.");
+        option(Personal,L"Personal folders",L"Search your Desktop, Downloads, Documents, Pictures, Music and Videos.");
+        option(Off,L"Off",L"Search apps and commands only.");
+        text(g,L"Change this later in Settings > Features > Search.",{25,415,W-45,25},14,muted);
+        Pen rule(panel);g.DrawLine(&rule,24,H-72,W-24,H-72);
         btn(g,24,L"Install Oryn",{W-153,H-56,130,39},true);
     }
     void options(Graphics& g){
@@ -477,7 +640,7 @@ struct Setup:View{
         if(id==25){close();return;}
         if(working)return;
         if(setup&&(id==26||id==27)&&!done&&failure.empty()){
-            if(extras)extras=false;else customizing=id==26;
+            if(searchStep)searchStep=false;else if(extras)extras=false;else customizing=id==26;
             enter();return;
         }
         if(id==24){
@@ -490,6 +653,7 @@ struct Setup:View{
                 close();return;
             }
             if(setup&&!extras){extras=true;focusId=hover=-1;KillTimer(h,2);repaint();return;}
+            if(setup&&!searchStep){searchStep=true;focusId=hover=-1;repaint();return;}
             KillTimer(h,2);entrance=1;hover=-1;
             cancelled=false;progress=0;current=-1;working=true;fill=0;focusId=-1;
             entered=lastTick=GetTickCount64();
@@ -502,6 +666,7 @@ struct Setup:View{
             });
         }else if(id>=10&&id<=(setup?13:12))page=id-10;
         else if(setup&&id>=200&&id<200+int(_countof(keys)))keys[id-200]^=Keys::disabled;
+        else if(searchStep&&id>=300&&id<=303)choice=DWORD(id-300);
         else if(id==190)start=!start;
         else if(id>=100&&id<100+int(catalog.size()))selected[id-100]=!selected[id-100];
         repaint();
@@ -582,7 +747,8 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR cmd,int){
     constexpr bool test=false;
 #endif
     try{
-        wchar_t path[32768];GetModuleFileNameW(nullptr,path,32768);self=path;home=self.parent_path();
+        wchar_t path[32768];DWORD length=GetModuleFileNameW(nullptr,path,32768);
+        require(length&&length<32768,L"Cannot locate setup.");self=path;home=self.parent_path();
         setup=FindResourceW(nullptr,MAKEINTRESOURCEW(301),RT_RCDATA)!=nullptr;
         removing=!setup&&string(cmd)=="--uninstall";
         dest=setup?folder(CSIDL_LOCAL_APPDATA)/L"Programs"/L"Oryn":home;

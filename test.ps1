@@ -15,7 +15,7 @@ if(!$SkipCompile){
     Assert-CompilerSuccess
     g++ -Isrc -Itests -DORYN_ENABLE_TESTS -std=c++17 -Os -s  -static -o checks\StudioTest.exe tests/StudioTest.cpp vendor\qr\qrcodegen.cpp @qrObjects release\Oryn.res.o -lruntimeobject -lcrypt32 -ldwrite -ld2d1 -lgdiplus -lmfplay -lmfplat -lmfuuid -lwindowscodecs -lbcrypt -lcomctl32 -lcomdlg32 -ldwmapi -lole32 -loleaut32 -luuid -lshlwapi -lshell32 -lgdi32 -luser32
     Assert-CompilerSuccess
-    $suite='CalculatorTest','QuickCheck','VoiceTest','HistoryTest','MenuCheck','HomeTest','Soak'
+    $suite='CalculatorTest','QuickCheck','StorageTest','VoiceTest','HistoryTest','MenuCheck','HomeTest','Soak'
     if($IncludeDesktop){$suite+='DesktopSelectionTest'}
     if($Benchmark){$suite+='RenderBench'}
     foreach($name in $suite){
@@ -59,6 +59,8 @@ foreach($kind in 'hyperlink','image'){
 Invoke-OrynProbe CalculatorTest
 Invoke-OrynProbe MenuCheck
 Invoke-OrynProbe QuickCheck
+Invoke-OrynProbe StorageTest
+Invoke-OrynProbe StorageTest @('--changes')
 Invoke-OrynProbe StudioTest
 Invoke-OrynProbe Oryn.TestUI @('--shelf-check')
 Invoke-OrynProbe VoiceTest

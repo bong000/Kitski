@@ -104,7 +104,21 @@ struct Doc{
         Rect r(0,0,w,h);BitmapData bits;image->LockBits(&r,ImageLockModeRead,PixelFormat32bppARGB,&bits);
         H bmp=api().FPDFBitmap_CreateEx(w,h,4,bits.Scan0,bits.Stride);
         H obj=api().FPDFPageObj_NewImageObj(doc);
-        bool ok=bmp&&obj&&api().FPDFImageObj_SetBitmap(nullptr,0,obj,bmp)&&api().FPDFImageObj_SetMatrix(obj,width,0,0,height,signing?(stamp.width?stamp.x*pw:pw-width-20):0,signing?(stamp.width?(1-stamp.y)*ph-height:20):0);
+        double a=width,b=0,c=0,d=height,x=signing?pw-width-20:0,y=signing?20:0;
+        bool positioned=true;
+        if(signing&&stamp.width){
+            // Map the three visible corners back to PDF space, including CropBox and /Rotate.
+            constexpr int scale=1000000;
+            int left=int(stamp.x*scale),right=left+int(stamp.width*scale);
+            int top=int(stamp.y*scale),bottom=top+int(height/ph*scale);
+            auto point=[&](int u,int v,double& s,double& t){
+                return api().FPDF_DeviceToPage(page,0,0,scale,scale,0,u,v,&s,&t)&&isfinite(s)&&isfinite(t);
+            };
+            positioned=point(left,bottom,x,y)&&point(right,bottom,a,b)&&point(left,top,c,d);
+            a-=x;b-=y;c-=x;d-=y;
+        }
+        bool ok=positioned&&bmp&&obj&&api().FPDFImageObj_SetBitmap(nullptr,0,obj,bmp)&&api().FPDFImageObj_SetMatrix(obj,a,b,c,d,x,y);
+        if(!ok&&obj)api().FPDFPageObj_Destroy(obj);
         if(ok){api().FPDFPage_InsertObject(page,obj);ok=api().FPDFPage_GenerateContent(page);}
         api().FPDF_ClosePage(page);if(bmp)api().FPDFBitmap_Destroy(bmp);image->UnlockBits(&bits);
         require(ok,L"Failed to embed image.");

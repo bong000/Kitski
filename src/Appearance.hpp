@@ -511,7 +511,7 @@ static int testAppearance(){
     if(p.rail!=p.narrow||p.hit(33-p.rail,39)!=1010||p.hit(33-p.rail,141)!=1001)return 46;
     p.settingsAction(1010);p.draw();if(p.rail!=p.wide)return 47;
     p.navigate(AppearancePanel::Features);
-    for(int group=0;group<5;group++){
+    for(int group=0;group<6;group++){
         p.settingsAction(1100+group);p.draw();
         if(p.group!=group||p.hit(45,150)<0)return 43;
     }

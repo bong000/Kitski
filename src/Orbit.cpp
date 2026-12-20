@@ -287,6 +287,8 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
 static void releaseWindows(){
     HWND music=FindWindowW(Music::cls,nullptr);
     if(music&&GetWindowThreadProcessId(music,nullptr)==GetCurrentThreadId())DestroyWindow(music);
+    LocalSearch::Index::cancel();
+    LocalSearch::expire();
     if(ring){RevokeDragDrop(ring);DestroyWindow(ring);ring=nullptr;}
     if(frameTimer){CloseHandle(frameTimer);frameTimer=nullptr;}
     glass.release();Countdown::timerGlass.release();Backdrop::shutdown();
@@ -342,6 +344,8 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE prev,LPSTR cmd,int show){
     restart=RegisterWindowMessageW(L"TaskbarCreated");
     icon.cbSize=sizeof(icon);icon.hWnd=host;icon.uID=1;icon.uCallbackMessage=TRAY;icon.hIcon=orbitIcon();
     wcscpy(icon.szTip,L"Oryn");addIcon();
+    SearchUsage::load();
+    SetTimer(ring,LocalSearch::warmTimer,3000,nullptr);
     Updates::start(host);
     History::begin(host);
     loadBrowsers();

@@ -57,12 +57,12 @@ struct OCRWorker {
         return false; // Includes expiry racing a new request.
     }
 };
-static Readout paddle(Pic source,DWORD* status=nullptr,size_t* peak=nullptr,vector<BYTE>* mask=nullptr,bool cache=true){
+static Readout paddle(Pic source,DWORD* status=nullptr,size_t* peak=nullptr,vector<BYTE>* mask=nullptr,bool cache=true,const SubjectPoints* subject=nullptr){
     auto exe=home/L"Oryn.OCR.exe";
     if(!fs::exists(exe))return {};
     double scale=min(1.,3000./max(source->GetWidth(),source->GetHeight()));
     int w=max(1,int(source->GetWidth()*scale)),h=max(1,int(source->GetHeight()*scale));
-    if(mask)w=h=320;
+    if(mask)w=h=subject?320:1024;
     SECURITY_ATTRIBUTES sa{sizeof sa,nullptr,TRUE};
     struct Shared {
         HANDLE section=nullptr;
@@ -89,7 +89,8 @@ static Readout paddle(Pic source,DWORD* status=nullptr,size_t* peak=nullptr,vect
     }
     if(served)code=0;
     else if(!failed){
-        d->count=mask?-1:0;
+        d->count=mask?(subject?-3:-1):0;
+        if(subject)memcpy(d->lines,subject,sizeof(*subject));
         HANDLE process=startOCR(exe,{shared.section});
         if(!process)return {};
         if(WaitForSingleObject(process,20000)!=WAIT_OBJECT_0)TerminateProcess(process,9);
@@ -98,7 +99,7 @@ static Readout paddle(Pic source,DWORD* status=nullptr,size_t* peak=nullptr,vect
         CloseHandle(process);
     }
     if(status)*status=code;
-    if(mask&&!code&&d->count==-2)mask->assign(d->pixels(),d->pixels()+320*320);
+    if(mask&&!code&&d->count==-2)mask->assign(d->pixels(),d->pixels()+w*h);
     Readout out;
     if(code||d->count<1||d->count>512)return out;
     for(int i=0;i<d->count;i++){

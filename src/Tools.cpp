@@ -1,5 +1,6 @@
 #include "LiveInk.hpp"
 #include "Panels.hpp"
+#include "ImageEditor.hpp"
 #include "RecordUI.hpp"
 #include <exdisp.h>
 using Files=vector<Str>;
@@ -12,6 +13,7 @@ using Files=vector<Str>;
 static HWND host,receiver;
 static int active=0;
 static bool computing=false;
+#include "Storage.hpp"
 static Str pending;
 static void dispatch(int command,Str payload){
     Items paths;Str op;HWND target=GetForegroundWindow();
@@ -27,6 +29,7 @@ static void dispatch(int command,Str payload){
         op=fields[0];target=(HWND)(uintptr_t)wcstoull(fields[1].c_str(),nullptr,10);for(size_t i=2;i<fields.size();i++)if(!fields[i].empty())paths.emplace_back(fields[i]);
     }
     if(op==L"BaseCurrency"){Insight::configure();return;}
+    if(op==L"Storage"||op.rfind(L"Storage:",0)==0){Storage::MapView().start(op,paths);return;}
     if(op==L"SmartCapture"||op==L"TableCapture"){
         require(!computing,L"Another conversion is in progress.");
         Capture c;c.afterSelection=op==L"SmartCapture"?122:118;c.start();return;
@@ -63,11 +66,11 @@ static void dispatch(int command,Str payload){
         op.erase(0,5);paths=pick();if(paths.empty())return;
         auto type=matchesType(paths.front());
         auto is=[&](const Str& options){return (L" "+options+L" ").find(L" "+op+L" ")!=Str::npos;};
-        if(is(L"Cutout Compare Resize Collage Mono Rotate Mirror Crop Pin OCR Scan Pixels Merge Split Pages Contact Text Trim Speed Silent Reverse Level")){
+        if(is(L"Cutout Compare Resize Collage Mono Rotate Mirror Crop Pin OCR Scan Pixels Merge Split Pages Contact Text CompressPDF Trim Speed Silent Reverse Level")){
             for(auto& p:paths)require(matchesType(p)==type,L"Choose files of the same kind.");
             if(op==L"Rotate")require(type==L"PDF"||type==L"Images"||type==L"Video",L"Choose images, video or PDFs.");
             else if(is(L"Mirror Crop"))require(type==L"Images"||type==L"Video",L"Choose images or video.");
-            else if(is(L"Merge Split Pages Contact Text"))require(type==L"PDF",L"Choose PDF files.");
+            else if(is(L"Merge Split Pages Contact Text CompressPDF"))require(type==L"PDF",L"Choose PDF files.");
             else if(is(L"Trim Speed"))require(type==L"Video"||type==L"Audio",L"Choose audio or video.");
             else if(is(L"Silent Reverse"))require(type==L"Video",L"Choose video files.");
             else if(op==L"Level")require(type==L"Audio",L"Choose audio files.");
@@ -134,6 +137,10 @@ static void dispatch(int command,Str payload){
     }
     auto f=paths[0];auto parent=f.parent_path();auto name=f.filename().wstring();
     if(op==L"Compare"){Compare().start(paths);return;}
+    if(op==L"ImageEditor"){
+        require(paths.size()==1&&matchesType(f)==L"Images",L"Choose one image to edit.");
+        ImageEditor().start(f);return;
+    }
     if(op==L"PasteFile"){smartPaste(receiver,target,f);return;}
     if(op==L"OCR"){Vision::copyOCR(receiver,load(f));return;}
     if(op==L"Scan"){copyText(receiver,Vision::scan(load(f)));return;}
@@ -175,7 +182,6 @@ static void dispatch(int command,Str payload){
         computing=false;
         revealFile(last);return;
     }
-    if(op==L"Merge")require(paths.size()>1,L"Select multiple PDFs to merge.");
     require(!computing,L"Another conversion is in progress.");
     computing=true;safe([&]{ConvertPanel().start(paths,op);});computing=false;
 }

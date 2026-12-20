@@ -1,9 +1,47 @@
 #pragma once
 #include "Exchange.hpp"
+#include "SearchUsage.hpp"
+#include "LocalSearch.hpp"
+#include "StorageQuery.hpp"
 // The palette shares the ring's Direct2D surface, focus and animation clock.
 struct Palette {
     struct Result {wstring op,title,icon,detail;int rank;};
     std::vector<Result> rows;
+    LocalSearch::Results targets;
+    bool searching=false,limited=false,previewArmed=false,historyOff=false;
+    LocalSearch::Target actionTarget{};
+    std::vector<Result> priorRows;
+    int priorSelection=0;
+    float priorOffset=0;
+    bool actionsOpen()const{return !actionTarget.path.empty();}
+    const LocalSearch::Target* document(int i)const{
+        if(i<0||i>=int(rows.size())||rows[i].op.rfind(L"Local:",0)!=0)return nullptr;
+        auto k=wcstoul(rows[i].op.c_str()+6,nullptr,10);
+        return k<targets.size()&&targets[k].target.kind!=LocalSearch::App?&targets[k].target:nullptr;
+    }
+    bool fileMenu(int i){
+        auto t=document(i);if(!t)return false;
+        actionTarget=*t;priorRows=std::move(rows);priorSelection=i;priorOffset=goal;
+        selected=0;goal=offset=0;underPointer=-1;rows.clear();allSelected=false;
+        auto type=classify({t->path});
+        bool media=type==L"Images"||type==L"Video"||type==L"Audio";
+        if(t->kind==LocalSearch::Folder)rows.push_back({L"Storage",L"Storage",L"Storage",L"",0});
+        if(media)rows.push_back({L"Compress",L"Compress",L"Compress",L"",0});
+        if(type==L"PDF")rows.push_back({L"Pages",L"Edit PDF",L"Pages",L"",0});
+        if(media||type==L"Office"||type==L"PDF")rows.push_back({L"Universal",L"Convert",L"Universal",L"",0});
+        rows.push_back({L"Rename",L"Rename",L"Files",L"",0});
+        rows.push_back({L"Shelf",L"Add to Shelf",L"Shelf",L"",0});
+        if(t->kind==LocalSearch::Document)rows.push_back({L"Preview",L"Quick Look",L"Preview",L"Space",0});
+        rows.push_back({L"Reveal",L"Show in Explorer",L"Reveal",L"Ctrl+Enter",0});
+        resizeResults();return true;
+    }
+    void backToResults(){
+        rows=std::move(priorRows);actionTarget={};selected=priorSelection;
+        goal=offset=priorOffset;underPointer=-1;resizeResults();
+    }
+    void clearLocal(){
+        LocalSearch::cancel();targets.clear();priorRows.clear();actionTarget={};previewArmed=historyOff=searching=limited=false;
+    }
     wstring query;
     bool allSelected=false;
     int selected=0;
@@ -52,6 +90,7 @@ struct Palette {
         if(q.empty())return 0;
         auto label=fold(title);
         if(q==label)return 0;
+        if(label.find(q+L" ")==0)return 2;
         if(label.find(q)==0)return 10;
         auto all=label+L" "+fold(aliases);
         if(label.find(L" "+q)!=wstring::npos)return 14;
@@ -95,14 +134,30 @@ struct Palette {
         if(!paint.motion)height=targetHeight;
     }
     void collect(){
+        if(actionsOpen())return;
+        previewArmed=false;historyOff=false;
         rows.clear();selected=0;goal=offset=0;underPointer=-1;
+        searching=limited=false;targets.clear();
+        auto storage=StorageQuery::parse(query);
+        if(storage.mode>=0){
+            LocalSearch::cancel();answer={};completion.clear();unitOptions.clear();
+            rows.push_back({storage.op(),storage.title(),L"Storage",L"Storage",0});
+            resizeResults();return;
+        }
+        LocalSearch::Query local(query);
+        historyOff=local.intent.historyOnly()&&!FileActivity::enabled();
+        if(local.scope==LocalSearch::Query::All){if(!collectCommands()){LocalSearch::cancel();return;}}
+        else{answer={};completion.clear();unitOptions.clear();}
+        collectLocal(local);
+    }
+    bool collectCommands(){
         auto request=Countdown::parse(query);
         if(request){
             answer={};completion.clear();unitOptions.clear();
             rows.push_back({L"Schedule",request.title(),request.spec.mode?L"Bell":L"Focus",request.spec.label.empty()?
                 (request.spec.repeat==1?L"Daily":request.spec.repeat==2?L"Weekdays":request.spec.mode?
                 (request.spec.due==request.spec.next(time(nullptr),true)?L"Tomorrow":L"Today"):L"Start"):request.spec.label,0});
-            resizeResults();return;
+            resizeResults();return false;
         }
         if(query.size()>=4){
             auto phrase=query;CharLowerBuffW(phrase.data(),DWORD(phrase.size()));
@@ -118,13 +173,13 @@ struct Palette {
                             auto suggestion=Countdown::parse(full);
                             if(suggestion){
                                 completion=unit.substr(suffix.size());
-                                rows.push_back({L"Schedule",suggestion.title(),L"Focus",L"Start",0});resizeResults();return;
+                                rows.push_back({L"Schedule",suggestion.title(),L"Focus",L"Start",0});resizeResults();return false;
                             }
                         }
                     }
                 }
                 rows.push_back(relative?Result{L"Timer",L"Timer",L"Focus",L"5 min",0}:Result{L"Alarm",L"Alarm",L"Bell",L"07:30",0});
-                resizeResults();return;
+                resizeResults();return false;
             }
         }
         auto price=Rates::price(query);
@@ -149,7 +204,7 @@ struct Palette {
                 });
             }
             if(rows.empty())rows.push_back({L"Calculation",answer.title,L"Copy",answer.detail,0});
-            resizeResults();return;
+            resizeResults();return false;
         }
         auto q=terms(query);while(!q.empty()&&q.back()==' ')q.pop_back();
         auto add=[&](wstring op,wstring title,wstring icon,wstring hint,wstring words=L""){
@@ -157,20 +212,27 @@ struct Palette {
             if(score>=0&&hint==L"Selection"&&score>=10)score-=5;
             if(score>=0)rows.push_back({op,title,icon,hint,score});
         };
+        // One capture result. Explicit recognition queries preselect the smart action.
+        auto first=rows.size();
         add(L"Capture",L"Capture",L"Capture",Keys::hint(Protocol::Capture),L"screen screenshot snip screen grab region take snapshot capture window print screen ss");
+        add(L"SmartCapture",L"Smart Capture",L"SmartCapture",L"Capture",L"recognize recognise calculate prices measurements links email");
+        if(rows.size()==first+2){
+            if(rows.back().rank<rows[first].rank)rows[first]=std::move(rows.back());
+            rows.pop_back();
+        }
         add(L"Translate",L"Translate",L"Translate",Keys::hint(Protocol::Translate),L"translation arabic english selection translate language highlighted text screenshot read ترجمة");
         add(L"Annotate",L"Annotate",L"Annotate",Keys::hint(Protocol::LiveInk),L"draw live ink pen coach");
         add(L"Smart",L"Smart Paste",L"Smart",Keys::hint(Protocol::Smart),L"clipboard format json deduplicate uppercase lowercase");
         add(L"Clipboard",L"Clipboard",L"Clipboard",L"History",L"favorites favourites clips");
         add(L"Shelf",L"File shelf",L"Shelf",Keys::hint(Protocol::Shelf),L"stash collect");
         add(L"Universal",L"Convert files",L"Universal",L"Files",L"conversion images pdf audio video mp3 png jpg");
-        add(L"Compress",L"Compress",L"Compress",Keys::hint(Protocol::Compress),L"make smaller reduce file size shrink fit discord email limit mb image video photo audio compress zip");
+        add(L"Compress",L"Compress",L"Compress",Keys::hint(Protocol::Compress),L"make smaller reduce file size shrink fit email limit mb image video photo audio compress zip");
         add(files.empty()?L"PreviewFile":L"Preview",L"Quick Look",L"Preview",Keys::hint(Protocol::Look),L"preview");
         add(L"Colour",L"Pick colour",L"Colour",L"Screen",L"color picker eyedropper hex");
         add(L"QuickRecord",L"Quick Record",L"Capture",L"Capture",L"screen record recording video clip screencast microphone");
-        add(L"SmartCapture",L"Smart Capture",L"SmartCapture",L"Screen",L"recognize calculate prices measurements links email");
         add(L"TableCapture",L"Copy table",L"Pages",L"Screen",L"extract spreadsheet excel cells tsv");
         add(L"Settings",L"Settings",L"Settings",L"Oryn",L"preferences options configuration startup components");
+        add(L"Storage",L"Storage",L"Storage",L"",L"disk space usage map largest files folders drives storage analyzer");
         add(L"BaseCurrency",L"Base currency",L"Tools",L"Settings",L"settings home money exchange prices");
         add(L"ReadScreen",L"Copy text from screen",L"OCR",L"Capture",L"ocr grab words extract recognize scan read text screenshot image picture copy words");
         add(L"ReadQR",L"Scan QR code",L"Scan",L"Capture",L"read qr");
@@ -197,7 +259,7 @@ struct Palette {
         add(L"Clean",L"Clean link",L"Shield",L"Clipboard",L"url tracking trackers remove strip tracking links clean link spotify youtube");
         add(L"Count",L"Word count",L"Count",L"Clipboard",L"characters");
         add(L"Plain",L"Plain text",L"Text",L"Clipboard",L"strip formatting remove formatting paste without formatting");
-        add(L"Notes",L"Notes",L"Notes",L"Sticky notes",L"sticky notes notepad memo jot reminder quick scratchpad voice note microphone audio recording");
+        add(L"Notes",L"Notes",L"Notes",L"Sticky notes",L"sticky notes memo jot reminder quick scratchpad voice note microphone audio recording");
         add(L"Alarm",L"Alarm",L"Bell",L"Clock",L"wake up reminder schedule");
         add(L"Timer",L"Timer",L"Focus",L"Countdown",L"focus pomodoro clock minutes seconds alarm");
         add(awake?L"Rest":L"Awake",awake?L"Allow sleep":L"Stay awake",awake?L"Rest":L"Awake",L"Power",L"caffeine coffee keep awake prevent sleep stop sleeping screen on computer dont turn off");
@@ -209,6 +271,7 @@ struct Palette {
             if(wstring(op)==L"BatchOCR"&&!files.empty())use=std::all_of(files.begin(),files.end(),[](const auto& path){return PathMatchSpecW(path.c_str(),L"*.pdf;*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff;*.webp");});
             if(kind==L"Folders"&&wstring(op)==L"SHA256")use=false;
             if(wstring(op)==L"Compare"&&files.size()!=2)use=false;
+            if((wstring(op)==L"ImageEditor"||wstring(op)==L"VideoEditor")&&files.size()!=1)use=false;
             if(wstring(op)==L"Merge"&&files.size()<2)use=false;
             if(wstring(op)==L"Rename"&&kind==L"Folders"&&files.size()>1)use=false;
             add(use?wstring(op):L"Pick:"+wstring(op),label,op,use?L"Selection":L"Choose files",keywords+L" "+type);
@@ -220,6 +283,7 @@ struct Palette {
         file(L"Compare",L"Compare images",L"Images",L"slider difference");
         file(L"Rename",L"Rename files",L"Files",L"batch replace numbering bulk names change name multiple");
         file(L"ZIP",L"Create ZIP",L"Files",L"archive zip bundle folder");
+        file(L"ImageEditor",L"Edit image",L"Images",L"photo picture editor resize rotate flip grayscale");
         file(L"Resize",L"Resize images",L"Images",L"scale change resolution dimensions width height");
         file(L"Collage",L"Make collage",L"Images");
         file(L"Mono",L"Grayscale",L"Images",L"greyscale monochrome");
@@ -237,9 +301,11 @@ struct Palette {
         file(L"Merge",L"Merge PDFs",L"PDF",L"combine join documents pdfs");
         file(L"Split",L"Split PDF",L"PDF");
         file(L"Sign",L"Sign document",L"PDF Office Images",L"signature sign pdf word image");
-        file(L"Pages",L"Reorder PDF pages",L"PDF");
+        file(L"Pages",L"Edit PDF",L"PDF",L"organize reorder arrange rotate duplicate extract delete merge pages editor");
+        file(L"CompressPDF",L"Compress PDF",L"PDF",L"reduce size shrink scans");
         file(L"Contact",L"PDF page grid",L"PDF",L"contact sheet");
         file(L"Text",L"Extract PDF text",L"PDF");
+        file(L"VideoEditor",L"Edit video",L"Video",L"clip movie editor trim crop speed mirror rotate mute reverse");
         file(L"Trim",L"Trim media",L"Video Audio",L"cut");
         file(L"Speed",L"Change speed",L"Video Audio");
         file(L"Silent",L"Mute video",L"Video",L"remove audio");
@@ -272,10 +338,39 @@ struct Palette {
         for(auto type:{L"MP4",L"MOV",L"GIF"})format(type,L"Video",L"video");
         for(auto type:{L"MP3",L"WAV",L"M4A"})format(type,L"Video Audio",L"audio");
         format(L"FLAC",L"Audio",L"audio");
+        // A direct tool name beats incidental keywords and fuzzy suggestions.
+        if(!q.empty()&&std::any_of(rows.begin(),rows.end(),[](auto& r){return r.rank<=2;}))
+            rows.erase(std::remove_if(rows.begin(),rows.end(),[](auto& r){return r.rank>14;}),rows.end());
+        for(auto& row:rows)row.rank=SearchUsage::adjust(row.rank,q.empty(),row.op);
+        return true;
+    }
+    void collectLocal(const LocalSearch::Query& local){
+        // Sort by relevance within each source. A late file search must not
+        // displace a matching tool while the user is about to press Enter.
         std::stable_sort(rows.begin(),rows.end(),[](auto& a,auto& b){return a.rank<b.rank;});
+        if(active&&(!local.text.empty()||local.intent.active)){
+            targets=LocalSearch::search(local,query,searching,limited);
+            for(size_t i=0;i<targets.size();i++){
+                auto& m=targets[i];auto& t=m.target;
+                bool app=t.kind==LocalSearch::App,folder=t.kind==LocalSearch::Folder;
+                wstring detail=L"App";
+                if(!app){
+                    auto parent=t.path.substr(0,t.path.rfind(L'\\'));
+                    detail=parent.substr(parent.rfind(L'\\')+1);
+                    if(parent.size()<=32)detail=parent;
+                    else if(parent.size()>3)detail=parent.substr(0,3)+L"\u2026\\"+detail;
+                    if(local.intent.large){
+                        wchar_t size[40];swprintf(size,40,m.order>=1000000000?L"%.1f GB   ":L"%.1f MB   ",
+                            double(m.order)/(m.order>=1000000000?1e9:1e6));
+                        detail=size+detail;
+                    }
+                }
+                rows.push_back({L"Local:"+std::to_wstring(i),t.title,app?L"Tools":folder?L"Files":L"Preview",detail,m.rank});
+            }
+        }else LocalSearch::cancel();
         resizeResults();
     }
-    void reset(){answer={};completion.clear();unitOptions.clear();allSelected=false;active=false;mix=from=0;oldHeight=targetHeight=height=343;query.clear();rows.clear();selected=0;goal=offset=0;underPointer=-1;}
+    void reset(){clearLocal();answer={};completion.clear();unitOptions.clear();allSelected=false;active=false;mix=from=0;oldHeight=targetHeight=height=343;query.clear();rows.clear();selected=0;goal=offset=0;underPointer=-1;}
     void toggle(bool on){
         active=on;from=mix;start=nowMs();GetCursorPos(&pointer);
         if(on){hot=-1;searchHover=0;std::fill_n(level,8,0.f);}
@@ -306,6 +401,7 @@ struct Palette {
     void wheel(int delta,POINT pt){
         int n=int(rows.size());
         if(!delta||!n)return;
+        previewArmed=true;
         float next=std::clamp(goal-2.f*delta/WHEEL_DELTA,0.f,float(std::max(0,n-limit)));
         if(next==goal)return;
         if(goal==offset)scrollTick=nowMs();
@@ -341,7 +437,7 @@ struct Palette {
         float t=y()+9*(1-mix);
         rt->PushAxisAlignedClip(RectF(19,y()+4,341,y()+height-5),D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
         p.symbol(outline(L"Reveal"),37,t+27,.86f,p.accent,a);
-        wstring shown=query.empty()?L"Search Oryn":query;ComPtr<IDWriteTextLayout> layout;
+        wstring shown=actionsOpen()?actionTarget.title:query.empty()?L"Search Oryn":query;ComPtr<IDWriteTextLayout> layout;
         p.dw->CreateTextLayout(shown.data(),UINT32(shown.size()),inputFont.Get(),2000,38,&layout);
         if(layout){
             DWRITE_TEXT_METRICS metrics{};layout->GetMetrics(&metrics);
@@ -350,14 +446,14 @@ struct Palette {
             if(allSelected)rt->FillRectangle(RectF(59,t+15,61+std::min(width,256.f),t+39),p.color(p.accent,.34f*a));
             rt->DrawTextLayout(Point2F(59-std::max(0.f,width-256),t+8),layout.Get(),p.color(p.ink,a*(query.empty()?.52f:1.f)));
             float caret=59+(query.empty()?0:std::min(256.f,width)+2);
-            if(!allSelected&&!completion.empty()&&caret<314)
+            if(!actionsOpen()&&!allSelected&&!completion.empty()&&caret<314)
                 rt->DrawText(completion.data(),UINT32(completion.size()),inputFont.Get(),RectF(caret+1,t+8,480,t+46),
                              p.color(p.ink,.48f*a),D2D1_DRAW_TEXT_OPTIONS_CLIP);
-            if(!allSelected)rt->DrawLine(Point2F(caret,t+18),Point2F(caret,t+36),p.color(p.accent,a),1.4f);
+            if(!actionsOpen()&&!allSelected)rt->DrawLine(Point2F(caret,t+18),Point2F(caret,t+36),p.color(p.accent,a),1.4f);
             rt->PopAxisAlignedClip();
         }
         rt->DrawLine(Point2F(25,t+51),Point2F(335,t+51),p.color(p.ink,.13f*a));
-        if(rows.empty())p.label(L"No matching commands",180,t+80,p.ink,280,.65f*a);
+        if(rows.empty())p.label(searching?L"Searching…":historyOff?L"Remember files is off":limited?L"No matches in indexed folders":L"No matches",180,t+80,p.ink,280,.65f*a);
         rt->PushAxisAlignedClip(RectF(19,t+58,341,t+58+44*limit),D2D1_ANTIALIAS_MODE_ALIASED);
         for(int j=int(offset);j<offset+limit&&j<int(rows.size());j++){
             auto& r=rows[j];bool picked=j==selected;
@@ -380,6 +476,15 @@ struct Palette {
                 continue;
             }
             p.symbol(outline(r.icon),38,cy,.81f,picked?p.accent:p.ink,a);
+            if(r.op.rfind(L"Local:",0)==0){
+                rt->DrawText(r.title.data(),UINT32(r.title.size()),resultFont.Get(),RectF(59,cy-20,picked&&document(j)?282:329,cy+1),
+                    p.color(picked?p.accent:p.ink,a),D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                bool menuHint=picked&&document(j);
+                if(menuHint)p.label(L"Tab",306,cy,p.accent,40,a*.88f);
+                rt->DrawText(r.detail.data(),UINT32(r.detail.size()),resultFont.Get(),RectF(59,cy,menuHint?282:329,cy+19),
+                    p.color(p.ink,.64f*a),D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                continue;
+            }
             rt->DrawText(r.title.data(),UINT32(r.title.size()),resultFont.Get(),RectF(59,cy-19,240,cy+19),p.color(picked?p.accent:p.ink,a),D2D1_DRAW_TEXT_OPTIONS_CLIP);
             p.label(r.detail,285,cy,p.ink,100,a*(picked?.8f:.56f));
         }

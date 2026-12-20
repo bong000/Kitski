@@ -18,12 +18,21 @@ Select a file for relevant actions, or start typing to find a tool.</p>
 
 ## Get started
 
-1. **Install Oryn.** Open `Oryn-Setup.exe`, select **Continue**, choose optional tools, then select **Install Oryn**. See the [setup guide](docs/setup.md) for other options.
+1. **Install Oryn.** Open `Oryn-Setup.exe`, select **Continue**, choose optional tools and a file search option, then select **Install Oryn**. See the [setup guide](docs/setup.md) for other options.
 2. **Open the ring.** Press **Ctrl+Alt+Space** or click the Oryn icon in the system tray.
 3. **Start a timer.** Type `timer`, press **Enter**, set a duration, and press **Space**. Select the minimize icon to dock the clock. Hover over it to check the time left.
 
 To change or disable the shortcut, right-click the tray icon and select
 **Settings > Shortcuts > Oryn ring**.
+
+[Find apps and files](docs/setup.md#find-apps-and-files) by typing a name into the ring.
+Oryn Index searches local NTFS drives in the background without an extra service.
+Try `app:spotify`, `pdf:invoice`, or `video I just recorded`. Press **Tab**
+on a file to see available actions.
+
+[Storage](docs/setup.md#explore-storage) shows where your space goes. Open
+**Tools > Storage** or type `largest folders in downloads`. Select a segment
+to explore a folder or see the largest files of a given type.
 
 To [calculate in Search](docs/setup.md#calculate-in-search), open the ring and type
 `15% of 840`, `180 cm in ft`, or `100 USD to GBP`. Press **Enter** to copy the answer.
@@ -45,9 +54,11 @@ Select files on the desktop or in File Explorer, then use your ring shortcut.
 
 | Select | Try |
 | --- | --- |
-| A PDF | Type `split` to save each page as a separate PDF. |
-| Multiple PDFs | Merge them into a single document. |
+| A PDF | Choose **Edit PDF** to arrange, sign, split or export pages. |
+| Multiple PDFs | Drag thumbnails into the order you want and select **Save copy**. |
+| An image | Choose [Edit image](docs/convert.md#edit-an-image) to crop, adjust colours, blur a region or remove the background. |
 | Two images | Compare them with a movable divider. |
+| A video | Choose [Edit video](docs/convert.md#crop-an-image-or-trim-a-video) to trim, crop, rotate, mute, reverse or change speed in one export. |
 | A folder | Save clipboard content into it. |
 
 You can also search for **Browse files**, open **Convert files**, or
@@ -135,5 +146,7 @@ follow the [security reporting instructions](SECURITY.md).
 
 ## License
 
-Oryn is available under the [MIT License](LICENSE). Third-party libraries,
-tools, and models retain their own licenses.
+Oryn's application code is available under the [MIT License](LICENSE).
+[Cutout 12 Light](docs/Dependencies.md#cutout-12-light) is distributed as
+open weights, separately from the application license. Third-party
+libraries, tools, and models retain their own licenses.

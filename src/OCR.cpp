@@ -75,10 +75,19 @@ struct Model{
                 }
             }
         }
-        int64_t shape[]={1,3,height,stride};OrtValue *in=nullptr,*out=nullptr;
+        return infer(pixels,3,height,stride);
+    }
+    vector<float> infer(vector<float>& pixels,int channels,int height,int stride,vector<float>* marks=nullptr){
+        int64_t shape[]={1,channels,height,stride};OrtValue *in=nullptr,*out=nullptr;
         check(api->CreateTensorWithDataAsOrtValue(memory,pixels.data(),pixels.size()*4,shape,4,ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT,&in));
-        const OrtValue* feed=in;
-        check(api->Run(session,nullptr,&input,&feed,1,&output,1,&out));
+        OrtValue* second=nullptr;
+        if(marks){
+            shape[1]=4;
+            check(api->CreateTensorWithDataAsOrtValue(memory,marks->data(),marks->size()*4,shape,4,ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT,&second));
+        }
+        const OrtValue* feed[]={in,second};const char* names[]={input,"marks"};
+        check(api->Run(session,nullptr,names,feed,marks?2:1,&output,1,&out));
+        if(second)api->ReleaseValue(second);
         api->ReleaseValue(in);
         OrtTensorTypeAndShapeInfo* info=nullptr;size_t n=0;float* raw=nullptr;
         check(api->GetTensorTypeAndShape(out,&info));check(api->GetTensorShapeElementCount(info,&n));
@@ -239,20 +248,7 @@ static void process(OCRData& d,Models& models){
         auto& line=d.lines[d.count++];line={b.x,b.y,b.w,b.h};wcscpy(line.text,text.c_str());
     }
 }
-// U2-Net-P expects RGB input.
-static void segment(OCRData& d){
-    if(d.width!=320||d.height!=320)throw 6;
-    auto px=d.pixels();
-    for(int i=0;i<320*320;i++)swap(px[i*4],px[i*4+2]);
-    Model model(L"u2netp");
-    auto mask=model.run(d,{0,0,320,320},320,320);
-    if(mask.size()!=320*320)throw 7;
-    auto range=minmax_element(mask.begin(),mask.end());
-    float lo=*range.first,span=*range.second-lo;
-    if(!(span>.025f))throw 8;
-    for(int i=0;i<320*320;i++)px[i]=uint8_t(255*clamp((mask[i]-lo)/span,0.f,1.f)+.5f);
-    d.count=-2;
-}
+#include "CutoutModel.hpp"
 int wmain(int argc,wchar_t** argv){
     if(argc!=2&&argc!=4)return 1;
     try{
@@ -282,7 +278,7 @@ int wmain(int argc,wchar_t** argv){
             if(!d||d->width<1||d->height<1||max(d->width,d->height)>3200)return 1;
             MEMORY_BASIC_INFORMATION region{};
             if(!VirtualQuery(d,&region,sizeof region)||region.RegionSize<sizeof(*d)+4*d->width*d->height)return 1;
-            if(!channel&&d->count==-1)segment(*d);
+            if(!channel&&(d->count==-1||d->count==-3))segment(*d);
             else{
                 if(!models){
                     // Mobile OCR loads many small graphs. Keep setup cheap on the first call.

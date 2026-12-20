@@ -5,6 +5,8 @@ struct CropPlan {
     bool mirror=false,nativePreview=false;
     Rect box{};
     double start=0,end=0,duration=0;
+    bool muted=false,backwards=false;
+    double speed=1;
     int extent(int a,int b)const{
         if(angle%90==0)return angle%180?b:a;
         double r=angle*3.141592653589793/180;
@@ -12,7 +14,7 @@ struct CropPlan {
     }
     int w()const{return extent(width,height);}
     int h()const{return extent(height,width);}
-    void reset(){angle=0;mirror=false;box={0,0,width,height};start=0;end=duration;}
+    void reset(){angle=0;mirror=muted=backwards=false;speed=1;box={0,0,width,height};start=0;end=duration;}
     void orient(Pic& p)const{
         if(mirror)require(p->RotateFlip(RotateNoneFlipX)==Ok,L"Cannot flip this image.");
         if(!angle)return;
@@ -34,6 +36,7 @@ struct CropPlan {
         p=std::move(out);
     }
     void validate()const{
+        require(isfinite(speed)&&speed>=.5&&speed<=2,L"Invalid playback speed.");
         require(width>0&&height>0&&width<=65535&&height<=65535&&int64_t(width)*height<=125000000&&
             angle>=0&&angle<360&&int64_t(w())*h()<=125000000&&box.X>=0&&box.Y>=0&&box.Width>0&&box.Height>0&&
             box.X<=w()-box.Width&&box.Y<=h()-box.Height,L"Invalid crop dimensions.");
@@ -56,7 +59,17 @@ struct CropPlan {
         if(angle%90==0){
             for(int i=0;i<angle/90;++i)f+=L"transpose=clock,";
         }else f+=L"rotate="+to_wstring(angle)+L"*PI/180:ow="+to_wstring(w())+L":oh="+to_wstring(h())+L",";
-        return f+L"crop="+to_wstring(box.Width)+L":"+to_wstring(box.Height)+L":"+to_wstring(box.X)+L":"+to_wstring(box.Y)+L":exact=1";
+        f+=L"crop="+to_wstring(box.Width)+L":"+to_wstring(box.Height)+L":"+to_wstring(box.X)+L":"+to_wstring(box.Y)+L":exact=1";
+        if(backwards)f+=L",reverse";
+        if(speed!=1)f+=L",setpts=PTS/"+to_wstring(speed);
+        // Repeat the last frame through its stretched interval on slow clips.
+        if(speed<1)f+=L",fps=source_fps";
+        return f;
+    }
+    Str audioFilter()const{
+        Str f=backwards?L"areverse":L"";
+        if(speed!=1){if(!f.empty())f+=L",";f+=L"atempo="+to_wstring(speed);}
+        return f;
     }
     static Args input(const Path& file,double seek){
         require(file.is_absolute()&&fs::is_regular_file(file)&&isfinite(seek)&&seek>=0&&seek<=1e7,L"Choose a local video.");

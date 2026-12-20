@@ -362,7 +362,7 @@ struct View {
     vector<pair<Rect,int>> hits;
     virtual ~View(){discardFrame();if(h&&IsWindow(h))DestroyWindow(h);if(dpiFont)DeleteObject(dpiFont);}
     void repaint(){dirty=true;if(h)InvalidateRect(h,nullptr,FALSE);}
-    int hit(int x,int y){for(auto it=hits.rbegin();it!=hits.rend();++it)if(it->first.Contains(x,y))return it->second;return -1;}
+    virtual int hit(int x,int y){for(auto it=hits.rbegin();it!=hits.rend();++it)if(it->first.Contains(x,y))return it->second;return -1;}
     void btn(Graphics& g,int id,Str title,Rect r,bool primary=false,bool active=false){
         hits.emplace_back(r,id);
         if(primary||look.highlight)roundBox(g,r,5,primary?(hover==id?Color(255,(tint.GetR()*3+ink.GetR())/4,(tint.GetG()*3+ink.GetG())/4,(tint.GetB()*3+ink.GetB())/4):tint):active?Color(64,tint.GetR(),tint.GetG(),tint.GetB()):Color(hover==id?38:16,ink.GetR(),ink.GetG(),ink.GetB()));

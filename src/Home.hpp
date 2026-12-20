@@ -22,7 +22,7 @@ constexpr Tool catalog[]={
     {L"Pick:Sign",L"Sign",L"Sign"},{L"Signature",L"Signature",L"Sign"},
     {L"Notes",L"Notes",L"Notes"},{L"Mixer",L"Audio mixer",L"Mixer"},
     {L"Peek",L"Peek",L"Peek"},{L"Keys",L"Shortcuts",L"Keys"},
-    {L"SmartCapture",L"Smart Capture",L"SmartCapture"}
+    {L"SmartCapture",L"Smart Capture",L"SmartCapture"},{L"Storage",L"Storage",L"Storage"}
 };
 using Layout=std::array<BYTE,8>;
 constexpr Layout defaults={36,1,2,3,4,32,6,7};

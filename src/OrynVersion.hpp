@@ -1,7 +1,7 @@
 #pragma once
 #include <string>
 namespace OrynVersion {
-constexpr unsigned current=4002; // major * 1000000 + minor * 1000 + patch
+constexpr unsigned current=5000; // major * 1000000 + minor * 1000 + patch
 inline std::wstring version(unsigned n){
     return std::to_wstring(n/1000000)+L"."+std::to_wstring(n/1000%1000)+L"."+std::to_wstring(n%1000);
 }

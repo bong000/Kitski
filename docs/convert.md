@@ -68,7 +68,24 @@ size, save the file and send it as an attachment.
 
 ## Edit an image
 
-Select the image and use **Edit** or search for a command.
+Select one image and choose **Edit image**, or search for it in Oryn.
+Click the dimensions to enter a new width, then press Enter. Use **R** to
+rotate, **M** to mirror, and **G** to toggle grayscale.
+
+| Tool | How to use it |
+| --- | --- |
+| Crop | Press **C** and drag over the part to keep. |
+| Adjust | Drag the brightness, contrast, and saturation sliders to preview changes. |
+| Blur or pixelate | Select the droplet, choose blur or pixelation, and drag across the area. Repeat to cover another area. |
+| Remove background | Select the subject icon to run Cutout locally. Select it again to restore the background. For brush edits, use [Cutout](#remove-a-background). |
+| Compare | Select the split rectangle and drag across the preview. The left side shows the original colours and detail with your current framing. |
+
+Press **Enter** to apply a selection or adjustment, or **Esc** to cancel.
+Use **Ctrl+Z** and **Ctrl+Y** to undo and redo. Pin the result, copy it
+with **Ctrl+C**, or save a PNG with **Ctrl+S**.
+
+For batch edits, select multiple images and choose **Edit**. You can also
+search for individual commands.
 
 | Command | Result |
 | --- | --- |
@@ -87,17 +104,52 @@ Select **Cutout** for image files, or copy a screenshot and search for
 **Remove clipboard background**. With no selection, search for **Remove
 background** to choose a file.
 
-Oryn runs the bundled U2-Net-P model locally. Check the edges of hair, glass,
+Oryn runs Cutout 12 Light locally. The model is in preview and can miss fine details.
+Check the edges of hair, glass,
 and fine details against the checkerboard. Select the split circle to compare
 the original. Copy the result or save a transparent PNG.
 
+For a plain background, select the wand and click the background in the original.
+This removes matching colours across the photo, including gaps between branches.
+If Oryn suggests a background colour, click its swatch to try it. Select
+**Restore automatic cutout** to undo the colour key.
+
+Select **Brush** or press **B** to paint directly on the preview. Use **Erase**
+to remove stray details or **Restore** to paint them back. Scroll to resize
+the brush. Hold Shift to ignore colour boundaries. Press Ctrl+Z to undo a
+stroke, Enter to apply your edits, or Esc to cancel.
+
+Choose **Select subjects and refine edges**. Click a subject to keep it,
+Shift-click another to add it, or right-click a competing subject to exclude it.
+Use **Feather edges** to soften
+the outline. **Trim transparent margins** crops the exported PNG.
+Choose **Background** for white, black, a blurred original or another image.
+Select the check mark to return to the preview, then copy or save.
+
 ## Work with PDF pages
+
+Select one or more PDFs and choose **Edit PDF**, or search for it by name.
+Drag thumbnails to reorder them. Hold **Ctrl** to select individual pages or
+**Shift** to select a range. Drop another PDF onto the window or use **+**.
+Double-click a page to read it. Use the signature icon to sign that page.
+Press **Esc** to return to the grid.
+
+Press **R** to rotate the selection, **Ctrl+D** to duplicate it, or **Delete**
+to remove it. To extract a selection, choose **Keep selected pages only**.
+Use **Ctrl+Z** and **Ctrl+Y** to undo and redo changes. **Save copy** writes
+one PDF beside the first document and leaves the originals unchanged.
+
+Use the **PDF** menu beside **Save copy** to choose the output. Click the
+selection count to export only those pages. In **Split PDF**, click the plus
+between pages to start a new file there. With no split points, each page
+becomes a separate PDF. **Compress PDF** previews the size change and
+recompresses single-image scans. **Searchable PDF** adds an OCR text layer.
 
 | Command | Result |
 | --- | --- |
 | **Merge PDFs** | Combine at least two selected PDFs into one copy. |
 | **Split PDF** | Create a separate PDF for each page. |
-| **Reorder PDF pages** | Enter page numbers or ranges in the order you want. For example, `3,1,5-4` creates a copy with pages 3, 1, 5, and 4. |
+| **Edit PDF** | Arrange, combine, rotate, duplicate or extract pages in a thumbnail grid. |
 | **Rotate** | Rotate the pages and save a new PDF. |
 | **PDF page grid** | Create numbered PNG contact sheets with up to 12 pages per sheet. |
 | **Extract PDF text** | Save embedded text as TXT. For scanned pages, use [OCR in Quick Look](text.md). |
@@ -124,7 +176,7 @@ Oryn embeds your handwritten signature as an image.
 ## Crop an image or trim a video
 
 1. Select an image or video in File Explorer. Open the ring and select
-   **Crop** or **Crop + trim**. For a copied screenshot, search for
+   **Crop** for an image or **Edit video** for a clip. For a copied screenshot, search for
    **Crop clipboard image**. You can also open **Tools > Crop** without
    selecting a file.
 2. Drag an edge or corner to resize the crop. Drag inside to reposition it.
@@ -135,7 +187,10 @@ Oryn embeds your handwritten signature as an image.
 4. For a video, drag the two timeline handles to select the part to keep.
    Select a time to enter seconds, or scrub between the handles to check
    the framing. Leave the full frame selected to trim without cropping.
-5. Press **Enter** to review the result. Save a copy or copy the image to
+5. For video, select **1×** to change speed, the speaker to mute audio,
+   or the double arrow to reverse the clip. The timeline uses source times.
+   The duration beside Reset shows the length of the edited clip.
+6. Press **Enter** to review the result. Save a copy or copy the image to
    the clipboard. The original stays unchanged.
 
 Oryn exports PNG images and MP4 videos. Video editing requires the optional
@@ -143,6 +198,9 @@ FFmpeg tools. Edit one video at a time. For a batch of images, the first
 image sets the crop as a proportion of each image's width and height.
 
 ## Edit audio and video
+
+Select one video and choose **Edit video** to combine changes in one export.
+For a single operation, search for a command by name.
 
 | Command | How it works |
 | --- | --- |

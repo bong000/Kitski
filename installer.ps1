@@ -27,7 +27,7 @@ try {
 New-Item -Type Directory -Path "$stage\ocr" |Out-Null
 Copy-Item release\Oryn.exe,release\Oryn.UI.exe,release\Oryn.OCR.exe,release\Oryn.Translate.exe,release\Oryn.Packs.exe,release\pdfium.dll,release\resvg.exe,vendor\licenses -Destination $stage -Recurse
 & .\scripts\Copy-Manual.ps1 -Destination $stage.FullName
-Copy-Item vendor\ocr\*.txt,vendor\ocr\u2netp.onnx,vendor\ocr\onnxruntime.dll,vendor\ocr\en_pp-ocrv5_mobile_rec.onnx,vendor\ocr\pp-ocrv5_mobile_det.onnx -Destination "$stage\ocr"
+& .\scripts\Copy-Models.ps1 -Destination "$stage\ocr"
 Compress-Archive -Path "$stage\*" -DestinationPath release\core.zip -Force
  } finally {
     $root = (Resolve-Path -LiteralPath '.\checks').Path

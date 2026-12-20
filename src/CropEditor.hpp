@@ -18,6 +18,13 @@ struct CropEditor:ToolView{
     double cursor=0,requested=0,requestedEdge=0;
     bool accepted=false,miss=false;
     static constexpr LPCWSTR ratios[]={L"Free",L"Original",L"1:1",L"4:3",L"16:9",L"9:16",L"4:5"};
+    static constexpr double rates[]={.5,.75,1,1.25,1.5,1.75,2};
+    static Str speedLabel(double rate){
+        auto s=to_wstring(rate);
+        while(s.back()=='0')s.pop_back();
+        if(s.back()=='.')s.pop_back();
+        return s+L"×";
+    }
     int unit()const{return plan.duration?2:1;}
     double aspect()const{
         const double a[]={0,double(plan.w())/plan.h(),1,4./3,16./9,9./16,.8};
@@ -35,6 +42,9 @@ struct CropEditor:ToolView{
             case 3:return L"Rotate or flip";
             case 5:return L"Reset";case 6:return L"Review output   Enter";
             case 7:return L"Start time in seconds";case 8:return L"End time in seconds";
+            case 9:return L"Playback speed";
+            case 10:return plan.muted?L"Keep audio":L"Mute audio";
+            case 11:return plan.backwards?L"Play forward":L"Reverse clip";
         }
         return {};
     }
@@ -181,12 +191,17 @@ struct CropEditor:ToolView{
         softGlyph(g,stroke,{{104,m-2},{109,m+3},{114,m-2}});
         g.DrawLine(&divider,132,m-9,132,m+9);
         label(2,to_wstring(b.Width)+L" \u00d7 "+to_wstring(b.Height),{138,y,128,36});
-        hits.emplace_back(Rect(272,y,42,36),3);
-        stroke.SetColor(hover==3||plan.angle||plan.mirror?tint:ink);
-        // Clockwise arc with a clear gap below the arrowhead.
-        g.DrawArc(&stroke,285,m-8,16,16,22,316);
-        Point head[]={{295,m-3},{301,m-3},{301,m-9}};
-        g.DrawLines(&stroke,head,3);
+        toolChip(*this,g,3,150,{272,y,42,36},plan.angle||plan.mirror,3,false,true);
+        if(plan.duration){
+            g.DrawLine(&divider,326,m-9,326,m+9);
+            hits.emplace_back(Rect(338,y,82,36),9);
+            text(g,speedLabel(plan.speed),{338,y,58,36},14,hover==9||plan.speed!=1?tint:ink,true,true);
+            stroke.SetColor(hover==9?tint:muted);
+            softGlyph(g,stroke,{{398,m-2},{403,m+3},{408,m-2}});
+            toolChip(*this,g,10,plan.muted?173:112,{425,y,36,36},plan.muted,3,false,true);
+            toolChip(*this,g,11,174,{467,y,36,36},plan.backwards,3,false,true);
+            text(g,stamp((plan.end-plan.start)/plan.speed),{W-236,y,116,36},13,muted,false,true);
+        }
         toolChip(*this,g,5,41,{W-112,y,36,36},hover==5,3,false,true);
         toolChip(*this,g,6,87,{W-62,y,40,36},hover!=6,3,false,true);
     }
@@ -256,6 +271,15 @@ struct CropEditor:ToolView{
             }
             if(choice==5)flipHorizontal();
         }
+        if(id==9&&plan.duration){
+            auto menu=CreatePopupMenu();int i=0;
+            for(double rate:rates)AppendMenuW(menu,MF_STRING|(plan.speed==rate?MF_CHECKED:0),++i,speedLabel(rate).c_str());
+            POINT pt{px(338),px(H-52+header)};ClientToScreen(h,&pt);
+            int n=OrynMenu::show(menu,h,pt);DestroyMenu(menu);
+            if(n>0&&n<=i)plan.speed=rates[n-1];
+        }
+        if(id==10)plan.muted=!plan.muted;
+        if(id==11)plan.backwards=!plan.backwards;
         if(id==5){
             scaled.reset();
             plan.reset();ratio=0;resetBox();cursor=0;if(plan.duration)seek();
@@ -355,7 +379,7 @@ struct CropEditor:ToolView{
                 if(scale<1)preview=resizePic(preview,max(1,int(plan.width*scale)),max(1,int(plan.height*scale)));
             }
         });
-        create(L"Oryn Crop",820,video?628:548);loop();
+        create(video?L"Oryn Edit video":L"Oryn Crop",820,video?628:548);loop();
         if(accepted)result=plan;
         return accepted;
     }

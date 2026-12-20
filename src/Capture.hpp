@@ -1,5 +1,6 @@
 #pragma once
 #include "Studio.hpp"
+#include "FileActivity.hpp"
 #include "Vision.hpp"
 static void smartSelection(HWND owner,Pic image,bool tableOnly);
 static void translateCapture(Pic image,int left,int top);
@@ -20,7 +21,7 @@ static void exportPNG(HWND parent,Pic p){
     swprintf(name,MAX_PATH,L"Oryn %04d-%02d-%02d %02d-%02d-%02d.png",t.wYear,t.wMonth,t.wDay,t.wHour,t.wMinute,t.wSecond);
     OPENFILENAMEW d{sizeof d};d.hwndOwner=parent;d.lpstrFile=name;d.nMaxFile=MAX_PATH;d.lpstrFilter=L"PNG image\0*.png\0\0";d.lpstrDefExt=L"png";
     d.Flags=OFN_OVERWRITEPROMPT|OFN_NOCHANGEDIR|OFN_PATHMUSTEXIST;
-    if(GetSaveFileNameW(&d))savePic(p,Path(name));
+    if(GetSaveFileNameW(&d)){savePic(p,Path(name));FileActivity::remember(FileActivity::Screen,name);}
 }
 struct Pin:View{
     Pic pic;int opacity=255;bool privatePin=false;
@@ -117,6 +118,41 @@ static void toolChip(View& view,Graphics& g,int action,int id,Rect r,bool active
     if(id==0){Point pts[]={{-6,-9},{8,2},{1,2},{-3,9}};softGlyph(g,pen,pts,true);}
     auto line=[&](int a,int b,int x,int y){g.DrawLine(&pen,a,b,x,y);};
     switch(id){
+        case 175:
+            for(int y:{-6,0,6}){
+                int x=y?-3:4;
+                line(-9,y,x-2,y);line(x+2,y,9,y);g.DrawEllipse(&pen,x-2,y-2,4,4);
+            }break;
+        case 176:
+            g.DrawBezier(&pen,0,-10,-2,-6,-7,-2,-7,3);
+            g.DrawArc(&pen,-7,-4,14,14,0,180);
+            g.DrawBezier(&pen,7,3,7,-2,2,-6,0,-10);g.DrawArc(&pen,-3,0,6,6,110,65);break;
+        case 177:
+            glyphBox(g,pen,-9,-7,18,14);line(0,-10,0,10);break;
+        case 178:
+            for(int i:{-1,1})for(int j:{-1,1}){
+                line(i*9,j*9,i*4,j*9);line(i*9,j*9,i*9,j*4);
+            }
+            g.DrawEllipse(&pen,-4,-4,8,8);break;
+        case 173:
+            softGlyph(g,pen,{{-9,-3},{-6,-3},{-1,-7},{-1,7},{-6,3},{-9,3}},true);
+            line(4,-3,10,3);line(4,3,10,-3);break;
+        case 174:
+            softGlyph(g,pen,{{-10,0},{-1,-7},{-1,7}},true);
+            softGlyph(g,pen,{{0,0},{9,-7},{9,7}},true);break;
+        case 171:
+            softGlyph(g,pen,{{-9,2},{-9,9},{-2,9}});
+            softGlyph(g,pen,{{2,-9},{9,-9},{9,-2}});line(-8,8,8,-8);break;
+        case 172:
+            line(0,-10,0,10);
+            for(int sign:{-1,1})softGlyph(g,pen,{{sign*4,-6},{sign*10,6},{sign*4,6}},true);
+            break;
+        case 170: // Paintbrush
+            g.DrawBezier(&pen,-4,1,0,-4,7,-11,9,-9);
+            g.DrawBezier(&pen,9,-9,11,-7,4,0,-1,4);
+            g.DrawBezier(&pen,-4,1,-10,1,-6,7,-10,9);
+            g.DrawBezier(&pen,-10,9,-3,10,0,8,-1,4);
+            line(-4,1,-1,4);break;
         case 82:case 120:{
             softGlyph(g,pen,{{-10,-8},{-3,-8},{0,-5},{10,-5},{10,8},{-10,8}},true,3.2f);
             if(id==120){line(0,-2,0,4);softGlyph(g,pen,{{-3,1},{0,4},{3,1}});}
@@ -160,6 +196,15 @@ static void toolChip(View& view,Graphics& g,int action,int id,Rect r,bool active
         case 98:g.DrawEllipse(&pen,-8,-8,16,16);line(0,-4,0,4);line(-4,0,4,0);break;
         case 87:softGlyph(g,pen,{{-8,0},{-2,6},{8,-6}});break;
         case 86:line(-6,0,6,0);line(0,-6,0,6);break;
+        case 150:{
+            g.DrawArc(&pen,-8,-8,16,16,22,316);
+            Point head[]={{2,-3},{8,-3},{8,-9}};
+            g.DrawLines(&pen,head,3);break;
+        }
+        case 152:glyphBox(g,pen,-7,-9,14,18);softGlyph(g,pen,{{-4,0},{-1,3},{4,-3}});break;
+        case 153:g.DrawBezier(&pen,-9,6,2,-12,0,-11,-3,2);g.DrawBezier(&pen,-3,2,-6,12,3,-2,3,3);softGlyph(g,pen,{{3,3},{4,6},{9,4}});line(-9,9,9,9);break;
+        case 154:for(int x:{-8,2})for(int y:{-8,2})glyphBox(g,pen,x,y,6,6);break;
+        case 151:softGlyph(g,pen,{{-9,6},{3,-6},{6,-3},{-6,9}},true);line(4,5,10,5);line(7,2,7,8);line(-9,-5,-3,-5);line(-6,-8,-6,-2);break;
         case 60:line(-7,0,7,0);softGlyph(g,pen,{{-1,-6},{-7,0},{-1,6}});break;
         case 61:for(int x:{-8,2})for(int y:{-8,2})glyphBox(g,pen,x,y,6,6);break;
         case 62:pen.SetWidth(float(weight));line(-7,0,7,0);break;

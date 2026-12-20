@@ -29,6 +29,30 @@ secrets from apps that omit this marker. To preserve exact URLs, turn off
 
 Browser actions read the current page address, title, or selected text when you choose an action. Shelf previews use saved information and make no network requests.
 
+## App and file search
+
+Oryn reads app names from Windows. Oryn Index stores file and folder
+names, paths, sizes, creation and modification times, directory identifiers and journal positions in
+`%LOCALAPPDATA%\Oryn\Index`. It skips file contents. Old names can remain
+in the snapshot until the next rebuild. To remove the snapshots, select
+**Personal folders** in **Settings > Features > Search > Search source**,
+quit Oryn, and delete the Index folder.
+
+On a new install, setup selects **Everything** if it is running. You can change
+the selection before installing. In this mode, Oryn sends file search terms to the running
+Everything process on your PC. Everything maintains its own index.
+**Personal folders** keeps names in memory and releases them about two
+minutes after you close Search.
+
+**Remember files** is off by default. When enabled, Oryn stores up to 32
+paths with a time and action for files opened from Search, saved screenshots,
+recordings, and conversion outputs. Windows protects this list with DPAPI
+under your user account. Turn the option off to delete the list.
+
+Ranking stores up to 128 app and action identifiers with usage counts in
+the registry. It excludes queries and file paths. To clear the counts,
+select **Settings > Features > Search > Reset ranking**.
+
 ## When Oryn uses the network
 
 - **Update checks:** Oryn requests the latest release header from GitHub once a day. You can turn off automatic checks in **Settings > About**.

@@ -28,7 +28,7 @@ static const char* outline(const std::wstring& k){
     if(k==L"Pin")return "M14 2L22 10 M15 3L8 8H5L16 19V16L21 9 M10 14L3 21";
     if(k==L"Pixels")return "M6 7V4Q6 2 8 2H20V16H18 M3 8H16V21H3Z M3 18L7 13L11 17L13 15L16 18";
     if(k==L"Info")return "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z M12 11V17 M12 7V7.5";
-    if(k==L"Edit")return "M3 6H10 M14 6H21 M10 3V9 M3 12H15 M19 12H21 M15 9V15 M3 18H7 M11 18H21 M7 15V21";
+    if(k==L"Edit"||k==L"ImageEditor"||k==L"VideoEditor")return "M3 6H10 M14 6H21 M10 3V9 M3 12H15 M19 12H21 M15 9V15 M3 18H7 M11 18H21 M7 15V21";
     if(k==L"Plain")return "M3 4H17 M10 4V20 M6 20H14 M15 10L21 16 M21 10L15 16";
     if(k==L"Count")return "M3 5H21 M3 11H15 M3 17H10 M18 14V21 M15 17L18 14";
     if(k==L"Level")return "M3 7V17 M8 4V20 M13 8V16 M18 5V19 M22 9V15";
@@ -38,6 +38,7 @@ static const char* outline(const std::wstring& k){
     if(k==L"Universal")return "M3 8H21L16.5 3.5 M21 16H3L7.5 20.5";
     if(k==L"Preview"||k==L"PreviewFile")return "M1.5 12Q12 -4 22.5 12Q12 28 1.5 12Z M15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12Z";
     if(k==L"Shelf")return "M3 12L6 4H18L21 12V19Q21 21 19 21H5Q3 21 3 19Z M3 12H8L10 15H14L16 12H21";
+    if(k==L"Storage")return "M10 3A9 9 0 1 0 21 14H10Z M14 2V10H22A9 9 0 0 0 14 2Z";
     if(k==L"Tools"||k==L"More")return "M3 3H10V10H3Z M14 3H21V10H14Z M3 14H10V21H3Z M14 14H21V21H14Z";
     if(k==L"Code"||k==L"Terminal")return "M4 5L11 12L4 19 M13 19H21";
     if(k==L"Stats")return "M4 20V13 M12 20V4 M20 20V9";

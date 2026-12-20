@@ -17,8 +17,93 @@ struct FakeVolume final: ISimpleAudioVolume{
     HRESULT STDMETHODCALLTYPE GetMute(BOOL* v)override{*v=muted;return S_OK;}
     HRESULT STDMETHODCALLTYPE SetMute(BOOL v,LPCGUID)override{muted=v;return S_OK;}
 };
-int main(){
+int main(int argc,char** argv){
     OleInitialize(nullptr);
+    if(argc==2&&std::string(argv[1])=="--index-benchmark"){
+        using namespace LocalSearch;
+        std::atomic<unsigned> seq{1};
+        Index::Engine index;
+        for(auto term:{L"oryn.exe",L"video I just recorded",L"pdf:assignment",L"that pdf I downloaded yesterday",
+            L"screenshots from last week",L"big videos on d",L"photos from december",L"last powerpoint I edited",
+            L"files larger than 500mb",L"the excel sheet from monday",L"recent downloads except images",
+            L"that thing I recorded in obs",L"video:",L"image:",L"pdf:",L"re",L"notepad.exe"}){
+            auto t=nowMs();Query query(term);Results results;DWORD missing=0;
+            auto ok=index.find(query,seq,1,results,missing);
+            std::wcout<<term<<L": "<<nowMs()-t<<L" ms; "<<results.size()<<L" hits; missing "<<missing<<std::endl;
+            if(missing||!ok)return 4;
+        }
+        return 0;
+    }
+    {
+        using namespace LocalSearch;
+        Query q(L"FILE: ride plan ");
+        if(q.scope!=Query::FilesOnly||Query(L"app:photos").scope!=Query::Apps)return 151;
+        Query recorded(L"video I just recorded"),slides(L"last PowerPoint I edited");
+        if(!recorded.intent.just||!recorded.intent.recording||!recorded.text.empty()||
+           !slides.intent.edited||slides.intent.type!=Intent::Slides)return 163;
+        Query video(L"big videos on D:"),photos(L"photos from December"),yesterday(L"that PDF I downloaded yesterday");
+        if(!video.intent.large||video.intent.drive!='D'||!photos.intent.begin||
+           !yesterday.intent.downloads||yesterday.intent.type!=Intent::Pdf)return 164;
+        if(Query(L"pdf:May").text!=L"may"||Query(L"file:video I just recorded").intent.active||
+           Query(L"recent downloads except images").intent.matchesType(L"wallpaper.jpg")||
+           Query(L"files larger than 500 MB").intent.minimum!=500000000||
+           Query(L"files under 2gb").intent.maximum!=2000000000||
+           Query(L"15% of 840").intent.active||Query(L"compress video").intent.active)return 165;
+        if(!Query(L"recent files").intent.historyOnly()||!Query(L"last thing I converted").intent.historyOnly())return 166;
+        Palette blended;
+        blended.query=L"storage";blended.collect();
+        if(blended.rows.empty()||blended.rows.front().op!=L"Storage")return 181;
+        blended.query=L"largest folders in downloads";blended.collect();
+        if(blended.rows.size()!=1||blended.rows.front().op!=L"Storage:5*")return 182;
+        blended.query=L"music";blended.collect();
+        if(blended.rows.empty()||blended.rows.front().op!=L"Music"||blended.rows.front().rank>2)return 167;
+        blended.query=L"file:music";blended.collect();
+        if(!blended.rows.empty())return 168;
+        Results copies;
+        insert(copies,{{LocalSearch::Folder,L"Music",L"C:\\Users\\Public\\Music",{}},1});
+        insert(copies,{{LocalSearch::Folder,L"Music",L"D:\\Music",{}},1});
+        if(copies.front().target.path!=L"D:\\Music")return 169;
+        Catalog catalog;
+        catalog.folders.push_back(L"C:\\Demo");
+        catalog.add(0,L"Ride_Plan.pdf",false);
+        catalog.add(0,L"Ride.txt",false);
+        std::atomic<unsigned> token{1};
+        auto hits=catalog.find(q,token,1);
+        if(hits.size()!=1||hits[0].target.title!=L"Ride_Plan.pdf"||revealOnly(hits[0].target))return 152;
+        if(!catalog.find(q,token,2).empty()||!revealOnly({Document,L"Ride.pdf.exe",{},nullptr}))return 153;
+        EverythingSearch reply(q);
+        DWORD bad[]={1,1,0,4,1,0,0xffffffff};
+        COPYDATASTRUCT data{reply.cookie,sizeof bad,bad};
+        if(reply.read(data)||EverythingSearch::local(L"\\\\host\\share\\ride.pdf"))return 154;
+        // Build a tiny index over test-only data, then query its mapped blocks.
+        wchar_t temp[MAX_PATH],root[MAX_PATH];
+        if(!GetTempPathW(MAX_PATH,temp)||!GetTempFileNameW(temp,L"ori",0,root))return 156;
+        wstring folder(temp),file(root);
+        auto title=file.substr(file.rfind(L'\\')+1);
+        {
+            Index::Builder writer;
+            writer.out.h=CreateFileW(root,GENERIC_WRITE,0,nullptr,TRUNCATE_EXISTING,0,nullptr);
+            if(!writer.out||!writer.write(&writer.head,sizeof writer.head))return 157;
+            writer.addFolder(folder,17);
+            writer.add(title,false);
+            if(!writer.finishBlock())return 158;
+            writer.addFolder(folder,21);
+            writer.add(L"never-found",false);
+            if(!writer.finish())return 159;
+        }
+        {
+            Index::Snapshot snap;
+            if(!snap.openPath(file)||snap.directory(17)!=Index::utf8(folder)||snap.directory(21)!=Index::utf8(folder))return 160;
+            Query term(L"file:"+title);
+            Index::Search lookup(term,token,1);
+            Index::Delta delta;
+            if(!lookup.run(file[0],snap,delta)||lookup.found.size()!=1||lookup.found[0].target.path!=file)return 161;
+        }
+        if(!DeleteFileW(root))return 162;
+        SearchUsage::History history;
+        for(int i=0;i<32;i++)history.record(L"Notes");
+        if(history.bonus(L"Notes")!=8||history.bonus(L"Timer")||SearchUsage::adjust(0,false,L"Notes")!=0)return 155;
+    }
     if(Updates::parse(L"https://github.com/bong000/Oryn/releases/tag/v0.10.0")!=10000||
        Updates::parse(L"https://github.com/bong000/Oryn/releases/tag/v1.0.0-rc1")||
        Updates::parse(L"https://github.com/bong000/Oryn/releases/tag/benchmark-v1.1.0"))return 102;
