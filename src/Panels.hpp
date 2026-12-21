@@ -469,7 +469,7 @@ struct ConvertPanel:ToolView{
         gifEditor=op==L"GIF"&&matchesType(files.front())==L"Video";
         if(gifEditor){
             loadingPoster=true;
-            create(L"Oryn GIF",480,404);run(false);loop();return;
+            create(L"Kitski GIF",480,404);run(false);loop();return;
         }
         if(op==L"Sign"){
             cancelled=false;
@@ -494,7 +494,7 @@ struct ConvertPanel:ToolView{
         if(op==L"Compress")job.arg=compressionTarget(files.front());
         if(op==L"Speed")job.arg=Prompt().ask(L"Speed (0.5 to 2)",L"1.5");
         if(op==L"Trim")job.arg=Prompt().ask(L"Start and duration in seconds",L"0,10");
-        create(L"Oryn Conversion",688,(op==L"Compress"||op==L"Cutout"||op==L"Crop"||job.pdfMode==L"Compress")?446:342);
+        create(L"Kitski Conversion",688,(op==L"Compress"||op==L"Cutout"||op==L"Crop"||job.pdfMode==L"Compress")?446:342);
         run(op==L"Pages"&&job.pdfMode!=L"Compress");loop();
     }
 };
@@ -589,7 +589,7 @@ struct FormatChoice:ToolView{
                 }
             }catch(...){}
         }
-        create(L"Oryn Convert",488,base()+58+48*int(rows.size()));loop();sample.reset();
+        create(L"Kitski Convert",488,base()+58+48*int(rows.size()));loop();sample.reset();
         if(!chosen.empty())ConvertPanel().start(files,chosen);
     }
 };
@@ -864,7 +864,7 @@ struct Look:ToolView{
     }
     void start(Path f){
         file=f;kind=matchesType(f);
-        create(f.filename().wstring()+L" | Oryn",810,574,false,0,0,true,
+        create(f.filename().wstring()+L" | Kitski",810,574,false,0,0,true,
                recorded?L"Window.Recording":L"Window.Preview",486,245);previewWindow=h;
         description=kind;
         if(kind!=L"Folders")description+=L"    "+sizeText(fs::file_size(file));
@@ -1348,7 +1348,7 @@ struct Shelf:ToolView{
         if(fs::exists(save))for(auto s:split(readText(save),'\n')){if(!s.empty()&&s.back()=='\r')s.pop_back();if(!s.empty()&&s[0]!=L':')paths.emplace_back(s);}
         if(!link.url.empty())addLink(link);
         placement.autoHeight=true;
-        create(L"Oryn Shelf",shelfWidth,preferredHeight(),false,0,0,true,L"Window.Shelf",380,168);
+        create(L"Kitski Shelf",shelfWidth,preferredHeight(),false,0,0,true,L"Window.Shelf",380,168);
         ShelfDrop drop(h,[this](Str url){addLink({std::move(url),{}});});
         if(!drop.window)DragAcceptFiles(h,TRUE);
         add(items);shelf=this;loop();shelf=nullptr;

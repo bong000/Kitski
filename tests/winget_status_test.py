@@ -24,6 +24,12 @@ class ReleaseGate(unittest.TestCase):
         self.queue["total_count"] = 1
         self.assertIsNone(self.check())
 
+    def test_kitski_upgrade(self):
+        self.release.update(tag_name="v0.6.0")
+        asset = self.release["assets"][0]
+        asset["browser_download_url"] = "https://github.com/bong000/Oryn/releases/download/v0.6.0/Kitski-Setup.exe"
+        self.assertEqual(self.check(), "v0.6.0")
+
     def test_already_published(self):
         for version in ("0.5.1", "0.10.0"):
             self.history = [dict(name=version)]

@@ -231,7 +231,7 @@ struct Palette {
         add(L"Colour",L"Pick colour",L"Colour",L"Screen",L"color picker eyedropper hex");
         add(L"QuickRecord",L"Quick Record",L"Capture",L"Capture",L"screen record recording video clip screencast microphone");
         add(L"TableCapture",L"Copy table",L"Pages",L"Screen",L"extract spreadsheet excel cells tsv");
-        add(L"Settings",L"Settings",L"Settings",L"Oryn",L"preferences options configuration startup components");
+        add(L"Settings",L"Settings",L"Settings",L"Kitski",L"preferences options configuration startup components");
         add(L"Storage",L"Storage",L"Storage",L"",L"disk space usage map largest files folders drives storage analyzer");
         add(L"BaseCurrency",L"Base currency",L"Tools",L"Settings",L"settings home money exchange prices");
         add(L"ReadScreen",L"Copy text from screen",L"OCR",L"Capture",L"ocr grab words extract recognize scan read text screenshot image picture copy words");
@@ -245,10 +245,10 @@ struct Palette {
         add(L"Board",L"Whiteboard",L"Annotate",L"Live Ink");
         add(L"FadeInk",L"Fading ink",L"Annotate",L"Live Ink",L"temporary");
         add(L"Browse",L"Browse files",L"Browse",L"Files",L"choose open");
-        add(L"Keys",L"Shortcuts",L"Keys",L"Oryn",L"hotkeys keyboard bindings remap shortcut change ring enable");
+        add(L"Keys",L"Shortcuts",L"Keys",L"Kitski",L"hotkeys keyboard bindings remap shortcut change ring enable");
         add(L"Mixer",L"Audio mixer",L"Mixer",Keys::hint(Protocol::Mixer),L"sound app session mute volume speaker headphones output device");
         add(L"Peek",Peek::depth?L"Restore Peek":L"Peek",L"Peek",Keys::get(Protocol::Peek).active?Keys::hint(Protocol::Peek):L"Shortcuts",L"ghost window transparent see through pin opacity");
-        add(L"Music",L"Music player",L"Music",L"Oryn",L"spotify media music playback now playing song edge");
+        add(L"Music",L"Music player",L"Music",L"Kitski",L"spotify media music playback now playing song edge");
         if(kind==L"Quick tools")add(L"Browser",L"Browser ring",L"WebCopy",L"Tools",L"browser actions page link bookmark");
         if(kind==L"Browser"){
             add(L"WebSave",L"Save to shelf",L"WebSave",L"Browser",L"save link bookmark page tab");
@@ -263,9 +263,9 @@ struct Palette {
         add(L"Alarm",L"Alarm",L"Bell",L"Clock",L"wake up reminder schedule");
         add(L"Timer",L"Timer",L"Focus",L"Countdown",L"focus pomodoro clock minutes seconds alarm");
         add(awake?L"Rest":L"Awake",awake?L"Allow sleep":L"Stay awake",awake?L"Rest":L"Awake",L"Power",L"caffeine coffee keep awake prevent sleep stop sleeping screen on computer dont turn off");
-        add(L"Customize",L"Customize home ring",L"Tools",L"Oryn",L"customise layout edit reorder pins tools slots customize shortcuts");
-        add(L"Appearance",L"Appearance",L"Colour",L"Oryn",L"settings theme material transparency blur glass acrylic contrast smoked bubble liquid frosted solid");
-        add(L"Packs",L"Language packs",L"Tools",L"Oryn",L"settings packs download ocr ffmpeg translation");
+        add(L"Customize",L"Customize home ring",L"Tools",L"Kitski",L"customise layout edit reorder pins tools slots customize shortcuts");
+        add(L"Appearance",L"Appearance",L"Colour",L"Kitski",L"settings theme material transparency blur glass acrylic contrast smoked bubble liquid frosted solid");
+        add(L"Packs",L"Language packs",L"Tools",L"Kitski",L"settings packs download ocr ffmpeg translation");
         auto file=[&](const wchar_t* op,const wchar_t* label,wstring type,wstring keywords=L""){
             bool use=!files.empty()&&(type==L"Files"||type.find(kind)!=wstring::npos);
             if(wstring(op)==L"BatchOCR"&&!files.empty())use=std::all_of(files.begin(),files.end(),[](const auto& path){return PathMatchSpecW(path.c_str(),L"*.pdf;*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff;*.webp");});
@@ -279,7 +279,7 @@ struct Palette {
         file(L"Cutout",L"Remove background",L"Images",L"cutout isolate subject transparent background remover");
         add(L"CropClipboard",L"Crop clipboard image",L"Crop",L"Clipboard",L"crop screenshot");
         add(L"CutClipboard",L"Remove clipboard background",L"Cutout",L"Clipboard",L"cutout paste screenshot transparent image");
-        add(L"Signature",L"Saved signature",L"Sign",L"Oryn",L"handwriting draw save reuse copy signature");
+        add(L"Signature",L"Saved signature",L"Sign",L"Kitski",L"handwriting draw save reuse copy signature");
         file(L"Compare",L"Compare images",L"Images",L"slider difference");
         file(L"Rename",L"Rename files",L"Files",L"batch replace numbering bulk names change name multiple");
         file(L"ZIP",L"Create ZIP",L"Files",L"archive zip bundle folder");

@@ -89,7 +89,7 @@ static void deliver(){
         retireHelper();launch(Protocol::Dispatch);return;
     }
     delivered=sent&&result==1;
-    if(!delivered)note(L"Oryn is busy. Finish the current action first.");
+    if(!delivered)note(L"Kitski is busy. Finish the current action first.");
     wstring().swap(pending);
 }
 #include "HistoryWatcher.hpp"
@@ -366,7 +366,7 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE prev,LPSTR cmd,int show){
     if(!initRing(inst))return 1;
     restart=RegisterWindowMessageW(L"TaskbarCreated");
     icon.cbSize=sizeof(icon);icon.hWnd=host;icon.uID=1;icon.uCallbackMessage=TRAY;icon.hIcon=orbitIcon();
-    wcscpy(icon.szTip,L"Oryn");addIcon();
+    wcscpy(icon.szTip,L"Kitski");addIcon();
     SearchUsage::load();
     SetTimer(ring,LocalSearch::warmTimer,3000,nullptr);
     Updates::start(host);

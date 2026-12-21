@@ -55,7 +55,7 @@ static void pump(int ms=0){
     }while(true);
 }
 static void stage(wstring label){
-    status=L"Oryn Benchmark     "+label;InvalidateRect(panel,nullptr,FALSE);UpdateWindow(panel);pump(60);
+    status=L"Kitski Benchmark     "+label;InvalidateRect(panel,nullptr,FALSE);UpdateWindow(panel);pump(60);
 }
 static double stats(string name,vector<double> v){
     if(v.empty())return 0;
@@ -180,7 +180,7 @@ static void run(HINSTANCE inst,wstring profile){
     int side=MulDiv(500,GetDpiForSystem(),96);
     WNDCLASSW wc{};wc.lpfnWndProc=panelProc;wc.hInstance=inst;wc.lpszClassName=L"Oryn.Performance";
     wc.hCursor=LoadCursor(nullptr,IDC_ARROW);wc.hIcon=LoadIconW(inst,MAKEINTRESOURCEW(101));RegisterClassW(&wc);
-    panel=CreateWindowW(wc.lpszClassName,L"Oryn Benchmark",WS_POPUP|WS_SYSMENU,center.x-side/2,center.y-side/2,side,side,nullptr,nullptr,inst,nullptr);
+    panel=CreateWindowW(wc.lpszClassName,L"Kitski Benchmark",WS_POPUP|WS_SYSMENU,center.x-side/2,center.y-side/2,side,side,nullptr,nullptr,inst,nullptr);
     if(!panel)throw 4;
     ShowWindow(panel,SW_SHOW);stage(L"Preparing");
     host=CreateWindowW(L"STATIC",L"",WS_POPUP,0,0,1,1,nullptr,nullptr,inst,nullptr);
@@ -197,7 +197,7 @@ static void run(HINSTANCE inst,wstring profile){
     report<<"Profile: "<<(profile==L"native"?"Host hardware":"Simulated CPU limits; host RAM and graphics")<<"\r\n";
     DEVMODEW mode{};mode.dmSize=sizeof(mode);
     EnumDisplaySettingsW(nullptr,ENUM_CURRENT_SETTINGS,&mode);
-    report<<fixed<<setprecision(3)<<"Oryn Benchmark 1.2.0 | "<<string(profile.begin(),profile.end())<<(quick?" quick":" full")
+    report<<fixed<<setprecision(3)<<"Kitski Benchmark 1.2.0 | "<<string(profile.begin(),profile.end())<<(quick?" quick":" full")
         <<"\r\nWindows build "<<build<<" | "<<cpu<<" | "<<GetActiveProcessorCount(ALL_PROCESSOR_GROUPS)<<" logical CPUs"
         <<"\r\nAllowed CPUs: "<<BenchLimits::threads<<" | machine CPU cap: "<<(BenchLimits::rate?BenchLimits::rate*.01:100)
         <<"%\r\nRAM MiB total/free: "<<(ram.ullTotalPhys>>20)<<"/"<<(ram.ullAvailPhys>>20)

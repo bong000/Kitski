@@ -837,7 +837,7 @@ static bool initRing(HINSTANCE inst,int benchStyle=-1){
     if(benchStyle<0)Home::load();
     WNDCLASSW c={};c.hInstance=inst;c.lpfnWndProc=DefWindowProcW;c.lpszClassName=L"Oryn.Glass";RegisterClassW(&c);
     c.lpfnWndProc=ringProc;c.lpszClassName=L"Oryn.Ring";c.hCursor=LoadCursor(NULL,IDC_ARROW);RegisterClassW(&c);
-    Rates::target=ring=CreateWindowExW(WS_EX_LAYERED|WS_EX_TOPMOST|WS_EX_TOOLWINDOW,c.lpszClassName,L"Oryn",WS_POPUP,0,0,1,1,NULL,NULL,inst,NULL);
+    Rates::target=ring=CreateWindowExW(WS_EX_LAYERED|WS_EX_TOPMOST|WS_EX_TOOLWINDOW,c.lpszClassName,L"Kitski",WS_POPUP,0,0,1,1,NULL,NULL,inst,NULL);
     if(!ring||!paint.init()||!paint.resize(GetDpiForWindow(ring)))return false;
     if(benchStyle>=0){Appearance prefs;prefs.style=benchStyle;paint.theme(prefs);}
     if(FAILED(RegisterDragDrop(ring,&drop)))return false;
@@ -859,7 +859,7 @@ static void drain(int ms){
 static int smoke(std::ostream& out){
     // Draw a controlled pattern behind the real windows. No desktop captures are saved.
     int n=paint.side;
-    HWND card=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_TOPMOST,L"Oryn.Glass",L"Oryn test",WS_POPUP,20,20,n,n,NULL,NULL,GetModuleHandleW(NULL),NULL);
+    HWND card=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_TOPMOST,L"Oryn.Glass",L"Kitski test",WS_POPUP,20,20,n,n,NULL,NULL,GetModuleHandleW(NULL),NULL);
     ShowWindow(card,SW_SHOWNOACTIVATE);
     HDC dc=GetDC(card);
     auto fill=[&](COLORREF c,int from=0){HBRUSH b=CreateSolidBrush(c);RECT r={from,0,n,n};FillRect(dc,&r,b);DeleteObject(b);GdiFlush();};
@@ -938,7 +938,7 @@ static int smoke(std::ostream& out){
     files={sample};execute(L"Preview");
     for(int i=0;i<80&&!delivered;i++)drain(50);
     drain(500);
-    bool preview=delivered&&FindWindowW(nullptr,L"native.log | Oryn");
+    bool preview=delivered&&FindWindowW(nullptr,L"native.log | Kitski");
     if(ui)PostMessageW(ui,REQUEST,QUIT,0);
     out<<"helper received "<<delivered<<" preview "<<preview<<"\n";
     return !preview?5:!clear||(frosted&&(GetRValue(b)-GetRValue(a)<15||edge>55))?4:0;

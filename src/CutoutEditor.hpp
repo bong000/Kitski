@@ -224,7 +224,7 @@ struct CutoutEditor:ToolView{
     }
     Pic edit(Pic original,Pic matte){
         prepare(original,matte);refresh();
-        create(L"Oryn Cutout",800,556,false,0,0,true,L"Window.Cutout",600,360);loop();
+        create(L"Kitski Cutout",800,556,false,0,0,true,L"Window.Cutout",600,360);loop();
         return accepted?result():Pic{};
     }
 };

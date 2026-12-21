@@ -3,7 +3,7 @@
 Use **Security > Report a vulnerability** on GitHub to send a private report.
 If that option is unavailable, contact the repository owner privately.
 
-Include your Oryn and Windows versions, the affected tool, steps to reproduce
+Include your Kitski and Windows versions, the affected tool, steps to reproduce
 the issue, and the expected and actual results. Use sample files and remove
 personal information and credentials from logs and screenshots.
 
@@ -15,7 +15,7 @@ and compare its SHA-256 value with the output of this PowerShell command
 from the download folder:
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\Oryn-Setup.exe
+Get-FileHash -Algorithm SHA256 -LiteralPath .\Kitski-Setup.exe
 ```
 
 If the hashes differ, discard the download.

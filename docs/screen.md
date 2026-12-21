@@ -50,7 +50,7 @@ To skip the suggestions, search for **Copy table** and drag over the cells. Past
 into the top-left cell in Excel or another spreadsheet. For a saved
 image or PDF, search for **Extract table**. Choose a page if prompted.
 
-Oryn uses the positions of the text to align cells. For best results,
+Kitski uses the positions of the text to align cells. For best results,
 select just the table and include a row with every column filled in.
 
 ## Pin a reference
@@ -78,7 +78,7 @@ Keep enough free space on the temporary drive for the video and uncompressed aud
 4. Select the red record button. Drag the elapsed time to move the controls.
    Select the pen to annotate live, or **Pause** to suspend recording.
 5. Select **Stop** or use your enabled stop shortcut (**Ctrl+Alt+R** by default
-   when enabled). Oryn saves an MP4 in the `Oryn` folder under **Videos**.
+   when enabled). Kitski saves an MP4 in the `Kitski` folder under **Videos**.
 
 Window mode records a fixed area of the screen. Keep the window in place and
 visible throughout the recording.
@@ -88,7 +88,7 @@ opens the recording's folder and keeps the preview open. You can also
 copy the recording, save another MP4, trim, compress, export a GIF, or select
 **Transcribe to Notes** with the offline transcription component installed.
 
-Oryn tries hardware encoding with NVENC, Quick Sync, or AMF before it uses
+Kitski tries hardware encoding with NVENC, Quick Sync, or AMF before it uses
 software encoding. Availability depends on your hardware and driver.
 
 ## Draw over a presentation
@@ -106,7 +106,7 @@ or **Colour and stroke** to change the appearance of your marks.
 | Select and resize | Press **V** or choose **Select** beside the pointer. Drag a mark to move it. Pull a corner to resize it, or drag either end of a line or arrow to change its length and direction. Press **Esc** during a drag to cancel. |
 | Line styles | In **Tools**, turn on dashed strokes or double-headed arrows. The settings apply to new marks, including snapped shapes. |
 | Laser pointer | Press **L** to point without leaving a permanent stroke. |
-| Hold to snap | Draw a line, oval, rectangle, triangle or arrow with the pen and pause briefly. Keep holding and drag to resize and rotate it. Release to finish, or press **Esc** before releasing to return to freehand. Toggle snapping in **Tools**. Oryn remembers your choice. |
+| Hold to snap | Draw a line, oval, rectangle, triangle or arrow with the pen and pause briefly. Keep holding and drag to resize and rotate it. Release to finish, or press **Esc** before releasing to return to freehand. Toggle snapping in **Tools**. Kitski remembers your choice. |
 | Freehand arrows | Draw a straight or curved shaft and both wings of the arrowhead. Pause at the end of the second wing. You can also lift the pen after the shaft, then draw the arrowhead as a V at its tip. |
 | Arrow and shapes | Press **R** for an arrow or **C** for an ellipse. Open **Tools** for a rectangle. The shape toolbar stays open until you go back. Hold **Shift** to draw a square or circle, or snap arrows, pen strokes, and highlights to 45° increments. |
 | Number steps | Select the number tool and mark steps in order. |
@@ -129,4 +129,4 @@ or **Colour and stroke** to change the appearance of your marks.
   a pixel, then click or press **Enter** or **Ctrl+C** to copy its `#RRGGBB`
   value. Press **Esc** to cancel.
 
-[Back to the Oryn manual](../README.md)
+[Back to the Kitski manual](../README.md)

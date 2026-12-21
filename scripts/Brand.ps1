@@ -3,6 +3,8 @@ $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 & "$PSScriptRoot\Check-Dependencies.ps1"
 $renderer=Join-Path $root 'vendor\native\resvg.exe'
+& $renderer --skip-system-fonts --width 256 "$root/assets/Oryn.svg" "$root/assets/kitski.png"
+if($LASTEXITCODE){throw "Installer logo render failed"}
 $images=[ordered]@{}
 $temp=[IO.Path]::GetTempFileName()
 try {

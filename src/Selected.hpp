@@ -78,7 +78,7 @@ struct TranslateHint:ToolView{
     }
     bool prompt(HWND target,POINT pt){
         source=target;MONITORINFO mi{sizeof mi};GetMonitorInfoW(MonitorFromPoint(pt,MONITOR_DEFAULTTONEAREST),&mi);
-        create(L"Oryn Translate selection",38,38,true,clamp(int(pt.x)+10,int(mi.rcWork.left),int(mi.rcWork.right)-38),
+        create(L"Kitski Translate selection",38,38,true,clamp(int(pt.x)+10,int(mi.rcWork.left),int(mi.rcWork.right)-38),
             pt.y>=mi.rcWork.top+52?pt.y-48:pt.y+12);
         SetWindowLongPtrW(h,GWL_EXSTYLE,GetWindowLongPtrW(h,GWL_EXSTYLE)|WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW);
         ownedRegion(h,CreateRoundRectRgn(0,0,39,39,13,13),FALSE);

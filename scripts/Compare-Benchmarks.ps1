@@ -5,7 +5,7 @@ $ErrorActionPreference='Stop'
 if ($JsonPath) {
     $json=Get-Content -LiteralPath $JsonPath -Raw
 } else {
-    $json=gh issue list --repo bong000/Oryn --state all --search 'in:title "Oryn Benchmark"' --limit 500 --json number,title,body
+    $json=gh issue list --repo bong000/Oryn --state all --search 'in:title "Benchmark"' --limit 500 --json number,title,body
     if ($LASTEXITCODE) {throw 'Check GitHub CLI access to bong000/Oryn.'}
 }
 function Read-BenchmarkValue([string]$Body,[string]$Key,[string]$Unit) {
@@ -15,7 +15,7 @@ function Read-BenchmarkValue([string]$Body,[string]$Key,[string]$Unit) {
     }
 }
 $rows=foreach ($issue in (($json -join "`n") | ConvertFrom-Json)) {
-    if ($issue.title -notmatch '^\[Benchmark\] Oryn Benchmark (\d+\.\d+(?:\.\d+)?)' ) {continue}
+    if ($issue.title -notmatch '^\[Benchmark\] (?:Oryn|Kitski) Benchmark (\d+\.\d+(?:\.\d+)?)' ) {continue}
     $version=$Matches[1]
     $body=[string]$issue.body
     $response=Read-BenchmarkValue $body 'Bubble response' 'ms'

@@ -44,7 +44,7 @@ jobs:
             echo "::error::Set the WINGET_TOKEN Actions secret to submit updates."
             exit 1
           fi
-      - name: Submit Oryn to microsoft/winget-pkgs
+      - name: Submit Kitski to microsoft/winget-pkgs
         if: steps.status.outputs.tag && !inputs.preview
         uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54
         with:
@@ -52,5 +52,5 @@ jobs:
           version: ${{ steps.status.outputs.version }}
           release-tag: ${{ steps.status.outputs.tag }}
           release-notes-url: https://github.com/bong000/Oryn/releases/tag/${{ steps.status.outputs.tag }}
-          installers-regex: '^Oryn-Setup\.exe$'
+          installers-regex: '^(Oryn|Kitski)-Setup\.exe$'
           token: ${{ secrets.WINGET_TOKEN }}

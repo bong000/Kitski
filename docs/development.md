@@ -1,4 +1,4 @@
-# Build, test, and package Oryn
+# Build, test, and package Kitski
 
 ## Build the portable app
 
@@ -43,7 +43,7 @@ After a successful build, run:
 .\installer.ps1 -TestInstall
 ```
 
-The script creates `release\Oryn.Packs.exe` and `Oryn-Setup.exe` in the
+The script creates `release\Oryn.Packs.exe` and `Kitski-Setup.exe` in the
 repository root. The test uses temporary directories and a redirected registry
 to install, upgrade, and remove the package without touching your own profile.
 
@@ -59,8 +59,7 @@ The build script verifies the whisper.cpp source archive. Packaging checks the s
 [`acceleration.sha256`](../scripts/acceleration.sha256). A different Vulkan
 toolchain or PE timestamp can change the executable hash. Review the build
 and update the lock separately before packaging a new build.
-Publish `Oryn-GPU-x64.zip` as a separate asset alongside `Oryn-Setup.exe`
-on the release named in `src/Catalog.hpp`. Keep that asset available to older clients.
+Keep `Oryn-GPU-x64.zip` on the release named in `src/Catalog.hpp`. Version 0.6.0 uses the pack from 0.5.1.
 The installer verifies the archive size and SHA-256 digest before extracting it.
 The core includes one ONNX runtime for CPU and DirectML.
 
@@ -71,7 +70,7 @@ applying them and uses Windows `tar.exe` to extract archives.
 Local builds are unsigned by default. For a signed build, pass
 `-SigningThumbprint` with the full thumbprint of an existing trusted
 code-signing certificate with a private key in a Windows personal store.
-The script signs the five Oryn executables before packaging and the installer
+The script signs the five Kitski executables before packaging and the installer
 afterward. It verifies the signatures and timestamps. Keep the private key in the certificate store.
 
 ## Find the source
@@ -79,7 +78,7 @@ afterward. It verifies the signatures and timestamps. Keep the private key in th
 | Path | Contents |
 | --- | --- |
 | `src/` | Native tray, tools, rendering, workers, settings, and setup code. |
-| `assets/` | Oryn logo, standalone symbol, Windows icon, and resource definition. |
+| `assets/` | Kitski logo, standalone symbol, Windows icon, and resource definition. |
 | `docs/` | App guides, development instructions, historical measurements, and test results. |
 | `tests/` | Native regression tests, fixtures generated in code, and benchmark harnesses. |
 | `scripts/` | Icon generation and performance reporting utilities. |
@@ -104,4 +103,4 @@ Start with [performance results](Oryn-Performance.md). Use the
 
 See the [dependency review](Dependencies.md) for version pins and update checks.
 
-[Back to the Oryn manual](../README.md)
+[Back to the Kitski manual](../README.md)

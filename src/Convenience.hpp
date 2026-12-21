@@ -35,7 +35,7 @@ struct Choices:ToolView{
     }
     int choose(Str title,Str summary,vector<pair<Str,int>> options){
         caption=summary;rows=std::move(options);require(!rows.empty(),L"No actions available.");
-        create(L"Oryn "+title,322,54+39*rows.size());loop();return selected;
+        create(L"Kitski "+title,322,54+39*rows.size());loop();return selected;
     }
 };
 static Str compressionPreset(Str summary){
@@ -91,7 +91,7 @@ struct Compare:View{
     }
     void start(const Items& paths){
         require(paths.size()==2,L"Select two images.");left=load(paths[0]);right=load(paths[1]);
-        a=paths[0].filename().wstring();b=paths[1].filename().wstring();create(L"Oryn Compare",880,558,false,0,0,true,L"Window.Compare",470,300);loop();
+        a=paths[0].filename().wstring();b=paths[1].filename().wstring();create(L"Kitski Compare",880,558,false,0,0,true,L"Window.Compare",470,300);loop();
     }
 };
 static Str replaceAll(Str s,const Str& from,const Str& to){
@@ -258,7 +258,7 @@ struct Batch:ToolView{
     }
     void prepare(Items files){
         src=std::move(files);require(!src.empty(),L"Choose files first.");
-        opaqueEditor=true;rows=min(7,int(src.size()));create(L"Oryn Rename",660,rowY(rows)+70);
+        opaqueEditor=true;rows=min(7,int(src.size()));create(L"Kitski Rename",660,rowY(rows)+70);
         editFont=CreateFontW(-px(16),0,0,0,FW_NORMAL,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
         for(int i=0;i<3+rows;i++){
             int x=i>=3?300:i?149*i+151:18;

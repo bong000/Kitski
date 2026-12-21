@@ -23,7 +23,21 @@ static DWORD parse(LPCWSTR path){
     }
     return *path?0:result;
 }
-// Ask only for the redirect header. Never follow a server-provided URL.
+// Only accept a numeric stable tag. Never navigate to a URL from the response.
+static DWORD releaseTag(const std::string& body){
+    auto pos=body.find("\"tag_name\"");
+    if(pos==std::string::npos)return 0;
+    pos=body.find_first_not_of(" \r\n\t",pos+10);
+    if(pos==std::string::npos||body[pos]!=':')return 0;
+    pos=body.find_first_not_of(" \r\n\t",pos+1);
+    if(pos==std::string::npos||body.compare(pos,2,"\"v"))return 0;
+    pos+=2;
+    auto end=body.find('"',pos);
+    if(end==std::string::npos||end-pos>11||body.find_first_not_of("0123456789.",pos)!=end)return 0;
+    std::wstring path=L"https://github.com/bong000/Oryn/releases/tag/v";
+    path.append(body.begin()+pos,body.begin()+end);
+    return parse(path.c_str());
+}
 static DWORD request(){
     // WinHTTP is only resident for the duration of the refresh.
     struct Module {
@@ -36,22 +50,41 @@ static DWORD request(){
     ORYN_HTTP(WinHttpConnect);ORYN_HTTP(WinHttpOpenRequest);ORYN_HTTP(WinHttpSetOption);
     ORYN_HTTP(WinHttpSendRequest);ORYN_HTTP(WinHttpReceiveResponse);ORYN_HTTP(WinHttpQueryHeaders);
 
+    ORYN_HTTP(WinHttpReadData);
 #undef ORYN_HTTP
     struct Http {
         HINTERNET h;decltype(&WinHttpCloseHandle) close;
         ~Http(){if(h)close(h);}
     };
-    Http client{WinHttpOpenPtr(L"Oryn",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,nullptr,nullptr,0),WinHttpCloseHandlePtr};
+    Http client{WinHttpOpenPtr(L"Kitski",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,nullptr,nullptr,0),WinHttpCloseHandlePtr};
     if(!client.h||!WinHttpSetTimeoutsPtr(client.h,3500,3500,3500,5000))return 0;
-    Http connection{WinHttpConnectPtr(client.h,L"github.com",443,0),WinHttpCloseHandlePtr};
-    if(!connection.h)return 0;
-    Http req{WinHttpOpenRequestPtr(connection.h,L"HEAD",L"/bong000/Oryn/releases/latest",nullptr,nullptr,nullptr,WINHTTP_FLAG_SECURE),WinHttpCloseHandlePtr};
-    DWORD policy=WINHTTP_OPTION_REDIRECT_POLICY_NEVER,status=0,len=sizeof status;
-    if(!req.h||!WinHttpSetOptionPtr(req.h,WINHTTP_OPTION_REDIRECT_POLICY,&policy,sizeof policy)||
-       !WinHttpSendRequestPtr(req.h,nullptr,0,nullptr,0,0,0)||!WinHttpReceiveResponsePtr(req.h,nullptr)||
-       !WinHttpQueryHeadersPtr(req.h,WINHTTP_QUERY_STATUS_CODE|WINHTTP_QUERY_FLAG_NUMBER,nullptr,&status,&len,nullptr)||status!=302)return 0;
-    wchar_t location[256]{};len=sizeof(location)-sizeof(wchar_t);
-    return WinHttpQueryHeadersPtr(req.h,WINHTTP_QUERY_LOCATION,nullptr,location,&len,nullptr)?parse(location):0;
+    // Retain the header-only check. A repository rename can redirect the old
+    // path; fall back to GitHub's immutable numeric repository ID in that case.
+    for(bool byId:{false,true}){
+        Http connection{WinHttpConnectPtr(client.h,byId?L"api.github.com":L"github.com",443,0),WinHttpCloseHandlePtr};
+        if(!connection.h)return 0;
+        Http req{WinHttpOpenRequestPtr(connection.h,byId?L"GET":L"HEAD",byId?L"/repositories/1502327341/releases/latest":L"/bong000/Oryn/releases/latest",nullptr,nullptr,nullptr,WINHTTP_FLAG_SECURE),WinHttpCloseHandlePtr};
+        DWORD policy=WINHTTP_OPTION_REDIRECT_POLICY_NEVER,status=0,len=sizeof status;
+        if(!req.h||!WinHttpSetOptionPtr(req.h,WINHTTP_OPTION_REDIRECT_POLICY,&policy,sizeof policy)||
+           !WinHttpSendRequestPtr(req.h,nullptr,0,nullptr,0,0,0)||!WinHttpReceiveResponsePtr(req.h,nullptr)||
+           !WinHttpQueryHeadersPtr(req.h,WINHTTP_QUERY_STATUS_CODE|WINHTTP_QUERY_FLAG_NUMBER,nullptr,&status,&len,nullptr))return 0;
+        if(byId){
+            if(status!=200)return 0;
+            std::string body;
+            char chunk[4096];
+            for(DWORD count=0;body.size()<65536;){
+                if(!WinHttpReadDataPtr(req.h,chunk,sizeof chunk,&count))return 0;
+                if(!count)return releaseTag(body);
+                body.append(chunk,count);
+            }
+            return 0;
+        }
+        if(status!=302)continue;
+        wchar_t location[256]{};len=sizeof(location)-sizeof(wchar_t);
+        if(WinHttpQueryHeadersPtr(req.h,WINHTTP_QUERY_LOCATION,nullptr,location,&len,nullptr))
+            if(auto tag=parse(location))return tag;
+    }
+    return 0;
 }
 static ULONGLONG now(){
     FILETIME f;GetSystemTimeAsFileTime(&f);
@@ -93,7 +126,7 @@ static void notifyRelease(DWORD value,decltype(&Shell_NotifyIconW) send=Shell_No
     NOTIFYICONDATAW notice=icon;
     notice.uFlags=NIF_INFO;
     notice.dwInfoFlags=NIIF_INFO|NIIF_NOSOUND|NIIF_RESPECT_QUIET_TIME;
-    auto title=L"Oryn "+version(value)+L" is available";
+    auto title=L"Kitski "+version(value)+L" is available";
     wcscpy_s(notice.szInfoTitle,title.c_str());
     wcscpy_s(notice.szInfo,L"Open Settings to view the update.");
     if(send(NIM_MODIFY,&notice))
@@ -108,7 +141,7 @@ static void finish(HWND h,DWORD value){
         notifyRelease(value);
     }
     schedule(h);
-    HWND panel=FindWindowW(L"Oryn.Appearance",L"Oryn Settings");
+    HWND panel=FindWindowW(L"Oryn.Appearance",L"Kitski Settings");
     if(panel&&GetWindowThreadProcessId(panel,nullptr)==GetCurrentThreadId())PostMessageW(panel,done,0,0);
 }
 }

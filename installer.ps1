@@ -43,9 +43,9 @@ Compress-Archive -Path "$stage\*" -DestinationPath release\core.zip -Force
 '301 RCDATA "release/core.zip"' | Set-Content release\Payload.rc -Encoding ascii
 windres release\Payload.rc -O coff -o release\Payload.res.o
 if($LASTEXITCODE){exit $LASTEXITCODE}
-g++ -static -s -mwindows release\Setup.o release\Oryn.res.o release\Payload.res.o -o Oryn-Setup.exe @libs
+g++ -static -s -mwindows release\Setup.o release\Oryn.res.o release\Payload.res.o -o Kitski-Setup.exe @libs
 if($LASTEXITCODE){exit $LASTEXITCODE}
-Set-OrynSignature '.\Oryn-Setup.exe'
+Set-OrynSignature '.\Kitski-Setup.exe'
 if($TestInstall){
     g++ -Isrc -std=c++17 -Os -static -s tests/InstallTest.cpp release\Oryn.res.o release\Payload.res.o -o checks\InstallTest.exe @libs
     if($LASTEXITCODE){exit $LASTEXITCODE}
@@ -53,4 +53,4 @@ if($TestInstall){
     Get-Content checks\install.out,checks\install.err
     if($test.ExitCode){throw "Install test failed: $($test.ExitCode)"}
 }
-Get-Item Oryn-Setup.exe | Select-Object Name,Length
+Get-Item Kitski-Setup.exe | Select-Object Name,Length

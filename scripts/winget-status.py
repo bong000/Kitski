@@ -35,10 +35,11 @@ def candidate(get=api):
         raise RuntimeError("Could not verify pending WinGet submissions")
     if pending["total_count"]:
         return None, "An Oryn submission is already open."
-    url = f"https://github.com/bong000/Oryn/releases/download/{tag}/Oryn-Setup.exe"
+    installer = "Kitski-Setup.exe" if tuple(map(int, version.split("."))) >= (0, 6, 0) else "Oryn-Setup.exe"
+    url = f"https://github.com/bong000/Oryn/releases/download/{tag}/{installer}"
     if not any(a["browser_download_url"] == url and a["state"] == "uploaded" and a["size"] > 0
                for a in release["assets"]):
-        raise ValueError(f"Missing Oryn-Setup.exe for {tag}")
+        raise ValueError(f"Missing {installer} for {tag}")
     return tag, f"Ready to submit {tag}."
 
 

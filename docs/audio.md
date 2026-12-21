@@ -3,7 +3,7 @@
 ## Open the music player
 
 Start playback in a media app, then search for **Music player** or select
-**Settings > Features > Music > Open Music**. Oryn uses the playback controls and
+**Settings > Features > Music > Open Music**. Kitski uses the playback controls and
 cover art the app shares with Windows.
 
 | Task | Action |
@@ -23,10 +23,10 @@ Hold **Shift** and right-click the player or its tab.
 
 | Setting | Behavior |
 | --- | --- |
-| **Start Music with Oryn** | Opens the player at the screen edge when Oryn starts. Off by default. |
-| **Prefer Spotify** | Uses the Spotify desktop session when available. Otherwise, Oryn uses the current Windows session. |
+| **Start Music with Kitski** | Opens the player at the screen edge when Kitski starts. Off by default. |
+| **Prefer Spotify** | Uses the Spotify desktop session when available. Otherwise, Kitski uses the current Windows session. |
 | **Expand on song change** | Shows a brief preview of each new track. Leave it off to keep the tab collapsed. |
-| **Hide during full screen** | Hides the player when a full-screen app covers its monitor. Playback continues. Oryn pauses the visualizer and track checks until the app leaves full screen. On by default. |
+| **Hide during full screen** | Hides the player when a full-screen app covers its monitor. Playback continues. Kitski pauses the visualizer and track checks until the app leaves full screen. On by default. |
 | **Audio-reactive bars** | Uses audio from the default multimedia output to animate five frequency bands. Turn it off for a decorative animation. |
 
 The record spins during playback. When a track changes, the player uses the
@@ -34,7 +34,7 @@ cover colors for its background and controls. Motion follows Windows animation
 settings.
 
 The visualizer responds to all audio playing through the selected output. When
-Windows blocks access to the audio, Oryn animates the bars with a preset
+Windows blocks access to the audio, Kitski animates the bars with a preset
 pattern.
 
 ## Adjust volume for one app
@@ -47,4 +47,4 @@ pattern.
 The top slider controls master volume. Use the output selector to switch
 playback devices. Right-click the mixer to show app names or open **Music settings**.
 
-[Back to the Oryn manual](../README.md)
+[Back to the Kitski manual](../README.md)

@@ -14,11 +14,11 @@ with the source tree, upstream releases, and published advisories.
   Check [FFmpeg security updates](https://ffmpeg.org/security.html) before releases.
 - **Speech:** [Build b5907](https://github.com/ggml-org/whisper.cpp/releases/tag/b5907)
   follows the [1.9.5 model-loader fix](https://github.com/advisories/GHSA-v488-xqq5-cf9f).
-  Oryn installs the command-line tool and runtime libraries.
+  Kitski installs the command-line tool and runtime libraries.
   [CVE-2026-150756](https://github.com/advisories/GHSA-wvfj-wp4h-3vf2) covers the server.
 - **PDFs:** PDFium processes documents in the tool helper, which runs with
   user permissions. Check the standalone PDFium build against upstream fixes when updating it.
-- **Local overrides:** Oryn can find an external executable in a system or
+- **Local overrides:** Kitski can find an external executable in a system or
   PATH directory when no adjacent copy exists. The package checks cover bundled files at installation time.
 
 ## Update the optional media tools
@@ -45,7 +45,7 @@ distributions independently of the local lock.
 
 ## Cutout
 
-Cutout is an open-weight model. Oryn loads three ONNX files
+Cutout is an open-weight model. Kitski loads three ONNX files
 from `vendor/ocr` on demand:
 
 | Weights | Purpose |

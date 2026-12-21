@@ -1,29 +1,29 @@
 <p align="center">
-  <img src="assets/oryn-midnight.png" width="100%" alt="Oryn, a radial launcher for Windows. The Bubble ring shows eight tools around Search, with Capture highlighted.">
+  <img src="assets/kitski-header.png" width="100%" alt="Kitski, a radial launcher for Windows. The Bubble ring shows eight tools around Search, with Capture highlighted.">
 </p>
 
-<p align="center">A native Windows launcher that puts tools around your cursor.<br>
+<p align="center">Kitski (formerly Oryn) puts Windows tools around your cursor.<br>
 Select a file for relevant actions, or start typing to find a tool.</p>
 
 <!-- github-gallery -->
 <p align="center">
-  <a href="https://github.com/bong000/Oryn/releases/latest/download/Oryn-Setup.exe"><strong>Download Oryn for Windows x64</strong></a>
+  <a href="https://github.com/bong000/Oryn/releases/latest/download/Kitski-Setup.exe"><strong>Download Kitski for Windows x64</strong></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/bong000/Oryn/releases/download/v0.4.0/Oryn-in-action.mp4">▶ Watch Oryn in action</a> (1:34, MP4, 40 MB)
+  <a href="https://github.com/bong000/Oryn/releases/download/v0.6.0/Kitski-in-action.mp4">▶ Watch Kitski in action</a> (1:34, MP4)
 </p>
 
 <!-- /github-gallery -->
 
 ## Get started
 
-1. **Install Oryn.** Open `Oryn-Setup.exe`, select **Continue**, choose optional tools and a file search option, then select **Install Oryn**. See the [setup guide](docs/setup.md) for other options.
-2. **Open the ring.** Press **Ctrl+Alt+Space** or click the Oryn icon in the system tray.
+1. **Install Kitski.** Open `Kitski-Setup.exe`, select **Continue**, choose optional tools and a file search option, then select **Install Kitski**. See the [setup guide](docs/setup.md) for other options.
+2. **Open the ring.** Press **Ctrl+Alt+Space** or click the Kitski icon in the system tray.
 3. **Start a timer.** Type `timer`, press **Enter**, set a duration, and press **Space**. Select the minimize icon to dock the clock. Hover over it to check the time left.
 
 To change or disable the shortcut, right-click the tray icon and select
-**Settings > Shortcuts > Oryn ring**.
+**Settings > Shortcuts > Kitski ring**.
 
 [Find apps and files](docs/setup.md#find-apps-and-files) by name, type, or date.
 Type `app:spotify`, `pdf:invoice`, or `screenshots from last week`.
@@ -64,11 +64,11 @@ You can also search for **Browse files**, open **Convert files**, or
 use **Smart Paste** to work with a screenshot on the clipboard.
 
 <!-- github-gallery -->
-## See Oryn in action
+## See Kitski in action
 
-![Oryn home ring and docked Music player](assets/screenshots/ring-and-music.png)
+![Kitski home ring and docked Music player](assets/screenshots/ring-and-music.png)
 
-Drag Music, Notes, or Timer to either edge of a display. Oryn remembers
+Drag Music, Notes, or Timer to either edge of a display. Kitski remembers
 the monitor and position of each tab. [Learn about edge tabs](docs/desktop.md#use-edge-tabs).
 
 <details>
@@ -94,7 +94,7 @@ In **Customize home ring**, select a slot to change its tool.
 
 | What you want to do | Guide |
 | --- | --- |
-| Install components, search commands, change shortcuts, or customize the ring | [Set up Oryn](docs/setup.md) |
+| Install components, search commands, change shortcuts, or customize the ring | [Set up Kitski](docs/setup.md) |
 | Capture a screen, record a video, draw over an app, measure pixels, or sample a color | [Capture and annotate](docs/screen.md) |
 | Copy text from an image, scan or create QR codes, or translate a selection | [Read and translate text](docs/text.md) |
 | Find a copied item, remove link trackers, reformat text, or paste an image as a file | [Use the clipboard and Smart Paste](docs/clipboard.md) |
@@ -103,7 +103,7 @@ In **Customize home ring**, select a slot to change its tool.
 | Crop images, download or trim videos, export GIFs, convert or compress media, remove a background, sign a document, or rearrange PDF pages | [Edit and convert files](docs/convert.md) |
 | Take notes, transcribe a voice memo, time a task, keep the display on, or see through a window | [Use desktop tools](docs/desktop.md) |
 | Control playback, follow Spotify, adjust app volume, or switch audio outputs | [Control music and audio](docs/audio.md) |
-| Check what Oryn saves, deletes, downloads, or sends to another service | [Understand data storage](docs/privacy.md) |
+| Check what Kitski saves, deletes, downloads, or sends to another service | [Understand data storage](docs/privacy.md) |
 
 ## Performance
 
@@ -114,24 +114,24 @@ opened in **140 ms**. Searching for the `voice notes` command took **0.23 ms**.
 [full performance results](docs/Oryn-Performance.md).
 
 [Run the benchmark on your PC](docs/Benchmarking.md) or
-[browse community results](https://github.com/bong000/Oryn/issues?q=is%3Aissue%20in%3Atitle%20%22Oryn%20Benchmark%22%20-%22Bug%22).
+[browse community results](https://github.com/bong000/Oryn/issues?q=is%3Aissue%20in%3Atitle%20%22Benchmark%22%20-%22Bug%22).
 
-To report a problem, right-click the Oryn tray icon and select **Settings > About > Report a problem**.
+To report a problem, right-click the Kitski tray icon and select **Settings > About > Report a problem**.
 You can also [open an issue on GitHub](https://github.com/bong000/Oryn/issues/new/choose).
 
 ## Privacy
 
 **Clipboard history is on by default.** Recent items stay in memory until
-you clear them or quit Oryn. To pause collection, right-click the tray icon
+you clear them or quit Kitski. To pause collection, right-click the tray icon
 and turn off **Settings > Features > Clipboard > Background clipboard history**.
 
-Oryn uses Windows data protection for starred clipboard items, saved
+Kitski uses Windows data protection for starred clipboard items, saved
 signatures, notes, and voice clips. Installed translation models run locally.
 [Review data storage and online features](docs/privacy.md).
 
 ## Project resources
 
-- [Build and test Oryn](docs/development.md)
+- [Build and test Kitski](docs/development.md)
 - [Reliability checks](docs/Reliability.md)
 - [Dependency review](docs/Dependencies.md)
 - [Native code review](docs/Native-audit.md)
@@ -145,7 +145,7 @@ follow the [security reporting instructions](SECURITY.md).
 
 ## License
 
-Oryn's application code is available under the [MIT License](LICENSE).
+Kitski's application code is available under the [MIT License](LICENSE).
 [Cutout](docs/Dependencies.md#cutout) is distributed as
 open weights, separately from the application license. Third-party
 libraries, tools, and models retain their own licenses.

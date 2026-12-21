@@ -36,7 +36,7 @@ int benchmarkSheets(HINSTANCE inst,bool quick,ostream& report){
             }
         };
         for(int n=0;n<(quick?1:3);++n){
-            Sheet v;v.create(L"Oryn Benchmark",470,268,false,0,0,true);
+            Sheet v;v.create(L"Kitski Benchmark",470,268,false,0,0,true);
             v.flow.linked=false;
             v.sig=canvas(860,280);v.marked=true;
             {Graphics g(v.sig.get());Pen pen(Color(255,33,83,132),5);
@@ -145,7 +145,7 @@ struct Results {
         while(getline(missing,line))if(!line.empty())add(line,"Skipped");
     }
     Str summary(bool specs){
-        string s="Oryn Benchmark 1.2.0\n";
+        string s="Kitski Benchmark 1.2.0\n";
         for(auto key:{"Bubble sync","Bubble sync p95","Bubble settle","Bubble busy animation gap p95","Tool opening gap max","Tool closing gap max","Signature resize draw p95","Memory after test","Idle CPU","Capture full paint","Image Cutout","OCR English","Video GIF"})
             if(values.count(key)){
                 string k=key;
@@ -158,6 +158,7 @@ struct Results {
     }
 };
 struct Window:View {
+    Glacier::Mark foxMark;
     enum Page {Welcome,Core,Extended,ResultsPage,Details,Preview,Error} page=Welcome;
     enum Action {Start=101,Extra,Cancel,Save,Share,Issue,More,Back,Prev,Next,Send,Specs,Retry};
     Results results;
@@ -217,7 +218,7 @@ struct Window:View {
         restore();
     }
     void save(){
-        wchar_t path[MAX_PATH]=L"Oryn-benchmark.txt";
+        wchar_t path[MAX_PATH]=L"Kitski-benchmark.txt";
         OPENFILENAMEW d{sizeof d};d.hwndOwner=h;d.lpstrFile=path;d.nMaxFile=MAX_PATH;d.lpstrDefExt=L"txt";
         d.lpstrFilter=L"Text report\0*.txt\0";d.Flags=OFN_OVERWRITEPROMPT|OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
         if(!GetSaveFileNameW(&d))return;
@@ -239,7 +240,7 @@ struct Window:View {
             case Share:go(Preview);break;
             case Save:save();break;
             case Send:case Issue:
-                status=Feedback::open(h,id==Send,L"Oryn Benchmark 1.2.0",id==Send?results.summary(specs):L"")?
+                status=Feedback::open(h,id==Send,L"Kitski Benchmark 1.2.0",id==Send?results.summary(specs):L"")?
                     L"Draft opened in your browser":L"Could not open GitHub. Save the report instead.";
                 break;
             }
@@ -263,8 +264,8 @@ struct Window:View {
         };
         auto primary=[&](int id,Str label,int y){btn(g,id,label,{W/2-146,y,292,44},true);};
         if(page==Welcome||page==Extended||page==Error){
-            float phase=Glacier::entranceMark(g,W,light,motion,entrance);
-            center(page==Welcome?L"Oryn Benchmark":page==Extended?L"Testing tools":L"Test interrupted",209+int((1-phase)*10),30,ink,true);
+            float phase=Glacier::entranceMark(foxMark,g,W,light,motion,entrance);
+            center(page==Welcome?L"Kitski Benchmark":page==Extended?L"Testing tools":L"Test interrupted",209+int((1-phase)*10),30,ink,true);
             if(page==Welcome){
                 center(L"Test the ring, animations, tools and Music.",261,15,muted);
                 toggle(Extra,L"Include file and media tools",315,extra);
@@ -281,7 +282,7 @@ struct Window:View {
                 primary(Retry,L"Start over",405);link(Issue,L"Report a problem",W/2-90,461,180);
             }
         }else if(page==ResultsPage){
-            Glacier::symbol(g,W,48,47,1-powf(1-entrance,3));
+            Glacier::symbol(foxMark,g,W,48,47,1-powf(1-entrance,3));
             center(L"Results",85,26,ink,true);
             center(extra?to_wstring(results.tools)+L" tool tests completed":L"Standard test complete",128,14,muted);
             int y=175;
@@ -372,7 +373,7 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR cmd,int){
             if(!fs::is_directory(home))home=reportDir;
             code=measure();
         }else if(!*cmd){
-            BenchUI::Window ui;ui.create(L"Oryn Benchmark",456,554);
+            BenchUI::Window ui;ui.create(L"Kitski Benchmark",456,554);
             ui.show();ui.go(BenchUI::Window::Welcome);ui.loop();
         }else code=1;
     }catch(...){code=2;}

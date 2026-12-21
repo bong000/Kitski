@@ -169,7 +169,7 @@ static void start(Str link){
     Options options;
     options.url=valid(link)?link:Prompt().ask(L"Media link",L"");
     require(valid(options.url),L"Enter an HTTP or HTTPS link.");
-    options.create(L"Oryn Download",Options::width,Options::height);
+    options.create(L"Kitski Download",Options::width,Options::height);
     options.loop();
     if(options.folder.empty())return;
     Temp work(options.folder);Transfer task;Path saved;

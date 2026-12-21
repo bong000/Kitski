@@ -1,6 +1,6 @@
 ---
 name: Report a problem
-about: Describe a problem with Oryn or its benchmark
+about: Describe a problem with Kitski or its benchmark
 title: "[Bug] "
 ---
 
@@ -14,5 +14,5 @@ title: "[Bug] "
 
 ## Environment
 
-Oryn version:
+Kitski version:
 Windows version and display scale:

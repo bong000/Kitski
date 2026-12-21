@@ -13,7 +13,7 @@ Bubble opened in **140 ms**. Solid used the least memory at **30 MiB**.
 | Acrylic | 8.5 | 6.2 | 133.1 | 33.0 | 33.0 |
 | Solid | 6.9 | 4.4 | 136.6 | 30.1 | 30.1 |
 
-Timing starts when Oryn receives the open request. The first frame is ready
+Timing starts when Kitski receives the open request. The first frame is ready
 when Windows synchronizes it. The ring is fully open when the animation ends.
 
 Each style ran in a separate test process at 96 DPI. The first timing column
@@ -25,4 +25,4 @@ inactive. The test sampled RAM again 65 ms after closing the ring.
 correspond to Smoked glass, Bubble, Frosted glass, Acrylic, and Solid.
 Trial 0 is the first opening. See also the [previous comparison](Previous-materials.md).
 
-[Back to the Oryn manual](../README.md)
+[Back to the Kitski manual](../README.md)

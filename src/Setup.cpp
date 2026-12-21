@@ -62,7 +62,18 @@ static void shortcut(Path root){
     ComPtr<IShellLinkW> link;ComPtr<IPersistFile> file;
     require(SUCCEEDED(CoCreateInstance(CLSID_ShellLink,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&link)))&&SUCCEEDED(link.As(&file)),L"Cannot create shortcut.");
     link->SetPath((root/L"Oryn.exe").c_str());link->SetWorkingDirectory(root.c_str());
-    require(SUCCEEDED(file->Save((folder(CSIDL_PROGRAMS)/L"Oryn.lnk").c_str(),TRUE)),L"Cannot save shortcut.");
+    require(SUCCEEDED(file->Save((folder(CSIDL_PROGRAMS)/L"Kitski.lnk").c_str(),TRUE)),L"Cannot save shortcut.");
+}
+// Keep the original install identity for upgrades and pinned shortcuts.
+static void retireOldShortcut(){
+    auto old=folder(CSIDL_PROGRAMS)/L"Oryn.lnk";
+    ComPtr<IShellLinkW> link;ComPtr<IPersistFile> file;
+    wchar_t target[MAX_PATH]={};
+    if(SUCCEEDED(CoCreateInstance(CLSID_ShellLink,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&link)))&&
+       SUCCEEDED(link.As(&file))&&SUCCEEDED(file->Load(old.c_str(),STGM_READ))&&
+       link->GetPath(target,MAX_PATH,nullptr,SLGP_RAWPATH)==S_OK&&!_wcsicmp(target,(dest/L"Oryn.exe").c_str())){
+        file.Reset();link.Reset();DeleteFileW(old.c_str());
+    }
 }
 static bool startup(){
     wchar_t val[2048]={};DWORD size=sizeof val;
@@ -242,7 +253,7 @@ static bool runningInstalledCopy(){
 }
 static void uninstall(){
     require(fs::exists(manifest())&&!_wcsicmp(dest.c_str(),(folder(CSIDL_LOCAL_APPDATA)/L"Programs"/L"Oryn").c_str()),L"Not an installed copy.");
-    require(!runningInstalledCopy(),L"Quit Oryn from its tray menu first.");
+    require(!runningInstalledCopy(),L"Quit Kitski from its tray menu first.");
     checkEntry(dest,manifest().filename());
     require(fs::file_size(manifest())<=1024*1024,L"Invalid installation manifest.");
     wistringstream input(readText(manifest()));vector<Path> files;
@@ -270,7 +281,7 @@ static void uninstall(){
     error_code ec;
     for(auto& f:files)for(Path dir=f.parent_path();!dir.empty();dir=dir.parent_path())
         if(localEntry(dest,dir)&&fs::is_directory(dest/dir,ec))fs::remove(dest/dir,ec);
-    fs::remove(dest,ec);fs::remove(folder(CSIDL_PROGRAMS)/L"Oryn.lnk",ec);
+    fs::remove(dest,ec);fs::remove(folder(CSIDL_PROGRAMS)/L"Kitski.lnk",ec);
     if(startup())RegDeleteKeyValueW(HKEY_CURRENT_USER,runKey,L"Oryn");
     RegDeleteKeyW(HKEY_CURRENT_USER,unKey);
     // The running uninstaller lives in the user's temporary directory until Windows cleans it up.
@@ -280,7 +291,7 @@ static void toggle(Graphics& g,int x,int y,bool on){
     roundBox(g,{x,y,32,18},9,on?tint:Color(255,75,78,86));SolidBrush dot(on?bg:ink);g.FillEllipse(&dot,x+(on?17:3),y+3,12,12);
 }
 struct Setup:View{
-    Pic logo;
+    Glacier::Mark logo;
     bool customizing=false,extras=false,searchStep=false;
     // SearchSource uses the same values as Settings. Off only changes the
     // file-search bit so the previous provider and app preferences survive.
@@ -412,10 +423,10 @@ struct Setup:View{
             }
         }
         checkpoint();current=-1;progress=97;
-        if(setup)require(!runningInstalledCopy(),L"Close Oryn and its tools before upgrading.");
+        if(setup)require(!runningInstalledCopy(),L"Quit Oryn or Kitski and close its tools before upgrading.");
         SetupJournal journal;
         if(setup){
-            journal.link=folder(CSIDL_PROGRAMS)/L"Oryn.lnk";
+            journal.link=folder(CSIDL_PROGRAMS)/L"Kitski.lnk";
             journal.saved=temp.root/L"previous.lnk";
             if(fs::exists(journal.link)){
                 fs::copy_file(journal.link,journal.saved);journal.hadLink=true;
@@ -434,7 +445,7 @@ struct Setup:View{
             for(int i=0;i<int(_countof(keys));++i)if(keys[i]!=original[i])
                 require(!RegSetKeyValueW(HKEY_CURRENT_USER,AppPaths::key,Keys::name(Keys::list[i].id).c_str(),
                     REG_DWORD,&keys[i],4),L"Cannot save shortcut preferences.");
-            registry(unKey,L"DisplayName",L"Oryn");registry(unKey,L"DisplayIcon",(dest/L"Oryn.exe").wstring());
+            registry(unKey,L"DisplayName",L"Kitski");registry(unKey,L"DisplayIcon",(dest/L"Oryn.exe").wstring());
             registry(unKey,L"Publisher",L"bong000");
             registry(unKey,L"DisplayVersion",OrynVersion::version(OrynVersion::current));
             registry(unKey,L"QuietUninstallString",quoted(dest/L"Oryn.Packs.exe")+L" --uninstall --silent");
@@ -446,6 +457,7 @@ struct Setup:View{
         if(start)registry(runKey,L"Oryn",quoted(dest/L"Oryn.exe")+L" --quiet");
         else if(startup())require(!RegDeleteKeyValueW(HKEY_CURRENT_USER,runKey,L"Oryn"),L"Cannot update startup.");
         },&journal,&temp);
+        if(setup)retireOldShortcut();
         // A removed pack no longer appears in the uninstall inventory. Retire
         // only its empty directories, leaving shared folders and user files.
         error_code ec;
@@ -456,7 +468,7 @@ struct Setup:View{
     ~Setup(){cancelled=true;if(job.joinable())job.join();}
     void close()override{if(working){cancelled=true;return;}View::close();}
     void welcome(Graphics& g){
-        float t=Glacier::entranceMark(g,W,light,motion,entrance);
+        float t=Glacier::entranceMark(logo,g,W,light,motion,entrance);
         const int mid=W/2;
         const bool failed=!working&&!failure.empty();
         auto center=[&](Str s,int y,int height,float size,Color color,bool strong=false){
@@ -469,7 +481,7 @@ struct Setup:View{
             text(g,label,r,15,primary?bg:hover==id?tint:muted,true,true);
         };
         int top=222+int(10*(1-t));
-        center(failed?L"Setup paused":done?L"Oryn is ready":working?L"Installing Oryn":L"Welcome to Oryn",top,48,32,ink,true);
+        center(failed?L"Setup paused":done?L"Kitski is ready":working?L"Installing Kitski":L"Welcome to Kitski",top,48,32,ink,true);
         if(working){
             int i=current.load();
             center(cancelled?L"Cancelling…":i>=0?L"Downloading "+catalog[i].title:
@@ -490,10 +502,10 @@ struct Setup:View{
             action(24,L"Back",411,true);
         }else if(done){
             bool off=keys[0]&Keys::disabled;
-            center(off?L"Open the ring from the Oryn tray icon.":L"Open the ring from anywhere.",top+57,28,16,muted);
+            center(off?L"Open the ring from the Kitski tray icon.":L"Open the ring from anywhere.",top+57,28,16,muted);
             center(off?L"Shortcut off":Keys::label(keys[0]),top+96,30,18,ink,true);
             center(off?L"Turn on this shortcut in Settings > Shortcuts.":L"Start typing to find a tool.",top+132,24,14,muted);
-            action(24,L"Open Oryn",411,true);
+            action(24,L"Open Kitski",411,true);
         }else{
             center(L"Capture your screen, take notes, and work",top+56,25,16,muted);
             center(L"with files from one ring.",top+80,25,16,muted);
@@ -573,7 +585,7 @@ struct Setup:View{
         Pen back(hover==27?tint:ink,1.8f);
         g.DrawLine(&back,39,31,32,38);g.DrawLine(&back,32,38,39,45);
         text(g,L"File search",{60,16,W-85,44},21,ink,true);
-        text(g,L"Where should Oryn look for files?",{25,68,W-50,26},15,muted);
+        text(g,L"Where should Kitski look for files?",{25,68,W-50,26},15,muted);
         bool showEverything=everythingFound||source==Everything;
         int y=112,step=showEverything?74:94;
         auto option=[&](DWORD value,LPCWSTR title,LPCWSTR description){
@@ -587,7 +599,7 @@ struct Setup:View{
             text(g,description,{57,y+35,W-84,39},14,muted,false,false,true);
             y+=step;
         };
-        option(Index,everythingRunning?L"Oryn Index":L"Oryn Index (recommended)",L"Search local NTFS drives by name, date and size. The first scan runs in the background.");
+        option(Index,everythingRunning?L"Kitski Index":L"Kitski Index (recommended)",L"Search local NTFS drives by name, date and size. The first scan runs in the background.");
         if(showEverything)option(Everything,everythingRunning?L"Everything (recommended)":L"Everything",
             everythingRunning?L"Reuse your Everything index for file names. No second index needed.":
                               L"Use Everything when running. Otherwise search personal folders.");
@@ -595,24 +607,20 @@ struct Setup:View{
         option(Off,L"Off",L"Search apps and commands only.");
         text(g,L"Change this later in Settings > Features > Search.",{25,415,W-45,25},14,muted);
         Pen rule(panel);g.DrawLine(&rule,24,H-72,W-24,H-72);
-        btn(g,24,L"Install Oryn",{W-153,H-56,130,39},true);
+        btn(g,24,L"Install Kitski",{W-153,H-56,130,39},true);
     }
     void options(Graphics& g){
-        if(!setup&&!logo){
-            HICON icon=(HICON)LoadImageW(instance,MAKEINTRESOURCEW(101),IMAGE_ICON,48,48,LR_SHARED);
-            if(icon)logo.reset(Bitmap::FromHICON(icon));
-        }
         if(setup){
             hits.emplace_back(Rect(14,17,42,42),27);
             Pen back(hover==27?tint:ink,1.8f);
             g.DrawLine(&back,39,31,32,38);g.DrawLine(&back,32,38,39,45);
-        }else if(logo)g.DrawImage(logo.get(),22,20,36,36);
-        text(g,removing?L"Remove Oryn":setup?L"Customize installation":L"Languages and components",{setup?60:69,16,W-85,44},21,ink,true);
+        }else Glacier::symbol(logo,g,80,36,38,1);
+        text(g,removing?L"Remove Kitski":setup?L"Customize installation":L"Languages and components",{setup?60:69,16,W-85,44},21,ink,true);
         Pen edge(Color(255,52,55,62));g.DrawLine(&edge,22,75,W-22,75);
         if(done||working||!failure.empty()||removing){
             int i=current.load();
             Str title=working?(cancelled?L"Cancelling…":i>=0?L"Downloading "+catalog[i].title:removing?L"Removing…":L"Installing…"):
-                !working&&!failure.empty()?failure:done?(removing?L"Oryn removed":setup?L"Oryn is ready":L"Changes saved"):L"Uninstall Oryn and its language packs? Your personal data will stay on this PC.";
+                !working&&!failure.empty()?failure:done?(removing?L"Kitski removed":setup?L"Kitski is ready":L"Changes saved"):L"Uninstall Kitski and its language packs? Your personal data will stay on this PC.";
             text(g,title,{23,102,W-46,97},16,ink,true,false,true);
             if(working){
                 text(g,to_wstring(progress.load())+L"%",{23,165,100,30},14,muted);
@@ -680,7 +688,7 @@ struct Setup:View{
             if(!failure.empty()){failure.clear();focusId=-1;if(offer<0){repaint();return;}}
             if(done){
                 if(setup&&(INT_PTR)ShellExecuteW(nullptr,L"open",(dest/L"Oryn.exe").c_str(),nullptr,nullptr,SW_SHOWNORMAL)<=32){
-                    report(L"Could not open Oryn. Try opening it from the Start menu.");
+                    report(L"Could not open Kitski. Try opening it from the Start menu.");
                     return;
                 }
                 close();return;
@@ -694,7 +702,7 @@ struct Setup:View{
             SetTimer(h,1,setup&&motion?50:120,nullptr);
             job=thread([this]{
                 CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
-                try{apply();}catch(const Str& e){failure=e;}catch(...){failure=L"Could not change files. Close Oryn and check disk space.";}
+                try{apply();}catch(const Str& e){failure=e;}catch(...){failure=L"Could not change files. Close Kitski and check disk space.";}
                 CoUninitialize();PostMessageW(h,Protocol::SetupDone,0,0);
             });
         }else if(id>=10&&id<=(setup?13:12))page=id-10;
@@ -863,7 +871,7 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR cmd,int){
                 if(string(cmd)=="--offer-speech")ui.suggest(speechPack);
                 if(string(cmd)=="--offer-gpu")ui.suggest(gpuPack);
             }
-            ui.create(removing?L"Oryn Uninstall":setup?L"Oryn Setup":ui.offer>=0?L"Oryn":L"Oryn Languages",464,removing?300:ui.offer>=0?226:528);
+            ui.create(removing?L"Kitski Uninstall":setup?L"Kitski Setup":ui.offer>=0?L"Kitski":L"Kitski Languages",464,removing?300:ui.offer>=0?226:528);
             if(setup){ui.entrance=ui.motion?0.f:1.f;ui.show();ui.enter();}
             ui.loop();
         }

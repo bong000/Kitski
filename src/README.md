@@ -1,8 +1,8 @@
 # Navigate the native code
 
-[Build Oryn](../docs/development.md)
+[Build Kitski](../docs/development.md)
 
-Start with the entry point for the process you want to change.
+Kitski keeps the Oryn executable names and installation paths for in-place upgrades.
 
 | Executable | Entry point | Responsibility |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ Start with the entry point for the process you want to change.
 | `Oryn.UI.exe` | [Tools.cpp](Tools.cpp) | Dispatches tool requests, opens editors and previews, and starts isolated Office conversion. |
 | `Oryn.OCR.exe` | [OCR.cpp](OCR.cpp) | Runs image recognition and background removal. |
 | `Oryn.Translate.exe` | [Translate.cpp](Translate.cpp) | Translates text with installed local models. |
-| `Oryn.Packs.exe` and `Oryn-Setup.exe` | [Setup.cpp](Setup.cpp) | Manage optional components and per-user installation. The installer also embeds the core payload. |
+| `Oryn.Packs.exe` and `Kitski-Setup.exe` | [Setup.cpp](Setup.cpp) | Manage optional components and per-user installation. The installer also embeds the core payload. |
 
 ## Change a command
 

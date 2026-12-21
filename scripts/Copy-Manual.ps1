@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $readme = Get-Content -LiteralPath "$root\README.md" -Encoding UTF8 -Raw
 $offline = $readme -replace '(?s)<!-- github-gallery -->.*?<!-- /github-gallery -->\r?\n(?:\r?\n)?',''
-$offline = $offline -replace '<img src="assets/oryn-midnight.png"[^>]*>', '<img src="assets/Oryn.svg" width="72" alt="Oryn">'
+$offline = $offline -replace '<img src="assets/kitski-header.png"[^>]*>', '<img src="assets/Oryn.svg" width="72" alt="Kitski">'
 if ($offline -match 'assets/screenshots/|<!-- /?github-gallery -->') {
     throw 'Check the screenshot gallery markers in README.md.'
 }

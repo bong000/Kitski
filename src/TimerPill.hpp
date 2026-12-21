@@ -341,7 +341,7 @@ static bool dock(HWND panel,const wchar_t* noteTitle=nullptr,void(*hide)()=nullp
     WNDCLASSW wc{};wc.lpfnWndProc=Pill::proc;wc.hInstance=GetModuleHandleW(nullptr);
     wc.hCursor=LoadCursor(nullptr,IDC_HAND);wc.lpszClassName=notes?L"Oryn.NotesPill":L"Oryn.TimerPill";RegisterClassW(&wc);
     HWND h=CreateWindowExW(WS_EX_LAYERED|WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW|WS_EX_TOPMOST,wc.lpszClassName,
-        notes?L"Oryn Notes":L"Oryn Timer",WS_POPUP,0,0,1,1,nullptr,nullptr,wc.hInstance,nullptr);
+        notes?L"Kitski Notes":L"Kitski Timer",WS_POPUP,0,0,1,1,nullptr,nullptr,wc.hInstance,nullptr);
     if(!h)return false;
     tab=a.release();tab->h=h;SetWindowLongPtrW(h,GWLP_USERDATA,(LONG_PTR)tab);
     tab->place();

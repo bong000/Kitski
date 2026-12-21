@@ -193,7 +193,7 @@ struct Player{
     wstring artist()const{
         if(!track.artist.empty())return track.artist;
         if(StrStrIW(track.source.c_str(),L"spotify"))return L"Spotify";
-        return track.available?L"Windows media":L"Oryn Music";
+        return track.available?L"Windows media":L"Kitski Music";
     }
     void card(){
         float x=right?128:22,cx=right?66:294;
@@ -458,7 +458,7 @@ struct Player{
             if(visualizer.enabled&&track.playing&&visualizer.tap&&!visualizer.tap->connected)
                 AppendMenuW(menu,MF_GRAYED,0,L"Using decorative bars");
             bool startMusic=pref(L"StartMusic",0)!=0;
-            AppendMenuW(menu,startMusic?MF_CHECKED:0,3,L"Start Music with Oryn");
+            AppendMenuW(menu,startMusic?MF_CHECKED:0,3,L"Start Music with Kitski");
             AppendMenuW(menu,feed->spotify?MF_CHECKED:0,1,L"Prefer Spotify");
             AppendMenuW(menu,0,4,L"Close player");
             SetForegroundWindow(h);
@@ -564,7 +564,7 @@ static int test(HINSTANCE inst){
     drain(300);mem("baseline");
     {
         Player a;if(!a.p.init())return 2;
-        a.right=false;a.album();a.track.title=L"After the Rain";a.track.artist=L"Oryn Sessions";a.track.length=225;
+        a.right=false;a.album();a.track.title=L"After the Rain";a.track.artist=L"Kitski Sessions";a.track.length=225;
         a.track.pos=93;a.track.playing=a.track.next=a.track.previous=a.track.toggle=true;
         a.track.stamp=GetTickCount64();a.loading=false;
         for(int i=0;i<4;i++){
@@ -661,7 +661,7 @@ static void musicPlayer(bool tucked){
     if(!a->p.init()){delete a;return;}
     a->visualizer.enabled=pref(L"ReactiveBars",0)!=0;
     a->feed=std::make_shared<Feed>();a->feed->spotify=pref(L"PreferSpotify",0)!=0;
-    HWND hwnd=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_LAYERED|WS_EX_TOPMOST,cls,L"Oryn Music",WS_POPUP,0,0,1,1,nullptr,nullptr,wc.hInstance,nullptr);
+    HWND hwnd=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_LAYERED|WS_EX_TOPMOST,cls,L"Kitski Music",WS_POPUP,0,0,1,1,nullptr,nullptr,wc.hInstance,nullptr);
     if(!hwnd){delete a;return;}
     a->h=a->feed->hwnd=hwnd;SetWindowLongPtrW(hwnd,GWLP_USERDATA,(LONG_PTR)a);
     if(a->autoHide)SetTimer(hwnd,5,200,nullptr);

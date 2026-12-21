@@ -86,7 +86,7 @@ struct Book {
             data+=pages[i];data+=L'\0';}
         DATA_BLOB input{DWORD(data.size()*2),(BYTE*)data.data()},sealed{};
         auto salt=domain();
-        BOOL encrypted=CryptProtectData(&input,L"Oryn Notes",&salt,nullptr,nullptr,CRYPTPROTECT_UI_FORBIDDEN,&sealed);
+        BOOL encrypted=CryptProtectData(&input,L"Kitski Notes",&salt,nullptr,nullptr,CRYPTPROTECT_UI_FORBIDDEN,&sealed);
         SecureZeroMemory(data.data(),input.cbData);
         if(!encrypted)return false;
         bool ok=sealed.cbData<=limit&&!RegSetKeyValueW(HKEY_CURRENT_USER,key,L"Book",REG_BINARY,sealed.pbData,sealed.cbData);
@@ -616,7 +616,7 @@ static void open(const wstring& clip={}){
     auto work=mi.rcWork;
     WNDCLASSW cls{};cls.lpfnWndProc=Editor::proc;cls.lpszClassName=L"Oryn.Notes";
     cls.hInstance=GetModuleHandleW(nullptr);cls.hCursor=LoadCursor(nullptr,IDC_ARROW);cls.hIcon=orbitIcon();RegisterClassW(&cls);
-    HWND h=CreateWindowExW(WS_EX_TOOLWINDOW,cls.lpszClassName,L"Oryn Notes",WS_POPUP|WS_THICKFRAME|WS_CLIPCHILDREN,
+    HWND h=CreateWindowExW(WS_EX_TOOLWINDOW,cls.lpszClassName,L"Kitski Notes",WS_POPUP|WS_THICKFRAME|WS_CLIPCHILDREN,
         (work.left+work.right-a->p.side)/2,(work.top+work.bottom-a->p.rows)/2,a->p.side,a->p.rows,nullptr,nullptr,cls.hInstance,a.get());
     if(!h)return;
     a->flow.read();if(!a->placement.restore(h,monitorDpi,326,236))a->flow.place(h);

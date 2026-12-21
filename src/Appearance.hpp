@@ -504,7 +504,7 @@ static void settingsWindow(int section){
     DWORD style=AppearancePanel::style;
     RECT r{0,0,MulDiv(p->w+p->rail,dpi,96),MulDiv(p->h,dpi,96)};
     int width=r.right-r.left,height=r.bottom-r.top;
-    HWND hwnd=CreateWindowExW(WS_EX_APPWINDOW,cls,L"Oryn Settings",style,(work.left+work.right-width)/2,(work.top+work.bottom-height)/2,width,height,nullptr,nullptr,wc.hInstance,p);
+    HWND hwnd=CreateWindowExW(WS_EX_APPWINDOW,cls,L"Kitski Settings",style,(work.left+work.right-width)/2,(work.top+work.bottom-height)/2,width,height,nullptr,nullptr,wc.hInstance,p);
     if(!hwnd){delete p;return;}
     p->owned=true;
     p->acrylic=Flow::material(hwnd,p->prefs);

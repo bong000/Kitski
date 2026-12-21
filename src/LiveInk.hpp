@@ -871,7 +871,7 @@ struct Lecture:ToolView {
         bitmap=CreateDIBSection(layer,&bi,DIB_RGB_COLORS,&pixels,nullptr,0);require(overlay&&layer&&bitmap,L"Couldn't create the annotation layer.");
         old=(HBITMAP)SelectObject(layer,bitmap);require(old!=nullptr,L"Annotation surface unavailable.");
         POINT p;GetCursorPos(&p);MONITORINFO mi={sizeof mi};GetMonitorInfoW(MonitorFromPoint(p,MONITOR_DEFAULTTONEAREST),&mi);
-        create(L"Oryn Live Ink",barWidth,barHeight,true,(mi.rcWork.left+mi.rcWork.right-barWidth)/2,mi.rcWork.top+20);
+        create(L"Kitski Live Ink",barWidth,barHeight,true,(mi.rcWork.left+mi.rcWork.right-barWidth)/2,mi.rcWork.top+20);
         SetWindowLongPtrW(h,GWLP_HWNDPARENT,(LONG_PTR)overlay);
         SetWindowDisplayAffinity(h,0x11);
 

@@ -110,7 +110,7 @@ void bindKey(UINT vk){
     invalidate();
 }
 static constexpr LPCWSTR musicKeys[]={L"StartMusic",L"HideFullscreen",L"ShowSongPreview",L"ReactiveBars",L"PreferSpotify"};
-static constexpr LPCWSTR searchSources[]={L"Oryn Index",L"Everything",L"Personal folders"};
+static constexpr LPCWSTR searchSources[]={L"Kitski Index",L"Everything",L"Personal folders"};
 static constexpr LPCWSTR engines[]={L"Automatic",L"Microsoft Office",L"LibreOffice"};
 void toggleMusic(int i){
     HWND h=FindWindowW(Music::cls,nullptr);
@@ -229,7 +229,7 @@ void settingsAction(int id){
         break;}
     case 240:if(Updates::latest<=Updates::current){Updates::check(host);break;}open(L"https://github.com/bong000/Oryn/releases/latest");break;
     case 241:open(L"https://github.com/bong000/Oryn/blob/main/docs/Benchmarking.md");break;
-    case 242:if(!Feedback::open(window,false,L"Oryn"))note(L"Could not open GitHub.");break;
+    case 242:if(!Feedback::open(window,false,L"Kitski"))note(L"Could not open GitHub.");break;
     case 243:open(L"https://github.com/bong000/Oryn#readme");break;
     case 244:open(L"https://github.com/bong000/Oryn");break;
     }
@@ -302,11 +302,11 @@ void drawSettings(ColorF fg,ColorF muted,ColorF accent){
         top+=spacing;fill(RectF(41,top-1,831,top),fg,.08f);
     };
     if(page==General){
-        row(201,L"Launch at sign-in",L"Start Oryn in the system tray when you sign in to Windows.",atLogin);
+        row(201,L"Launch at sign-in",L"Start Kitski in the system tray when you sign in to Windows.",atLogin);
         row(202,L"Base currency",L"Convert prices in Smart Capture to this currency.",-1,currency);
         row(206,L"Document converter",L"Automatic uses Microsoft Office first, then LibreOffice.",-1,engines[std::clamp(office,0,2)],true);
         row(207,L"Hardware acceleration",gpuSpeech?L"Use the GPU for OCR, Cutout and transcription.":L"Choose a mode for OCR and Cutout or add GPU speech support.",-1,accelerationModes[acceleration],true);
-        row(203,L"Browser ring",L"Show page and link actions when you open Oryn in a browser.",browserRingEnabled);
+        row(203,L"Browser ring",L"Show page and link actions when you open Kitski in a browser.",browserRingEnabled);
         row(204,L"Translate on Arabic selection",L"Offer translation when you select Arabic text.",selectionHints);
         row(205,L"Alt while dragging",L"Hold Alt while dragging files to open the ring.",!paused);
     }
@@ -333,16 +333,16 @@ void drawSettings(ColorF fg,ColorF muted,ColorF accent){
         }
         top=119;
         if(group==0){
-            row(210,L"Background clipboard history",L"Collect copied text and images while Oryn is running.",History::enabled);
+            row(210,L"Background clipboard history",L"Collect copied text and images while Kitski is running.",History::enabled);
             row(211,L"Auto-clean links",L"Remove tracking parameters when you copy a link.",History::autoClean.load());
             row(213,L"Open clipboard",L"Review, search and pin copied items.");
             row(212,L"Clear clipboard history",L"Remove unpinned items from this session.");
         }else if(group==1){
-            LPCWSTR labels[]={L"Start Music with Oryn",L"Hide during full screen",L"Expand on song change",L"Audio-reactive bars",L"Prefer Spotify"};
+            LPCWSTR labels[]={L"Start Music with Kitski",L"Hide during full screen",L"Expand on song change",L"Audio-reactive bars",L"Prefer Spotify"};
             for(int i=0;i<5;i++)row(1400+i,labels[i],L"",musicValues[i]);
             row(214,L"Open Music",L"");
         }else if(group==2){
-            row(216,L"Restore Notes at startup",L"Show the edge tab if Notes was open when you quit Oryn.",restoreNotes);
+            row(216,L"Restore Notes at startup",L"Show the edge tab if Notes was open when you quit Kitski.",restoreNotes);
             row(215,L"Open Notes",L"Edit notes or record a voice note.");
             row(232,L"Offline transcription",L"Manage the speech model for voice notes.");
         }else if(group==3){
@@ -359,7 +359,7 @@ void drawSettings(ColorF fg,ColorF muted,ColorF accent){
                 L"Use Everything when running, or search personal folders.":L"Search your Desktop, Downloads, Documents and media.",
                 -1,searchSources[SearchUsage::source],true);
             row(254,L"Rank by usage",L"Move frequently used apps and actions higher in search.",SearchUsage::enabled(SearchUsage::ranking));
-            row(256,L"Remember files",L"Keep the last 32 opens and exports in Oryn. Turn off to clear.",FileActivity::enabled());
+            row(256,L"Remember files",L"Keep the last 32 opens and exports in Kitski. Turn off to clear.",FileActivity::enabled());
             row(255,L"Reset ranking",L"Clear local app and action counts.");
         }
     }
@@ -369,14 +369,14 @@ void drawSettings(ColorF fg,ColorF muted,ColorF accent){
         row(232,L"Media and speech",L"Manage yt-dlp, FFmpeg, offline transcription and GPU speech.");
     }
     if(page==About){
-        text(L"Oryn  "+Updates::version(Updates::current),40,82,300,accent);top=104;
+        text(L"Kitski  "+Updates::version(Updates::current),40,82,300,accent);top=104;
         bool available=Updates::latest>Updates::current;
-        auto status=available?L"Oryn "+Updates::version(Updates::latest)+L" is available":
+        auto status=available?L"Kitski "+Updates::version(Updates::latest)+L" is available":
             Updates::busy?L"Checking GitHub…":Updates::failed?L"Couldn’t reach GitHub. Select to retry.":
             Updates::latest?L"You’re up to date":L"Check GitHub for a newer release.";
         row(240,available?L"View update":L"Check for updates",status.c_str());
         row(245,L"Automatic update checks",L"Check once a day. You choose when to install.",Updates::enabled);
-        row(241,L"Benchmark",L"Download Oryn Benchmark and compare results.");
+        row(241,L"Benchmark",L"Download Kitski Benchmark and compare results.");
         row(242,L"Report a problem",L"Review a draft on GitHub before you submit it.");
         row(243,L"User manual",L"");
         row(244,L"Source code",L"MIT License");

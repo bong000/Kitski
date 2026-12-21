@@ -25,7 +25,7 @@ try {
             '-lruntimeobject -lcrypt32 -ldwrite -ld2d1 -lgdiplus -lmfplay -lmfplat -lmfuuid -lwindowscodecs -lbcrypt -lcomctl32 -lcomdlg32 -ldwmapi -lole32 -loleaut32 -luuid -lshlwapi -lshell32 -lgdi32 -luser32 -lpsapi -lwinmm -ladvapi32' -split ' ')
         g++ -std=c++17 -Os -Isrc -Itests -c tests/Benchmark.cpp -o checks/bench/engine.o
         if ($LASTEXITCODE) {throw 'Cannot compile ring tests'}
-        g++ -Isrc -Itests -std=c++17 -Os -s -mwindows -static -o checks/Oryn.Benchmark.exe tests/BenchmarkUI.cpp checks/bench/engine.o @links
+        g++ -Isrc -Itests -std=c++17 -Os -s -mwindows -static -o checks/Kitski.Benchmark.exe tests/BenchmarkUI.cpp checks/bench/engine.o @links
         if ($LASTEXITCODE) {throw 'Cannot compile benchmark'}
         if ($CheckView) {
             g++ -Isrc -Itests -std=c++17 -Os -s -static -o checks/bench/TestView.exe tests/BenchmarkViewTest.cpp checks/bench/engine.o @links
@@ -59,7 +59,7 @@ try {
         $options=@('--run',$name,"$folder/report.txt")
         if ($Quick) {$options+='--quick'}
         Write-Host "Testing $name"
-        Invoke-OrynProbe .\checks\Oryn.Benchmark.exe $options 150
+        Invoke-OrynProbe .\checks\Kitski.Benchmark.exe $options 150
         Get-Content "$folder/report.txt" | Where-Object {$_ -match '^Bubble.*sync,|^Recovered:'}
         if ($Tools) {
             Invoke-OrynProbe .\checks\ToolBench.exe @($name) 360

@@ -9,7 +9,7 @@ static void exercise(){
     require(localEntry(dest,L"docs/manual.md")&&!localEntry(dest,L"../other")&&
         !localEntry(dest,L"dir/../file")&&!localEntry(dest,L"file:stream")&&
         !localEntry(dest,L"C:/other")&&!localEntry(dest,L"bad. /file"),L"Installation path checks");
-    auto link=folder(CSIDL_PROGRAMS)/L"Oryn.lnk";
+    auto link=folder(CSIDL_PROGRAMS)/L"Kitski.lnk";
     require(!fs::exists(dest)&&!fs::exists(link),L"Expected a fresh profile.");
     fs::create_directories(link.parent_path());
     auto bin=testProfile/L"mock-bin";fs::create_directories(bin);
@@ -29,6 +29,11 @@ static void exercise(){
     Bitmap image(first.W,first.H,PixelFormat32bppPARGB);
     Graphics graphics(&image);
     auto render=[&]{first.hits.clear();first.draw(graphics);};
+    {
+        auto shot=canvas(first.W,first.H);Graphics g(shot.get());
+        g.Clear(bg);g.SetSmoothingMode(SmoothingModeAntiAlias);first.entrance=1;first.draw(g);
+        savePic(shot,L"checks/KitskiWelcome.png");
+    }
     detected.W=first.W;detected.H=first.H;detected.searchStep=true;
     detected.everythingRunning=true;detected.readSearch();
     detected.draw(graphics);
@@ -86,7 +91,7 @@ static void exercise(){
     savePic(preview,L"checks/SetupSearch.png");
     first.apply();
     first.done=true;render();
-    require(first.hit(232,430)==24&&first.hits.size()==1,L"Open Oryn action");
+    require(first.hit(232,430)==24&&first.hits.size()==1,L"Open Kitski action");
     require(startup()&&fs::exists(link)&&fs::exists(manifest()),L"First install failed.");
     for(auto file:{L"cutout12.onnx",L"cutout-detail.onnx",L"cutout-select.onnx"})
         require(fs::is_regular_file(dest/L"ocr"/file),L"Missing Cutout model");
@@ -125,10 +130,12 @@ static void exercise(){
     fs::create_directories(dest/L"accel");
     writeText(dest/L"accel/onnxruntime.dll",L"old runtime");
     writeText(manifest(),readText(manifest())+L"accel/onnxruntime.dll\n");
+    auto legacy=link.parent_path()/L"Oryn.lnk";fs::rename(link,legacy);
     Setup upgrade;upgrade.init();require(upgrade.keys[0]==first.keys[0],L"Lost shortcut.");
     require(upgrade.choice==Setup::Index,L"Index preference not saved");
     upgrade.disabled=9;upgrade.choice=Setup::Off;
     upgrade.start=false;upgrade.apply();
+    require(fs::exists(link)&&!fs::exists(legacy),L"Start menu migration");
     require(!fs::exists(dest/L"accel/onnxruntime.dll"),L"Duplicate runtime after upgrade");
     if(havePack){
         require(installed(gpu),L"GPU pack lost on upgrade");
@@ -155,7 +162,7 @@ static void exercise(){
         require(!RegGetValueW(HKEY_CURRENT_USER,unKey,name,RRF_RT_REG_SZ,nullptr,buf,&n),L"Missing uninstall metadata");
         return Str(buf);
     };
-    require(value(L"Publisher")==L"bong000"&&value(L"DisplayVersion")==OrynVersion::version(OrynVersion::current)&&
+    require(value(L"DisplayName")==L"Kitski"&&value(L"Publisher")==L"bong000"&&value(L"DisplayVersion")==OrynVersion::version(OrynVersion::current)&&
         value(L"QuietUninstallString")==quoted(self)+L" --uninstall --silent",L"Wrong uninstall metadata");
     writeText(exe,L"old");
     require(!unattended("--silent")&&fs::file_size(exe)==size,L"Silent upgrade");

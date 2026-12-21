@@ -18,7 +18,7 @@ static Pic freeze(int x,int y,int w,int h){
 static Str hexColor(Color c){wchar_t value[12];swprintf(value,12,L"#%02X%02X%02X",c.GetR(),c.GetG(),c.GetB());return value;}
 static void exportPNG(HWND parent,Pic p){
     wchar_t name[MAX_PATH];SYSTEMTIME t;GetLocalTime(&t);
-    swprintf(name,MAX_PATH,L"Oryn %04d-%02d-%02d %02d-%02d-%02d.png",t.wYear,t.wMonth,t.wDay,t.wHour,t.wMinute,t.wSecond);
+    swprintf(name,MAX_PATH,L"Kitski %04d-%02d-%02d %02d-%02d-%02d.png",t.wYear,t.wMonth,t.wDay,t.wHour,t.wMinute,t.wSecond);
     OPENFILENAMEW d{sizeof d};d.hwndOwner=parent;d.lpstrFile=name;d.nMaxFile=MAX_PATH;d.lpstrFilter=L"PNG image\0*.png\0\0";d.lpstrDefExt=L"png";
     d.Flags=OFN_OVERWRITEPROMPT|OFN_NOCHANGEDIR|OFN_PATHMUSTEXIST;
     if(GetSaveFileNameW(&d)){savePic(p,Path(name));FileActivity::remember(FileActivity::Screen,name);}
@@ -54,7 +54,7 @@ struct Pin:View{
     }
     void start(Pic image,int x,int y,bool exact=false){
         pic=image;double s=exact?1.:min({1.,950./pic->GetWidth(),680./pic->GetHeight()});
-        create(L"Oryn Pin",max(1,int(pic->GetWidth()*s)),max(1,int(pic->GetHeight()*s)),true,x,y);loop();
+        create(L"Kitski Pin",max(1,int(pic->GetWidth()*s)),max(1,int(pic->GetHeight()*s)),true,x,y);loop();
     }
 };
 static void pinHere(Pic pic){
@@ -410,12 +410,12 @@ struct Prompt:ToolView{
     }
     Str ask(Str title,Str initial,bool lines=false){
         label=title;multiline=lines;opaqueEditor=true;
-        create(L"Oryn",440,lines?174:84);
+        create(L"Kitski",440,lines?174:84);
         DWORD style=WS_CHILD|WS_VISIBLE|(lines?ES_MULTILINE|ES_AUTOVSCROLL|ES_WANTRETURN:ES_AUTOHSCROLL);
         edit=CreateWindowW(L"EDIT",initial.c_str(),style,px(18),px(header+(lines?49:38)),
             px(W-(lines?36:84)),px(lines?108:22),h,nullptr,instance,nullptr);
         require(edit!=nullptr,L"Could not open the input field.");
-        SetWindowTextW(h,(L"Oryn "+label).c_str());
+        SetWindowTextW(h,(L"Kitski "+label).c_str());
         editFont=CreateFontW(-px(16),0,0,0,FW_NORMAL,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
         if(editFont)SendMessageW(edit,WM_SETFONT,(WPARAM)editFont,TRUE);
         SendMessageW(edit,EM_SETMARGINS,EC_LEFTMARGIN|EC_RIGHTMARGIN,0);
@@ -506,7 +506,7 @@ struct Picker:DesktopView{
         DwmFlush();ox=GetSystemMetrics(SM_XVIRTUALSCREEN);oy=GetSystemMetrics(SM_YVIRTUALSCREEN);
         W=GetSystemMetrics(SM_CXVIRTUALSCREEN);H=GetSystemMetrics(SM_CYVIRTUALSCREEN);
         POINT p;GetCursorPos(&p);mouse={p.x-ox,p.y-oy};locate();desktop=freeze(ox,oy,W,H);
-        create(L"Oryn Colour",W,H,true,ox,oy);loop();
+        create(L"Kitski Colour",W,H,true,ox,oy);loop();
     }
 };
 struct Capture:DesktopView{
@@ -805,7 +805,7 @@ struct Capture:DesktopView{
         POINT p;GetCursorPos(&p);mouse={p.x-ox,p.y-oy};locate();
         EnumWindows(collect,(LPARAM)this);
         desktop=freeze(ox,oy,W,H);
-        create(L"Oryn Capture",W,H,true,ox,oy);loop();desktop.reset();
+        create(L"Kitski Capture",W,H,true,ox,oy);loop();desktop.reset();
         if(pin)Pin().start(result,region.X+ox,region.Y+oy);
     }
 };

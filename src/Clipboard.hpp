@@ -88,7 +88,7 @@ static vector<BYTE> protect(vector<BYTE> bytes,bool encode,bool signature=false,
     DATA_BLOB input{DWORD(bytes.size()),bytes.data()},output{};
     const char* purpose=shelfLinks?"Oryn.Shelf.v1":signature?"Oryn.Signature.v1":"Oryn.Favourites.v1";
     DATA_BLOB salt{DWORD(strlen(purpose)),(BYTE*)purpose};
-    BOOL ok=encode?CryptProtectData(&input,shelfLinks?L"Oryn shelf":signature?L"Oryn signature":L"Oryn favourites",&salt,nullptr,nullptr,CRYPTPROTECT_UI_FORBIDDEN,&output):
+    BOOL ok=encode?CryptProtectData(&input,shelfLinks?L"Kitski shelf":signature?L"Kitski signature":L"Kitski favourites",&salt,nullptr,nullptr,CRYPTPROTECT_UI_FORBIDDEN,&output):
         CryptUnprotectData(&input,nullptr,&salt,nullptr,nullptr,CRYPTPROTECT_UI_FORBIDDEN,&output);
     if(!ok&&!encode&&!shelfLinks)ok=CryptUnprotectData(&input,nullptr,nullptr,nullptr,nullptr,CRYPTPROTECT_UI_FORBIDDEN,&output);
     if(encode)SecureZeroMemory(bytes.data(),bytes.size());
@@ -328,7 +328,7 @@ struct Clips:ToolView{
     void openPanel(){
         fadeIn=true;
         placement.autoHeight=true;
-        create(L"Oryn Clipboard",478,preferredHeight(),false,0,0,true,L"Window.Clipboard",380,192);
+        create(L"Kitski Clipboard",478,preferredHeight(),false,0,0,true,L"Window.Clipboard",380,192);
         DragAcceptFiles(h,TRUE);
     }
     void start(){

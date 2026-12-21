@@ -15,7 +15,7 @@ static DATA_BLOB domain(){
 static bool seal(std::ostream& stream,BYTE* buffer,unsigned count){
     DATA_BLOB src{count,buffer};Block b;
     auto salt=domain();
-    if(!CryptProtectData(&src,L"Oryn voice",&salt,nullptr,nullptr,CRYPTPROTECT_UI_FORBIDDEN,&b.blob))return false;
+    if(!CryptProtectData(&src,L"Kitski voice",&salt,nullptr,nullptr,CRYPTPROTECT_UI_FORBIDDEN,&b.blob))return false;
     stream.write((char*)&b.blob.cbData,4);
     return bool(stream.write((char*)b.blob.pbData,b.blob.cbData));
 }

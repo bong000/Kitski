@@ -46,7 +46,7 @@ struct QRCard:ToolView{
     }
     void click(int id)override{if(id==1)copyPic(h,image);if(id==2)exportPNG(h,image);if(id==3){close();pinHere(image);}}
     LRESULT message(UINT m,WPARAM w,LPARAM l)override{track(m,l,w);return View::message(m,w,l);}
-    void start(const Str& data){image=Vision::qr(data);int n=image->GetWidth();create(L"Oryn QR",n,n+48);loop();}
+    void start(const Str& data){image=Vision::qr(data);int n=image->GetWidth();create(L"Kitski QR",n,n+48);loop();}
 };
 static Items droppedFiles(HDROP drop){
     Items paths;
@@ -222,7 +222,7 @@ struct OnlineTarget:ToolView{
         }
         return View::message(m,w,l);
     }
-    int choose(){filter();create(L"Oryn Google Translate",360,380);loop();return selected;}
+    int choose(){filter();create(L"Kitski Google Translate",360,380);loop();return selected;}
 };
 static bool translateOnline(const Str& input,int target){
     require(!input.empty(),L"No text recognized.");

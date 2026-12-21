@@ -6,11 +6,11 @@
 2. Open the ring and select **Convert**. Without a selection, search for
    **Convert files** and choose the files. You can also type a conversion,
    such as `png to jpg` or `extract audio`.
-3. Choose a format. Oryn shows formats shared by the selection and skips
+3. Choose a format. Kitski shows formats shared by the selection and skips
    this step when only one applies. Scroll over a row or use its arrows to
    see more formats. Use the arrow keys and **Enter** to choose a format.
 4. Review the preview. Use the arrows to move between results.
-5. Press **Ctrl+S** to save all copies beside the original files. Oryn adds a
+5. Press **Ctrl+S** to save all copies beside the original files. Kitski adds a
    label and, if necessary, a number to each name. Press **Ctrl+C** to copy a
    displayed image or extracted text, or **Esc** to discard unsaved results.
 
@@ -30,24 +30,24 @@
 
 Right-click the tray icon and select **Settings > General > Document converter**.
 **Automatic** uses Word, Excel, or PowerPoint when the corresponding app
-is installed. Otherwise, Oryn uses LibreOffice. Select a specific app to
+is installed. Otherwise, Kitski uses LibreOffice. Select a specific app to
 override this choice. **Download LibreOffice** opens the official download page.
 
 For spreadsheet exports to CSV, TSV, or JSON, enter a worksheet number
-starting at 1 or enter **all** to create a file per sheet. Oryn includes the
+starting at 1 or enter **all** to create a file per sheet. Kitski includes the
 worksheet name in each filename. Use the same
 numbering for slides when you choose PNG or JPG.
 
 For JSON output, use a unique header for each column and the same number
 of fields in each row. To import JSON, use an array of flat objects.
-Oryn reads tables up to 16 MB and 500,000 cells. XLSX exports from text
+Kitski reads tables up to 16 MB and 500,000 cells. XLSX exports from text
 store cells as text to preserve values such as leading zeros.
 
 ## Conversion requirements
 
 Media conversions, WebP, and AVIF use FFmpeg. Select **Install** when prompted or make
 `ffmpeg` and `ffprobe` available on `PATH`. HEIC support depends on installed
-decoders. Oryn renders SVG files with resvg and reads PDFs on demand with PDFium.
+decoders. Kitski renders SVG files with resvg and reads PDFs on demand with PDFium.
 Each input PDF must be smaller than 4 GiB.
 
 If an export times out, check Office for a password request or another prompt. Embed linked images and other external resources in DOCX, XLSX, and PPTX files before exporting. You can keep ordinary hyperlinks.
@@ -60,15 +60,15 @@ If an export times out, check Office for a password request or another prompt. E
 4. Save the copies. For a clipboard screenshot, choose **Copy image**,
    **Paste image**, or **Save PNG**.
 
-Oryn skips files already under the target. Compression produces JPEG for image
-files, MP4 for videos, and MP3 for audio. Oryn scales clipboard screenshots down when the PNG exceeds the target.
+Kitski skips files already under the target. Compression produces JPEG for image
+files, MP4 for videos, and MP3 for audio. Kitski scales clipboard screenshots down when the PNG exceeds the target.
 
 If compression fails, try a larger target. To preserve the compressed file
 size, save the file and send it as an attachment.
 
 ## Edit an image
 
-Select one image and choose **Edit image**, or search for it in Oryn.
+Select one image and choose **Edit image**, or search for it in Kitski.
 Click the dimensions to enter a new width, then press Enter. Use **R** to
 rotate, **M** to mirror, and **G** to toggle grayscale.
 
@@ -110,7 +110,7 @@ the checkerboard before you copy the result or save a transparent PNG.
 
 For a plain background, select the wand and click the background in the original.
 The wand removes matching colours across the image, including enclosed areas.
-If Oryn suggests a background colour, click its swatch to try it. Select
+If Kitski suggests a background colour, click its swatch to try it. Select
 **Restore automatic cutout** to undo the colour key.
 
 Select **Brush** or press **B** to paint directly on the preview. Use **Erase**
@@ -171,7 +171,7 @@ or **Ctrl+Y** or **Ctrl+Shift+Z** to redo it. You can also undo **Clear**.
 **Restore saved signature** reloads the saved version. The trash icon deletes it.
 **Copy** puts a transparent image on the Windows clipboard.
 
-Oryn embeds your handwritten signature as an image.
+Kitski embeds your handwritten signature as an image.
 
 ## Crop an image or trim a video
 
@@ -193,7 +193,7 @@ Oryn embeds your handwritten signature as an image.
 6. Press **Enter** to review the result. Save a copy or copy the image to
    the clipboard. The original stays unchanged.
 
-Oryn exports PNG images and MP4 videos. Video editing requires the optional
+Kitski exports PNG images and MP4 videos. Video editing requires the optional
 FFmpeg tools. Edit one video at a time. For a batch of images, the first
 image sets the crop as a proportion of each image's width and height.
 
@@ -217,7 +217,7 @@ For a single operation, search for a command by name.
 
 1. Select a video and choose **Convert > GIF**, or select **GIF** after recording.
 2. Drag the width and frame rate sliders. Scroll over a slider for small changes.
-   The default is 720 px at 12 fps. Oryn keeps the aspect ratio and limits the
+   The default is 720 px at 12 fps. Kitski keeps the aspect ratio and limits the
    width to the original video size.
 3. Select the eye icon or press **Enter** to see the encoded size and first frame.
 4. Adjust the settings and preview again, or press **Ctrl+S** to save.
@@ -232,8 +232,8 @@ For a single operation, search for a command by name.
 4. Choose **Auto** for the available video format or **MP4** for MP4 video.
    For music, choose **MP3**, **M4A**, **Opus**, or **WAV** to save audio only.
 5. For video, select **Best**, **1080p**, or **720p**. Available qualities depend on the source.
-6. Select the folder icon or press **Enter** and confirm the destination. Oryn opens the saved file's location in File Explorer.
+6. Select the folder icon or press **Enter** and confirm the destination. Kitski opens the saved file's location in File Explorer.
 
-Oryn can also use an existing `yt-dlp.exe` on your PATH.
+Kitski can also use an existing `yt-dlp.exe` on your PATH.
 
-[Back to the Oryn manual](../README.md)
+[Back to the Kitski manual](../README.md)

@@ -1,6 +1,12 @@
-# What's new in Oryn
+# What's new in Kitski
 
-[Download the latest installer](https://github.com/bong000/Oryn/releases/latest/download/Oryn-Setup.exe)
+[Download the latest installer](https://github.com/bong000/Oryn/releases/latest/download/Kitski-Setup.exe)
+
+## 0.6.0
+
+Oryn is now **Kitski**. Look for the blue fox in Start and the system tray.
+Quit Oryn and run the Kitski installer to upgrade in place. Your shortcuts,
+notes, settings, and downloaded language packs carry over.
 
 ## 0.5.1
 

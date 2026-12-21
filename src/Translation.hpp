@@ -504,7 +504,7 @@ struct Translation:ToolView{
         require(!shot||!source.body.empty(),L"No text recognized.");
         original=std::move(source);target=previous;image=shot;x=left;y=top;
         preferred=pair=defaultPair(false);
-        create(L"Oryn Translate",442,356,false,0,0,true,L"Window.Translate",414,298);
+        create(L"Kitski Translate",442,356,false,0,0,true,L"Window.Translate",414,298);
         editor();
         if(image){
             RECT r;GetWindowRect(h,&r);MONITORINFO mi{sizeof mi};GetMonitorInfoW(MonitorFromPoint({x,y},MONITOR_DEFAULTTONEAREST),&mi);

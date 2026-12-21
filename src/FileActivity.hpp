@@ -64,7 +64,7 @@ static void remember(Event event,const std::wstring& path){
     Item item{event,DWORD(time(nullptr)),{}};wcscpy(item.path,path.c_str());
     list.insert(list.begin(),item);if(list.size()>32)list.resize(32);
     DATA_BLOB data{DWORD(list.size()*sizeof(Item)),(BYTE*)list.data()},sealed{};
-    if(CryptProtectData(&data,L"Oryn recent files",nullptr,nullptr,nullptr,CRYPTPROTECT_UI_FORBIDDEN,&sealed)){
+    if(CryptProtectData(&data,L"Kitski recent files",nullptr,nullptr,nullptr,CRYPTPROTECT_UI_FORBIDDEN,&sealed)){
         if(enabled())RegSetKeyValueW(HKEY_CURRENT_USER,key,L"FileActivity",REG_BINARY,sealed.pbData,sealed.cbData);
         LocalFree(sealed.pbData);
     }

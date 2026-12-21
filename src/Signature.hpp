@@ -122,7 +122,7 @@ struct SignPad:ToolView{
     }
     void start(Items selected={}){
         targets=std::move(selected);restore(localData()/L"signature.dat");
-        create(L"Oryn Signature",470,268,false,0,0,true,L"Window.SignPad",470,298);loop();
+        create(L"Kitski Signature",470,268,false,0,0,true,L"Window.SignPad",470,298);loop();
     }
     void draw(Graphics& g)override{
         Str status=noteFailure?L"Signature unavailable":saved&&!dirty&&marked?L"Saved signature":marked?L"New signature":L"Draw a signature";
@@ -274,7 +274,7 @@ struct Placement:ToolView{
     }
     bool placePage(Pic rendered,Pic image){
         sig=image;preview=rendered;
-        create(L"Oryn Sign",740,620,false,0,0,true,L"Window.Sign",480,310);
+        create(L"Kitski Sign",740,620,false,0,0,true,L"Window.Sign",480,310);
         loop();return ok;
     }
     bool place(Path file,Pic image){
@@ -282,7 +282,7 @@ struct Placement:ToolView{
         if(matchesType(file)==L"PDF"){doc=make_unique<PDF::Doc>(file);spot.page=doc->count()-1;preview=doc->render(spot.page,1400);}
         else preview=load(file);
         RECT r{};SystemParametersInfoW(SPI_GETWORKAREA,0,&r,0);
-        create(L"Oryn Sign  |  "+file.filename().wstring(),min(800L,r.right-r.left-36),min(786L,r.bottom-r.top-60),false,0,0,true,L"Window.Sign",480,310);
+        create(L"Kitski Sign  |  "+file.filename().wstring(),min(800L,r.right-r.left-36),min(786L,r.bottom-r.top-60),false,0,0,true,L"Window.Sign",480,310);
         loop();return ok;
     }
 };

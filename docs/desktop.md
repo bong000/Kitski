@@ -7,15 +7,15 @@ another tab on the same edge to line them up. After you drop a tab, it stays col
 away and hover again. Hover to see the remaining time, track title, or note title.
 Select the tab to open the tool.
 
-Oryn remembers the monitor, edge, and position of each tab separately.
-If the available height changes, Oryn adjusts the position proportionally.
-If a monitor is disconnected, Oryn uses another display without replacing
+Kitski remembers the monitor, edge, and position of each tab separately.
+If the available height changes, Kitski adjusts the position proportionally.
+If a monitor is disconnected, Kitski uses another display without replacing
 the saved location. Drag the tab to save a new location.
 
 ## Take notes
 
 Open **Notes** at the top of the default ring, search for `notes`, or select
-**Settings > Features > Notes > Open Notes**. Start typing. Oryn saves your changes locally
+**Settings > Features > Notes > Open Notes**. Start typing. Kitski saves your changes locally
 and uses the first nonblank line as the tab title.
 
 | Task | Action |
@@ -23,10 +23,10 @@ and uses the first nonblank line as the tab title.
 | Create a tab | Select **+** or press **Ctrl+N** or **Ctrl+T**. |
 | Rename a note | Click the title or the active tab, or press **F2**. Press **Enter** to save or **Esc** to cancel. Clear the title to use the first line again. |
 | Switch tabs | Select a title, scroll over the tabs, or press **Ctrl+Tab** or **Ctrl+Shift+Tab**. **Ctrl+Page Down** and **Ctrl+Page Up** also work. |
-| Save immediately | Press **Ctrl+S**. If Oryn reports **Not saved**, keep the note open and copy your text elsewhere before troubleshooting. |
+| Save immediately | Press **Ctrl+S**. If Kitski reports **Not saved**, keep the note open and copy your text elsewhere before troubleshooting. |
 | Dock Notes | Select the minus button or press **Esc**. Hover over the edge tab to preview the title. Select it to edit. |
 | Keep Notes visible | Right-click the title bar and select **Always on top**. |
-| Move the tab | Drag it to the left or right edge of the screen. Oryn restores the docked tab at startup. |
+| Move the tab | Drag it to the left or right edge of the screen. Kitski restores the docked tab at startup. |
 | Hide Notes | Close the editor, or right-click the tab and select **Hide pill**. Your notes remain saved. |
 | Delete a note | Select the trash icon and confirm. Deleting a note also deletes its recording. |
 
@@ -46,7 +46,7 @@ and confirm. To keep an existing clip and record another, create a new note.
 ## Set a timer
 
 Type `timer 5m` or `remind me in 20 minutes to stretch` in Search and press
-**Enter**. Oryn starts the countdown at the edge of the screen.
+**Enter**. Kitski starts the countdown at the edge of the screen.
 
 To set a duration in the timer window:
 
@@ -62,7 +62,7 @@ the minimize icon or press **Esc**. The small clock shows progress around its
 rim. Hover to see the remaining time. Drag the clock to either edge.
 
 Select the clock to reopen the timer. Right-click for start, pause, resume,
-restart, or hide options, depending on its state. The close icon stops the countdown. Quitting Oryn stops the timer and saves
+restart, or hide options, depending on its state. The close icon stops the countdown. Quitting Kitski stops the timer and saves
 its duration and position.
 
 ## Set an alarm
@@ -80,14 +80,14 @@ Hover over the bell to see the alarm time and label. When the pill
 expands, select the snooze icon for five more minutes or the check mark
 to dismiss. Dismissing a repeating alarm schedules the next occurrence.
 
-Oryn supports one active timer or alarm at a time. It restores scheduled
-alarms on startup. Keep Oryn running and your PC awake for an on-time alert.
+Kitski supports one active timer or alarm at a time. It restores scheduled
+alarms on startup. Keep Kitski running and your PC awake for an on-time alert.
 
 ## Keep the display awake
 
 Search for **Stay awake**.
-Oryn asks Windows to keep the display and computer awake during inactivity.
-Search for **Allow sleep**, toggle the tray option again, or quit Oryn to
+Kitski asks Windows to keep the display and computer awake during inactivity.
+Search for **Allow sleep**, toggle the tray option again, or quit Kitski to
 return to normal power settings.
 
 ## See through a window with Peek
@@ -106,4 +106,4 @@ For hands-free use, enable **Pin Peek** and use **Ctrl+Alt+O** to toggle it.
 If a window stays faded, select **Restore Peek** in the tray menu. Protected
 windows and some windows with custom rendering might not support Peek.
 
-[Back to the Oryn manual](../README.md)
+[Back to the Kitski manual](../README.md)

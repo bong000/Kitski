@@ -32,7 +32,7 @@ static Path binary(const Str& name){
     const Str file=name+L".exe";
     if(name==L"ffmpeg"||name==L"ffprobe")
         throw Str(Components::media);
-    throw Str(L"Cannot find ")+file+L". Install it on PATH or place it beside Oryn.";
+    throw Str(L"Cannot find ")+file+L". Install it on PATH or place it beside Kitski.";
 }
 static int run(const Str& program,const Args& args,Path output={},Path dir={},DWORD timeout=0){
     checkpoint();auto exe=binary(program);Str cmd=quote(exe);

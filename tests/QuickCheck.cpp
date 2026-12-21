@@ -107,6 +107,9 @@ int main(int argc,char** argv){
     if(Updates::parse(L"https://github.com/bong000/Oryn/releases/tag/v0.10.0")!=10000||
        Updates::parse(L"https://github.com/bong000/Oryn/releases/tag/v1.0.0-rc1")||
        Updates::parse(L"https://github.com/bong000/Oryn/releases/tag/benchmark-v1.1.0"))return 102;
+    if(Updates::releaseTag(R"({"tag_name": "v0.6.0"})")!=6000||
+       Updates::releaseTag(R"({"tag_name":"v0.6.0-beta"})")||
+       Updates::releaseTag(R"({"tag_name":"v0.6.0)") )return 190;
     Updates::latest=Updates::current+1;
     HMENU withUpdate=TrayMenu::build();
     bool hasUpdate=GetMenuState(withUpdate,Updates::show,MF_BYCOMMAND)!=UINT(-1);

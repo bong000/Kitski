@@ -36,14 +36,14 @@ int main(int argc,char** argv){
  if(argc==2&&!strcmp(argv[1],"--live")){
     auto tray=FindWindowW(L"Oryn.Native.Tray",nullptr),wheel=FindWindowW(L"Oryn.Ring",nullptr);
     auto prev=GetForegroundWindow();
-    if(tray&&wheel&&!IsWindowVisible(wheel)&&!FindWindowW(nullptr,L"Oryn Convert")&&SetForegroundWindow(desktop)){
+    if(tray&&wheel&&!IsWindowVisible(wheel)&&!FindWindowW(nullptr,L"Kitski Convert")&&SetForegroundWindow(desktop)){
         DWORD pid=0;GetWindowThreadProcessId(tray,&pid);AllowSetForegroundWindow(pid);
         Sleep(80);
         if(desktopSource(GetForegroundWindow())){
             SendMessageW(tray,WM_HOTKEY,1,0);
             if(IsWindowVisible(wheel))PostMessageW(wheel,WM_KEYDOWN,'1',0);
             HWND panel=nullptr;
-            for(int i=0;i<100&&!panel;i++){Sleep(50);panel=FindWindowW(L"Oryn.Studio",L"Oryn Convert");}
+            for(int i=0;i<100&&!panel;i++){Sleep(50);panel=FindWindowW(L"Oryn.Studio",L"Kitski Convert");}
             printf("Immediate Convert: %s\n",panel?"format panel opened":"not found");
             if(panel)PostMessageW(panel,WM_CLOSE,0,0);else ok=false;
         }else ok=false;

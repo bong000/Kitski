@@ -1,27 +1,29 @@
-# Set up Oryn
+# Set up Kitski
 
-## Install Oryn
+## Install Kitski
 
-1. If Oryn is running, quit it from the tray menu.
-2. Run `Oryn-Setup.exe`.
+**Upgrading from Oryn?** Quit Oryn and run the Kitski installer. Your settings, notes, and downloaded packs carry over. Open **Kitski** from Start after setup.
+
+1. If Kitski is running, quit it from the tray menu.
+2. Run `Kitski-Setup.exe`.
 3. Select **Continue**. To choose recognition models, translation languages,
    or shortcuts first, select **Customize installation**.
 4. On **Tools and startup**, choose any extras and select **Continue**.
    Setup checks for yt-dlp and the FFmpeg tools in the app folder and on
    your PATH. You can skip all downloads and add tools when prompted.
-5. Choose a [file search option](#find-apps-and-files) and select **Install Oryn**.
-   Setup selects **Oryn Index** for local NTFS drives. If Everything is running,
+5. Choose a [file search option](#find-apps-and-files) and select **Install Kitski**.
+   Setup selects **Kitski Index** for local NTFS drives. If Everything is running,
    setup selects **Everything** instead and reuses its index for file names.
    You can also search only your personal folders or turn file search off.
-6. Select **Open Oryn**. Press **Ctrl+Alt+Space** or click the tray icon to open the ring.
+6. Select **Open Kitski**. Press **Ctrl+Alt+Space** or click the tray icon to open the ring.
    New installs enable only the ring shortcut. Upgrades keep your saved shortcuts.
 
-Setup installs Oryn for your account in `%LOCALAPPDATA%\Programs\Oryn` and
+Setup installs Kitski for your account in `%LOCALAPPDATA%\Programs\Oryn` and
 adds a Start menu shortcut. To start the app when you sign in to Windows,
 select **Tools and startup > Launch at sign-in** during setup.
 
 For a portable installation, keep the executables, libraries, `ocr`, and
-`licenses` together. Quit any running copy of Oryn, then open `Oryn.exe` in
+`licenses` together. Quit any running copy of Kitski, then open `Oryn.exe` in
 that folder.
 
 | Optional tool | What it does |
@@ -33,16 +35,16 @@ that folder.
 
 ## Install without prompts
 
-Close Oryn and its tools before upgrading. Run `Oryn-Setup.exe --silent` to install for the current Windows user. New installs use Everything if running, otherwise Oryn Index. Upgrades keep existing preferences and optional packs. Silent setup skips extra downloads and leaves Oryn closed. Open Oryn from Start.
+Close Kitski and its tools before upgrading. Run `Kitski-Setup.exe --silent` to install for the current Windows user. New installs use Everything if running, otherwise Kitski Index. Upgrades keep existing preferences and optional packs. Silent setup skips extra downloads and leaves Kitski closed. Open Kitski from Start.
 
-To remove the app from PowerShell, quit Oryn and run `& "$env:LOCALAPPDATA\Programs\Oryn\Oryn.Packs.exe" --uninstall --silent`. Oryn keeps your personal data.
+To remove the app from PowerShell, quit Kitski and run `& "$env:LOCALAPPDATA\Programs\Oryn\Oryn.Packs.exe" --uninstall --silent`. Kitski keeps your personal data.
 
 ## Open Settings
 
 Right-click the tray icon and select **Settings**, or type **settings** in the ring.
-Press **Ctrl+Tab** to move between sections. Select the sidebar icon or press **Ctrl+B** to show or hide section names. Oryn remembers the sidebar layout and the window position when you move Settings.
+Press **Ctrl+Tab** to move between sections. Select the sidebar icon or press **Ctrl+B** to show or hide section names. Kitski remembers the sidebar layout and the window position when you move Settings.
 
-Oryn checks GitHub once a day and sends a silent Windows notification for each new version. Click the notification or select **Update available** in the tray menu. Choose **View update**, then download and run the installer to update Oryn in place. To check manually or turn off daily checks and notifications, go to **Settings > About**.
+Kitski checks GitHub once a day and sends a silent Windows notification for each new version. Click the notification or select **Update available** in the tray menu. Choose **View update**, then download and run the installer to update Kitski in place. To check manually or turn off daily checks and notifications, go to **Settings > About**.
 
 | Section | What you can change |
 | --- | --- |
@@ -81,7 +83,7 @@ Click the tray icon or use the ring shortcut. The default home ring starts with
   use the arrow keys and press **Enter**.
 - Start typing to search. To browse all commands, select the center
   magnifying glass, scroll over it, or press **Ctrl+K**.
-- Try `grab words`, `png to jpg`, or `extract audio`. Oryn ranks actions
+- Try `grab words`, `png to jpg`, or `extract audio`. Kitski ranks actions
   for the current selection.
 - Use **Up**, **Down**, **Tab**, **Shift+Tab**, or the scroll wheel to
   move through results. Press **Enter** to run a command.
@@ -97,19 +99,19 @@ In a browser, use the [browser ring](files.md#save-a-page-or-selection) to save 
 
 ## Find apps and files
 
-Open the ring and type a name. Matching Oryn tools appear first, followed
+Open the ring and type a name. Matching Kitski tools appear first, followed
 by installed apps and files. For example, type `music` to open Music player.
 Use `app:visual studio` to search installed
 apps or `file:trip budget` to search file and folder names. File search
 starts after two characters.
 
 Press **Enter** to launch an app, open a folder, or open a supported document.
-Press **Ctrl+Enter** on a file or folder to show it in Explorer. Oryn shows
+Press **Ctrl+Enter** on a file or folder to show it in Explorer. Kitski shows
 scripts, executables, shortcuts, and unfamiliar file types in Explorer by default.
 
 Use a prefix to narrow a search, or describe what you remember:
 
-| Try | What Oryn looks for |
+| Try | What Kitski looks for |
 | --- | --- |
 | `pdf:assignment`, `image:sunset`, `video:lecture` | Names that match the selected file type |
 | `recordings from today` | Recordings created today |
@@ -121,7 +123,7 @@ Use a prefix to narrow a search, or describe what you remember:
 | `files larger than 500 MB` | Files over 500 million bytes |
 | `recent downloads except images` | Recently added downloads, excluding image formats |
 
-Oryn identifies recordings by date, file name, and folders such as OBS and
+Kitski identifies recordings by date, file name, and folders such as OBS and
 Captures. Add `just` to prioritize recordings from the last 15 minutes.
 
 Select a file with the arrow keys. Press **Space** for Quick Look or **Tab**
@@ -129,24 +131,24 @@ for actions such as **Compress**, **Convert**, **Rename**, or **Add to Shelf**.
 You can also right-click a result. **Esc** returns to the same result.
 Press **Shift+Space** to preview the first result while typing.
 
-To find files you opened or saved through Oryn, turn on **Remember files**
+To find files you opened or saved through Kitski, turn on **Remember files**
 in **Settings > Features > Search**. Search for `recent files`,
 `converted files`, or `compressed files`. Turn off **Remember files** to clear the list.
 
 Choose a source in **Settings > Features > Search > Search source**:
 
-- **Oryn Index** searches names on local fixed NTFS drives. The first scan
-  runs in the background and can take several minutes. Oryn skips system
+- **Kitski Index** searches names on local fixed NTFS drives. The first scan
+  runs in the background and can take several minutes. Kitski skips system
   entries, inaccessible folders, and reparse points such as directory links.
   It uses the NTFS change journal to refresh changed folders when you search.
-  If the journal no longer covers the last scan, Oryn rebuilds the snapshot.
+  If the journal no longer covers the last scan, Kitski rebuilds the snapshot.
 - **Everything** uses [Everything](https://www.voidtools.com/) for name
   searches if it is running. Descriptive filters use personal folders in this mode.
 - **Personal folders** searches your local Desktop, Downloads, Documents,
   Pictures, Music, and Videos. This temporary index covers up to 65,536
   entries and skips hidden folders and some development folders.
 
-Oryn searches personal folders on drives whose index is still being built. Switching
+Kitski searches personal folders on drives whose index is still being built. Switching
 sources leaves the Everything app and its startup preferences unchanged.
 
 Open **Settings > Features > Search** to choose sources or reset ranking.
@@ -196,7 +198,7 @@ Check the names, locations, file count and size, then choose **Move to Bin**.
 Folders move with all their contents, including files excluded from the map.
 Press **Esc** to cancel. Storage refreshes after the operation.
 
-Oryn blocks drive roots, folders directly under a drive root, core Windows
+Kitski blocks drive roots, folders directly under a drive root, core Windows
 and application directories, and user folders such as Desktop and Downloads.
 You can select individual items inside Desktop and Downloads. If a selection
 includes a protected location, remove it from the selection and try again.
@@ -204,7 +206,7 @@ includes a protected location, remove it from the selection and try again.
 Storage shows the space files occupy on disk and counts hard links once
 within the selected location. Hover over a file to see both sizes when
 its file size differs significantly from its space on disk.
-Storage uses Oryn Index and recent NTFS changes.
+Storage uses Kitski Index and recent NTFS changes.
 If the index is off or unavailable, Storage scans the selected location.
 Press **F5** to bypass cached folder totals or close Storage to stop a scan.
 Storage works on fixed NTFS drives and skips system entries, junctions,
@@ -218,7 +220,7 @@ The number row and numeric keypad both start Search.
 
 Click the answer or press **Enter** to copy the number and close Search.
 Press **Ctrl+C** to copy and keep Search open. Type `ans` to use the last
-copied result in another calculation. Oryn remembers it until you quit.
+copied result in another calculation. Kitski remembers it until you quit.
 
 | Try | Result |
 | --- | --- |
@@ -260,18 +262,18 @@ Enter a currency name, country, symbol, or code. For example,
 `50 dollars to Japan` and `$50 to JPY` both convert US dollars to yen.
 If several currencies match a name such as `rupees`, select a country.
 
-Oryn uses [European Central Bank reference rates](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html)
+Kitski uses [European Central Bank reference rates](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html)
 for supported pairs and [Frankfurter](https://frankfurter.dev/) for other
 currencies. The date below the answer shows
 the older of the two rates when the dates differ.
 
-Oryn downloads each rate table on first use and refreshes it on demand
+Kitski downloads each rate table on first use and refreshes it on demand
 after 24 hours. Your expression stays on your PC. Offline conversions
 use the last saved table.
 
 To change your base currency, search for **Base currency** or open
 **Settings > General > Base currency** from the tray. Enter a currency name or
-code such as `PKR`. Oryn starts with the currency from your Windows
+code such as `PKR`. Kitski starts with the currency from your Windows
 region. Type a price such as `GBP 25` in Search or select it with
 [Smart Capture](screen.md#use-smart-capture) to convert it.
 
@@ -282,7 +284,7 @@ region. Type a price such as `GBP 25` in Search or select it with
 3. To swap two tools, drag one onto the other. Selecting an already assigned
    tool also swaps the slots. Select **Reset** to restore the eight defaults.
 
-Oryn saves changes to your home ring immediately. File actions
+Kitski saves changes to your home ring immediately. File actions
 depend on your selection. Search stays in the center.
 
 In the editor, press **1** through **8** to select a slot, **Tab** to switch
@@ -305,7 +307,7 @@ to turn it on or off. If another app uses the combination, choose a different on
 | **Ctrl+Alt+T** | Translate a selection, type or paste text, paste a screenshot, or capture a region. |
 | **Ctrl+Alt+V** | Open Smart Paste. |
 | **Ctrl+Alt+J** | Compress a clipboard image or file. |
-| **Ctrl+Alt+R** | Stop recording. Oryn reads this setting when recording starts. |
+| **Ctrl+Alt+R** | Stop recording. Kitski reads this setting when recording starts. |
 | **Ctrl+Alt+M** | Open the audio mixer. |
 | **Alt+Q** | Hold to use Peek. |
 | **Ctrl+Alt+O** | Pin or restore Peek. |
@@ -321,7 +323,7 @@ Select **Settings > Appearance** or search for `appearance`.
 | Setting | Effect |
 | --- | --- |
 | Material | Choose Bubble (default), Smoked glass, Frosted glass, Acrylic, or Solid. Bubble magnifies the background under the ring. |
-| Transparency | Drag the slider. Oryn saves the value when you release it. The default is 33%. |
+| Transparency | Drag the slider. Kitski saves the value when you release it. The default is 33%. |
 | Accent | Select a preset or the rainbow swatch. Use the spectrum and brightness control or enter six hexadecimal digits, such as `#4CA6FF`. Press **Enter** to save or **Esc** to cancel. |
 | Adaptive contrast | Limits transparency evenly across the ring and adjusts the accent for readability. |
 | Follow system appearance | Uses the Windows light or dark app theme. |
@@ -338,7 +340,7 @@ Windows contrast and transparency settings take priority.
 Drag a tool's top strip to move it. Drag an edge or corner to resize Notes,
 Clipboard, Shelf, Translate, Quick Look, recording previews, Compare, Cutout,
 Crop, Edit Image, Edit Video, the PDF editor, Sign, or Storage.
-Oryn remembers the size and position you choose for each tool.
+Kitski remembers the size and position you choose for each tool.
 Clipboard and Shelf adjust their height to fit the list until you resize them vertically.
 
 ## Hardware acceleration
@@ -349,21 +351,21 @@ in the same menu or choose **GPU acceleration for speech** during setup.
 The optional download is about 14 MiB. Install **Offline transcription** as well.
 To remove the GPU pack, choose **Manage GPU speech pack**, turn it off and apply the changes.
 
-| Mode | When Oryn uses the GPU |
+| Mode | When Kitski uses the GPU |
 | --- | --- |
 | Automatic | Cutout batches of at least 6 images, OCR batches of at least 8 images or pages, and recordings of at least 30 seconds. |
 | CPU only | Run these models on the CPU. |
 | Prefer GPU | Try the GPU for small jobs too. |
 
 The first transcription can take longer while the graphics driver prepares shaders.
-Oryn retries on the CPU if a GPU job fails. Offline translation and interactive
+Kitski retries on the CPU if a GPU job fails. Offline translation and interactive
 subject selection use the CPU. Video encoding has its own hardware selection.
 
-## Update or remove Oryn
+## Update or remove Kitski
 
-Quit Oryn from the tray before you install a new version or remove the app.
+Quit Kitski from the tray before you install a new version or remove the app.
 To uninstall it, open Windows **Settings > Apps > Installed apps**, find
-**Oryn**, and select **Uninstall**. Windows keeps your
+**Kitski**, and select **Uninstall**. Windows keeps your
 [saved settings and personal data](privacy.md).
 
-[Back to the Oryn manual](../README.md)
+[Back to the Kitski manual](../README.md)

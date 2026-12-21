@@ -411,6 +411,6 @@ struct ImageEditor:ToolView{
     }
     void start(const Path& path){
         filename=path.filename().wstring();prepare(load(path,true));
-        create(L"Oryn Edit image",720,494,false,0,0,true,L"Window.Image",700,340);loop();
+        create(L"Kitski Edit image",720,494,false,0,0,true,L"Window.Image",700,340);loop();
     }
 };

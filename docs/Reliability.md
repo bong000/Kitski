@@ -19,7 +19,7 @@ six pairs used normal scheduling. The next eight ran on one logical processor.
 Scheduling changed which build drew the ring and player faster. The timings
 include offscreen drawing and the graphics flush.
 
-After restart with Music enabled, Oryn used 41.90 MiB of RAM and 13.98 MiB of
+After restart with Music enabled, Kitski used 41.90 MiB of RAM and 13.98 MiB of
 private commit.
 
 ## Regression tests
@@ -37,7 +37,7 @@ private commit.
 
 ## Understand shutdown behavior
 
-Oryn waits briefly for the music provider during shutdown. If the provider
+Kitski waits briefly for the music provider during shutdown. If the provider
 doesn't respond, the worker keeps its data alive until the request finishes. Child processes inherit only the streams and handles they
 need. Transcription prepares decrypted audio on a lower-priority worker and
 checks for cancellation between encrypted blocks.
@@ -45,4 +45,4 @@ checks for cancellation between encrypted blocks.
 See [data storage](privacy.md) for clipboard retention, Windows user
 protection, and temporary files.
 
-[Back to the Oryn manual](../README.md)
+[Back to the Kitski manual](../README.md)

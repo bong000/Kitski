@@ -287,7 +287,7 @@ static void open(){
     bool restorePanel=pill&&!IsRectEmpty(&lastPanel)&&MonitorFromRect(&lastPanel,MONITOR_DEFAULTTONULL)==mon;
     LONG x=restorePanel?std::clamp(lastPanel.left,work.left,std::max(work.left,work.right-w)):(work.left+work.right-w)/2;
     LONG y=restorePanel?std::clamp(lastPanel.top,work.top,std::max(work.top,work.bottom-h)):(work.top+work.bottom-h)/2;
-    HWND hwnd=CreateWindowExW(WS_EX_LAYERED|WS_EX_TOOLWINDOW,wc.lpszClassName,L"Oryn Timer",style,x,y,w,h,nullptr,nullptr,wc.hInstance,a);
+    HWND hwnd=CreateWindowExW(WS_EX_LAYERED|WS_EX_TOOLWINDOW,wc.lpszClassName,L"Kitski Timer",style,x,y,w,h,nullptr,nullptr,wc.hInstance,a);
     if(!hwnd){delete a;return;}
     a->owned=true;if(alarm.mode)a->selected=0;
     BOOL dark=TRUE;DwmSetWindowAttribute(hwnd,20,&dark,sizeof dark);

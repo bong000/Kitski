@@ -251,7 +251,7 @@ static int show(HMENU menu,HWND owner,POINT pt,int anchorHeight=0,int initial=0)
     auto a=mi.rcWork;
     WNDCLASSW wc{};wc.hInstance=GetModuleHandleW(nullptr);wc.lpszClassName=L"Oryn.Menu";
     wc.lpfnWndProc=Popup::proc;wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);RegisterClassW(&wc);
-    p.h=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_TOPMOST,wc.lpszClassName,L"Oryn",WS_POPUP,pt.x,pt.y,1,1,owner,nullptr,wc.hInstance,&p);
+    p.h=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_TOPMOST,wc.lpszClassName,L"Kitski",WS_POPUP,pt.x,pt.y,1,1,owner,nullptr,wc.hInstance,&p);
     if(!p.h)return native();
     p.scale=GetDpiForWindow(p.h)/96.f;
     int margin=p.px(5);

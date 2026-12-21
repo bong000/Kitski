@@ -654,7 +654,7 @@ struct View {
                 LPCWSTR placementKey=nullptr,int minW=400,int minH=200){
         placement.key=placementKey;minimumWidth=minW;minimumHeight=minH;
         W=width;H=height;header=popup?0:30;sizable=resizable;
-        sheet=!popup||title==L"Oryn Live Ink"||title==L"Oryn Recording";
+        sheet=!popup||title==L"Kitski Live Ink"||title==L"Kitski Recording";
         if(sheet)flow.read();
         WNDCLASSW c={};c.hInstance=instance;c.lpszClassName=L"Oryn.Studio";c.lpfnWndProc=proc;c.hCursor=LoadCursor(nullptr,IDC_ARROW);c.style=CS_DBLCLKS;
         c.hIcon=LoadIconW(instance,MAKEINTRESOURCEW(101));

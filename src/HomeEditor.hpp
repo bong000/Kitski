@@ -7,7 +7,7 @@ void editor(bool enable){
     page=enable?HomePage:Look;editing=enable;hot=focusId=grab=-1;
     update(false);
     if(window){
-        SetWindowTextW(window,L"Oryn Settings");
+        SetWindowTextW(window,L"Kitski Settings");
         invalidate();
     }
 }

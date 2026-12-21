@@ -24,7 +24,7 @@ struct Transfer:View{
         exception_ptr error;
         auto work=async(launch::async,[&]{try{task();}catch(...){error=current_exception();}complete=true;});
         if(work.wait_for(chrono::milliseconds(80))!=future_status::ready){
-            create(L"Oryn",346,116);
+            create(L"Kitski",346,116);
             if(SetTimer(h,72,65,nullptr))loop();
             if(!complete){stop=true;cancelled=true;}
         }

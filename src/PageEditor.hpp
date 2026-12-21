@@ -373,6 +373,6 @@ struct PageEditor:ToolView{
         if(entry==L"Rotate")for(auto& p:pages)p.selected=true;
         if(entry==L"Split"||entry==L"Searchable"||entry==L"Text"||entry==L"PNG"||entry==L"JPG")job.pdfMode=entry;
         if(entry==L"CompressPDF"||entry==L"Compress")job.pdfMode=L"Compress";
-        create(L"Oryn PDF",824,536,false,0,0,true,L"Window.PDF",532,350);DragAcceptFiles(h,TRUE);loop();collectThumb();return accepted;
+        create(L"Kitski PDF",824,536,false,0,0,true,L"Window.PDF",532,350);DragAcceptFiles(h,TRUE);loop();collectThumb();return accepted;
     }
 };

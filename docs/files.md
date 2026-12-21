@@ -34,7 +34,7 @@ If your browser doesn't share the address or selected text, paste it when prompt
 Open **Shelf** on the ring. The shelf holds file references and up to 256 web links.
 Double-click a document or select it and press **Enter** to open it in its default app.
 Right-click a file to preview it, show it in File Explorer, copy it, or remove it from the shelf.
-Oryn shows executable files and shortcuts in File Explorer.
+Kitski shows executable files and shortcuts in File Explorer.
 Hover over a link to preview its domain, title, and path. Double-click to open it,
 drag it into another app, or use its copy button for a clean link.
 
@@ -70,9 +70,9 @@ You can also find these actions in Search:
 
 | Action | What you get |
 | --- | --- |
-| Scan document | A grayscale PDF for each photo. Oryn finds the edges of the page, corrects perspective, and evens out shadows. Photograph the whole sheet against a darker surface. |
-| Searchable PDF | A PDF copy with an invisible text layer on scanned pages. Open the copy and press **Ctrl+F** to find a word. Oryn skips pages that already contain text. |
-| Batch OCR | One text file from the selected images and PDFs, in selection order. Oryn reads existing PDF text directly and recognizes scanned pages locally. |
+| Scan document | A grayscale PDF for each photo. Kitski finds the edges of the page, corrects perspective, and evens out shadows. Photograph the whole sheet against a darker surface. |
+| Searchable PDF | A PDF copy with an invisible text layer on scanned pages. Open the copy and press **Ctrl+F** to find a word. Kitski skips pages that already contain text. |
+| Batch OCR | One text file from the selected images and PDFs, in selection order. Kitski reads existing PDF text directly and recognizes scanned pages locally. |
 | Extract table | Tab-separated cells you can [paste into a spreadsheet](screen.md#paste-a-table-into-a-spreadsheet). |
 
 For a searchable copy of a photo, run **Scan document**, save the PDF,
@@ -82,7 +82,7 @@ then select it and run **Searchable PDF**.
 
 1. Select one or more files, then search for **Rename files**.
 2. Edit each proposed name directly. Press **Tab** to move to the next row.
-   Oryn keeps extensions separate.
+   Kitski keeps extensions separate.
 3. For a batch, enter a pattern. For example, `Coast-{n}` produces
    `Coast-01.png`, `Coast-02.png`, and so on for PNG files. Use `{name}` for the
    original name and `{date}` for a date. You can also find and replace text
@@ -109,7 +109,7 @@ For a single folder, enter its new name in the rename prompt.
 | **Paste as file** | Save clipboard text or an image in the selected folder. |
 
 For long copies, the progress window shows the amount copied. Select
-**Cancel** to stop. Oryn stages the batch before putting copies in their final
+**Cancel** to stop. Kitski stages the batch before putting copies in their final
 locations. Choose a destination outside the source tree. Use File Explorer for
 folders that contain links or junctions.
 
@@ -121,4 +121,4 @@ folders that contain links or junctions.
   whitespace. Both parse the JSON first and accept files up to 32 MiB.
 - For clipboard text, use [Smart Paste](clipboard.md).
 
-[Back to the Oryn manual](../README.md)
+[Back to the Kitski manual](../README.md)

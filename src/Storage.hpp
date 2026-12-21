@@ -751,7 +751,7 @@ struct MapView:ToolView {
         n=4;RegGetValueW(HKEY_CURRENT_USER,Appearance::key,L"SearchDisabled",RRF_RT_REG_DWORD,nullptr,&disabled,&n);
         if(status||source>2)source=(disabled&4)?2:0;
         req.useIndex=!source&&!(disabled&2);
-        create(L"Oryn Storage",960,592,false,0,0,true,L"Window.Storage",750,480);reload();loop();
+        create(L"Kitski Storage",960,592,false,0,0,true,L"Window.Storage",750,480);reload();loop();
     }
 };
 }

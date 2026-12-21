@@ -5,7 +5,7 @@ constexpr DWORD disabled=1u<<24;
 constexpr DWORD chord(UINT vk,UINT mods=MOD_ALT|MOD_CONTROL){return vk|(mods<<8);}
 struct Entry {int id;LPCWSTR title;DWORD initial,value=0;bool active=false;};
 static Entry list[]={
-    {Protocol::Ring,L"Oryn ring",chord(VK_SPACE)},{Protocol::Peek,L"Peek  (hold)",chord('Q',MOD_ALT)|disabled},
+    {Protocol::Ring,L"Kitski ring",chord(VK_SPACE)},{Protocol::Peek,L"Peek  (hold)",chord('Q',MOD_ALT)|disabled},
     {Protocol::Mixer,L"Audio mixer",chord('M')|disabled},{Protocol::Capture,L"Capture",chord('X')},
     {Protocol::LiveInk,L"Live Ink",chord('A')},{Protocol::Shelf,L"File shelf",chord('S')},{Protocol::Look,L"Quick Look",chord('Q')},
     {Protocol::Translate,L"Translate",chord('T')},{Protocol::Smart,L"Smart Paste",chord('V')},{Protocol::Compress,L"Compress",chord('J')},

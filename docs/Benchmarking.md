@@ -1,15 +1,15 @@
-# Benchmark Oryn
+# Benchmark Kitski
 
-[Download Oryn Benchmark for Windows x64](https://github.com/bong000/Oryn/releases/download/benchmark-v1.1.1/Oryn.Benchmark.exe)
+[Download Kitski Benchmark for Windows x64](https://github.com/bong000/Oryn/releases/download/v0.6.0/Kitski.Benchmark.exe)
 
-1. Open **Oryn.Benchmark.exe**. The standard test runs without installing Oryn.
+1. Open **Kitski.Benchmark.exe**. The standard test runs without installing Kitski.
 2. Optional: Turn on **Include file and media tools** to test up to 65 more operations.
 3. Select **Start benchmark**. Keep the window visible. Press **Esc** to stop.
 4. Select **View details** to browse the results or **Save report** to export them.
 
 The standard test takes about a minute. It uses a test background, sample text
 and synthetic audio. The extended test creates temporary images, video and audio.
-It uses PDFium and offline models from Oryn's default installation folder and
+It uses PDFium and offline models from Kitski's default installation folder and
 looks for FFmpeg and ffprobe there or on your PATH. View details lists skipped tests.
 
 ### Check animation smoothness
@@ -35,7 +35,7 @@ The browser receives the summary in the draft URL. The saved text report
 also includes available memory and individual tool measurements. You can
 attach the file to an issue after reviewing it.
 
-[Browse community benchmarks](https://github.com/bong000/Oryn/issues?q=is%3Aissue%20in%3Atitle%20%22Oryn%20Benchmark%22%20-%22Bug%22)
+[Browse community benchmarks](https://github.com/bong000/Oryn/issues?q=is%3Aissue%20in%3Atitle%20%22Benchmark%22%20-%22Bug%22)
 
 To compare submitted results, sign in to GitHub CLI and run the following
 command from the repository in PowerShell. The script reads up to 500
@@ -47,8 +47,8 @@ issues and sorts reports by ring response. Hardware details are optional.
 
 ## Report a problem
 
-Right-click the Oryn tray icon and select **Settings > About > Report a problem**. The same
-action is available in Oryn Benchmark. The draft includes your Windows
+Right-click the Kitski tray icon and select **Settings > About > Report a problem**. The same
+action is available in Kitski Benchmark. The draft includes your Windows
 build, screen resolution and display scale. Add steps to reproduce the
 problem and describe what you expected.
 
@@ -59,9 +59,9 @@ It repeats Bubble with a background CPU task. Times are in milliseconds.
 
 | Measurement | What it measures |
 | --- | --- |
-| Submit | Time from the open request until Oryn submits the ring |
+| Submit | Time from the open request until Kitski submits the ring |
 | Sync | Time from the open request through a Windows compositor flush |
-| Settle | Time until Oryn finishes drawing the opening animation |
+| Settle | Time until Kitski finishes drawing the opening animation |
 | Animation gap | Time between consecutive app frame submissions |
 | Median | Typical time |
 | p95 | 95% of samples finished in this time or less |

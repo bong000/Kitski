@@ -110,7 +110,7 @@ inline bool fetch(bool world,std::string& body){
         HINTERNET h;decltype(&WinHttpCloseHandle) close;
         ~Http(){if(h)close(h);}
     };
-    Http client{WinHttpOpenPtr(L"Oryn",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,nullptr,nullptr,0),WinHttpCloseHandlePtr};
+    Http client{WinHttpOpenPtr(L"Kitski",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,nullptr,nullptr,0),WinHttpCloseHandlePtr};
     if(!client.h||!WinHttpSetTimeoutsPtr(client.h,3500,3500,3500,5000))return false;
     Http connection{WinHttpConnectPtr(client.h,world?L"api.frankfurter.dev":L"www.ecb.europa.eu",443,0),WinHttpCloseHandlePtr};
     if(!connection.h)return false;

@@ -3,7 +3,7 @@
 #include "ShortcutConfig.hpp"
 static void sendToNotes(HWND sender,Str words){
     auto tray=FindWindowW(L"Oryn.Native.Tray",L"Oryn");
-    require(tray&&words.size()<=32767,L"Open Oryn and try again. A note holds up to 32,767 characters.");
+    require(tray&&words.size()<=32767,L"Open Kitski and try again. A note holds up to 32,767 characters.");
     COPYDATASTRUCT data{0x4f52564e,DWORD(words.size()*sizeof(wchar_t)),words.data()};
     DWORD_PTR ok=0;
     require(SendMessageTimeoutW(tray,WM_COPYDATA,(WPARAM)sender,(LPARAM)&data,SMTO_ABORTIFHUNG,2000,&ok)&&ok,L"Could not open Notes.");
@@ -120,7 +120,7 @@ struct Pill:ToolView {
         POINT pt{box.X+box.Width/2,box.Y+box.Height/2};
         MONITORINFO mi{sizeof mi};GetMonitorInfoW(MonitorFromPoint(pt,MONITOR_DEFAULTTONEAREST),&mi);
         auto r=mi.rcWork;
-        create(L"Oryn Recording",198,40,true,(r.left+r.right-198)/2,r.bottom-64);
+        create(L"Kitski Recording",198,40,true,(r.left+r.right-198)/2,r.bottom-64);
         rounded(36);
         require(SetWindowDisplayAffinity(h,0x11),L"Windows could not hide recording controls from capture.");
         require(SetTimer(h,12,100,nullptr)!=0,L"Unable to start recording controls.");
@@ -139,7 +139,7 @@ struct Pill:ToolView {
 static int check(){
     try{
         Temp sample;Pill bar;auto& s=bar.session;s.area={0,0,1920,1080};s.fps=60;
-        bar.create(L"Oryn Record Test",198,40,true,100,100);
+        bar.create(L"Kitski Record Test",198,40,true,100,100);
         require(SetWindowDisplayAffinity(bar.h,0x11),L"Exclude controls");
         bar.show();
         DWORD affinity=0;require(GetWindowDisplayAffinity(bar.h,&affinity)&&affinity==0x11,L"Control affinity");

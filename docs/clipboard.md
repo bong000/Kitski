@@ -10,7 +10,7 @@ change the item currently on the Windows clipboard before you paste it.
 2. Select a row to copy it, or press **Enter** to copy the first visible match.
 3. Return to the destination app and paste.
 
-History starts when you open Oryn and records text and images in the
+History starts when you open Kitski and records text and images in the
 background. To add the current clipboard item manually, select **+** or press
 **Ctrl+V**. You can also drag an image file onto the panel.
 
@@ -18,11 +18,11 @@ background. To add the current clipboard item manually, select **+** or press
 | --- | --- |
 | Keep an item after restarting | Select the star on its row. Select the footer star to switch between favorites and recent items. Unstar an item to remove it from favorites. |
 | Pause or resume history | Toggle **History** in the panel or **Settings > Features > Clipboard > Background clipboard history** in the tray. |
-| Clear recent items | Select **Settings > Features > Clipboard > Clear clipboard history** in the tray. Oryn keeps your favorites and the current clipboard item. |
+| Clear recent items | Select **Settings > Features > Clipboard > Clear clipboard history** in the tray. Kitski keeps your favorites and the current clipboard item. |
 
-History and favorites each hold up to 40 entries or 8 MiB. Oryn skips
+History and favorites each hold up to 40 entries or 8 MiB. Kitski skips
 oversized items and removes the oldest history entries as the list fills.
-Quitting Oryn clears recent history.
+Quitting Kitski clears recent history.
 
 ## Transform a copy
 
@@ -39,7 +39,7 @@ The choices depend on what you copied.
 | Files | Add files to the shelf, create a ZIP archive, or rename them. Combine images into one PDF or merge multiple PDFs. |
 
 Paste actions replace the Windows clipboard and try to paste into the previous
-window. If Oryn can't restore focus, or the destination is a terminal, paste
+window. If Kitski can't restore focus, or the destination is a terminal, paste
 manually. **Plain text** and **Word count** are also available from search.
 
 For a copied link, choose [Download media](convert.md#download-a-video) to save a video or audio track.
@@ -57,18 +57,18 @@ becomes `https://example.com/search?q=books`.
 - **Paste domain** pastes only the host, such as `example.com`.
 
 Turn on **Settings > Features > Clipboard > Auto-clean links** in the tray to remove trackers from
-copied HTTP and HTTPS links. Oryn replaces each cleaned link on the clipboard
+copied HTTP and HTTPS links. Kitski replaces each cleaned link on the clipboard
 with plain text. This setting works independently of clipboard history.
 
 ## Save a copy as a file
 
 Open the destination folder in File Explorer and choose **Smart Paste > Save
 PNG** for a screenshot or select a text format for copied text. You can also
-select a folder and choose **Paste as file** on its ring. Oryn creates a new
+select a folder and choose **Paste as file** on its ring. Kitski creates a new
 PNG or TXT file.
 
 To paste a smaller screenshot without creating a file, select **Compress and
 paste**. To choose the width yourself, select **Resize and paste** and enter a
-width in pixels. Oryn preserves the aspect ratio.
+width in pixels. Kitski preserves the aspect ratio.
 
-[Back to the Oryn manual](../README.md)
+[Back to the Kitski manual](../README.md)

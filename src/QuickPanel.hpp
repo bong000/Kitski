@@ -3,7 +3,7 @@
 #include <wincodec.h>
 namespace Keys {
 static void updateTip(){
-    wstring tip=L"Oryn";
+    wstring tip=L"Kitski";
     if(get(1).active)tip+=L"  "+hint(1);
     lstrcpynW(icon.szTip,tip.c_str(),_countof(icon.szTip));
     NOTIFYICONDATAW copy=icon;copy.uFlags=NIF_TIP;Shell_NotifyIconW(NIM_MODIFY,&copy);
@@ -29,7 +29,7 @@ static void start(){
         if(!e.active)conflict=true;
     }
     updateTip();
-    if(conflict)note(L"Shortcut in use. Check Shortcuts in the Oryn menu.");
+    if(conflict)note(L"Shortcut in use. Check Shortcuts in the Kitski menu.");
 }
 static wstring change(Entry& e,DWORD value){
     bool enable=!(value&disabled);
@@ -343,7 +343,7 @@ static void open(bool keys){
     int x=std::max(int(r.left),std::min(int(pt.x)-width/2,int(r.right)-width));
     WNDCLASSW wc{};wc.hInstance=GetModuleHandleW(nullptr);wc.lpszClassName=L"Oryn.Flyout";wc.lpfnWndProc=Panel::proc;
     wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);RegisterClassW(&wc);
-    HWND h=CreateWindowExW(WS_EX_TOOLWINDOW|(keys?0:WS_EX_TOPMOST),wc.lpszClassName,keys?L"Oryn Shortcuts":L"Oryn Audio mixer",
+    HWND h=CreateWindowExW(WS_EX_TOOLWINDOW|(keys?0:WS_EX_TOPMOST),wc.lpszClassName,keys?L"Kitski Shortcuts":L"Kitski Audio mixer",
         WS_POPUP,x,pt.y,width,1,nullptr,nullptr,wc.hInstance,a);
     if(!h){delete a;return;}
     a->owned=true;

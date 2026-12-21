@@ -381,7 +381,7 @@ struct CropEditor:ToolView{
                 if(scale<1)preview=resizePic(preview,max(1,int(plan.width*scale)),max(1,int(plan.height*scale)));
             }
         });
-        create(video?L"Oryn Edit video":L"Oryn Crop",820,video?628:548,false,0,0,true,
+        create(video?L"Kitski Edit video":L"Kitski Crop",820,video?628:548,false,0,0,true,
                video?L"Window.Video":L"Window.Crop",video?760:460,video?410:320);loop();
         if(accepted)result=plan;
         return accepted;
