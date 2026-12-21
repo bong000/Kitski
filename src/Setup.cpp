@@ -69,9 +69,13 @@ static void retireOldShortcut(){
     auto old=folder(CSIDL_PROGRAMS)/L"Oryn.lnk";
     ComPtr<IShellLinkW> link;ComPtr<IPersistFile> file;
     wchar_t target[MAX_PATH]={};
+    error_code ec;
     if(SUCCEEDED(CoCreateInstance(CLSID_ShellLink,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&link)))&&
        SUCCEEDED(link.As(&file))&&SUCCEEDED(file->Load(old.c_str(),STGM_READ))&&
-       link->GetPath(target,MAX_PATH,nullptr,SLGP_RAWPATH)==S_OK&&!_wcsicmp(target,(dest/L"Oryn.exe").c_str())){
+       link->GetPath(target,MAX_PATH,nullptr,0)==S_OK&&Path(target).is_absolute()&&
+       !_wcsicmp(Path(target).root_name().c_str(),dest.root_name().c_str())&&
+       // Shell links can expand a short profile path to its long spelling.
+       fs::equivalent(target,dest/L"Oryn.exe",ec)){
         file.Reset();link.Reset();DeleteFileW(old.c_str());
     }
 }

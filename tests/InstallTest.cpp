@@ -130,7 +130,15 @@ static void exercise(){
     fs::create_directories(dest/L"accel");
     writeText(dest/L"accel/onnxruntime.dll",L"old runtime");
     writeText(manifest(),readText(manifest())+L"accel/onnxruntime.dll\n");
-    auto legacy=link.parent_path()/L"Oryn.lnk";fs::rename(link,legacy);
+    auto legacy=link.parent_path()/L"Oryn.lnk";
+    auto other=testProfile/L"Other program";
+    fs::create_directories(other);
+    writeText(other/L"Oryn.exe",L"unrelated");
+    shortcut(other);fs::rename(link,legacy);
+    retireOldShortcut();
+    require(fs::exists(legacy),L"Unrelated shortcut removed");
+    fs::remove(legacy);
+    shortcut(dest);fs::rename(link,legacy);
     Setup upgrade;upgrade.init();require(upgrade.keys[0]==first.keys[0],L"Lost shortcut.");
     require(upgrade.choice==Setup::Index,L"Index preference not saved");
     upgrade.disabled=9;upgrade.choice=Setup::Off;
