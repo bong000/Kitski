@@ -316,6 +316,26 @@ static int checksHidden(){
         require(translation.hit(36,sendY)!=10,L"No empty online sends");
         translation.original.body=L"sample";translation.hits.clear();translation.draw(testGraphics);
         require(translation.hit(36,sendY)==10&&translation.hit(348,270)==11,L"Explicit browser action and offline return");
+        {
+            Translation tr;tr.pair=L"en-es";
+            tr.create(L"Translate test",414,300,false,0,0,true);
+            for(int i=0;i<80;i++)tr.original.body+=L"Line of text\n";
+            tr.editor();tr.output=tr.original.body;tr.draw(testGraphics);
+            auto wheel=[&](HWND dest,int delta,int row){
+                POINT pt{tr.px(40),tr.px(tr.header+row)};ClientToScreen(tr.h,&pt);
+                SendMessageW(dest,WM_MOUSEWHEEL,MAKEWPARAM(0,delta),MAKELPARAM(pt.x,pt.y));
+            };
+            auto top=[&]{return SendMessageW(tr.edit,EM_GETFIRSTVISIBLELINE,0,0);};
+            require(tr.sourcePane.limit&&tr.resultPane.limit&&!top(),L"Long translation panes");
+            for(int i=0;i<12;i++)wheel(tr.edit,-10,65);
+            require(top()==3&&!tr.resultPane.scroll,L"Trackpad scroll in input");
+            wheel(tr.edit,-120,tr.divider()+25);
+            require(top()==3&&tr.resultPane.scroll==40,L"Scroll result while input focused");
+            wheel(tr.h,120,65);
+            require(!top()&&tr.resultPane.scroll==40,L"Independent reverse input scroll");
+            tr.original.body=L"Short";tr.setSource();tr.draw(testGraphics);
+            require(!tr.sourcePane.limit,L"Short input needs no scrollbar");
+        }
         for(int i=0;i<3;++i)require(!prompt.wheelSteps(MAKEWPARAM(0,30)),L"Fractional wheel input");
         require(prompt.wheelSteps(MAKEWPARAM(0,30))==1,L"Full wheel step");
         require(prompt.wheelSteps(MAKEWPARAM(0,-240))==-2,L"Multiple reverse wheel steps");

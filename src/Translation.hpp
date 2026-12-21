@@ -101,6 +101,11 @@ struct Translation:ToolView{
     Vision::Readout original;Str output,error,pair;HWND target=nullptr;
     atomic<bool> stop{false};thread job;bool busy=false,missing=false,paste=false;
     HWND edit=nullptr;
+    int wheelCarry=0,lineHeight=1;
+    void refreshInputBar(){
+        RECT bar{px(W-12),px(header+53),px(W),px(header+divider()-8)};
+        dirty=true;InvalidateRect(h,&bar,FALSE);
+    }
     Str readyText,readyError,preferred;
     bool manual=false,setting=false,pending=false;
     static constexpr double initialSplit=1./3.;
@@ -135,6 +140,7 @@ struct Translation:ToolView{
         int old=divider();splitAt=fraction;
         if(old==divider())return;
         layoutEditor();
+        refreshInputBar();
         int end=online<0&&output.empty()&&!busy&&!missing&&error.empty()?max(old,divider())+4:H-52;
         RECT area{0,px(header+min(old,divider())-10),px(W),px(header+end)};
         dirty=true;InvalidateRect(h,&area,FALSE);
@@ -201,6 +207,7 @@ struct Translation:ToolView{
         if(!SetTimer(h,debounce,320,nullptr))begin();
     }
     void setSource(){
+        wheelCarry=0;
         Str text;
         for(auto c:original.body){
             if(c==L'\r')continue;
@@ -274,9 +281,13 @@ struct Translation:ToolView{
             });
             return 0;
         }
-        if(m==WM_MOUSEWHEEL){
-            POINT pt{GET_X_LPARAM(l),GET_Y_LPARAM(l)};RECT r;GetWindowRect(hwnd,&r);
-            if(!PtInRect(&r,pt))return SendMessageW(self->h,m,w,l);
+        // The borderless EDIT doesn't reliably scroll on its own. Route both
+        // focused and hovered input through the same screen-coordinate hit test.
+        if(m==WM_MOUSEWHEEL)return SendMessageW(self->h,m,w,l);
+        if(m==WM_SETFONT&&w){
+            HDC dc=GetDC(hwnd);auto old=SelectObject(dc,(HFONT)w);
+            TEXTMETRICW tm{};GetTextMetricsW(dc,&tm);self->lineHeight=max(1,int(tm.tmHeight));
+            SelectObject(dc,old);ReleaseDC(hwnd,dc);
         }
         if((m==WM_PAINT||m==WM_ERASEBKGND||m==WM_PRINTCLIENT)&&!GetWindowTextLengthW(hwnd)){
             if(m==WM_ERASEBKGND)return 1;
@@ -341,6 +352,14 @@ struct Translation:ToolView{
             translatedText(g,value,box,font,color,rtl);g.Restore(state);
         };
         if(!edit)block(sourcePane,original.body,{20,53,W-40,middle-61},16,light?muted:Color(255,211,217,228),ar);
+        else{
+            RECT format{};SendMessageW(edit,EM_GETRECT,0,(LPARAM)&format);
+            int rows=max(1,int(format.bottom-format.top)/lineHeight);
+            int count=int(SendMessageW(edit,EM_GETLINECOUNT,0,0));
+            int top=int(SendMessageW(edit,EM_GETFIRSTVISIBLELINE,0,0));
+            sourcePane.scroll=logical(top*lineHeight);
+            sourcePane.layout({20,53,W-40,middle-61},logical((count-rows)*lineHeight));
+        }
         Rect result(20,middle+12,W-40,H-middle-77);
         if(online>=0){
             Rect send(20,middle+9,W-40,min(40,result.Height));
@@ -476,6 +495,7 @@ struct Translation:ToolView{
         if(m==WM_SETFOCUS&&edit){SetFocus(edit);return 0;}
         if(m==WM_COMMAND&&edit&&(HWND)l==edit){
             if(!setting&&HIWORD(w)==EN_CHANGE)changed();
+            if(HIWORD(w)==EN_VSCROLL)refreshInputBar();
             return 0;
         }
         if(m==WM_TIMER&&w==debounce){begin();return 0;}
@@ -491,10 +511,21 @@ struct Translation:ToolView{
             POINT pt{GET_X_LPARAM(l),GET_Y_LPARAM(l)};ScreenToClient(h,&pt);
             int row=logical(pt.y)-header;
             if(edit&&row>=53&&row<divider()-8){
-                SendMessageW(edit,EM_LINESCROLL,0,-GET_WHEEL_DELTA_WPARAM(w)/40);return 0;
+                wheelCarry+=3*GET_WHEEL_DELTA_WPARAM(w);
+                int lines=wheelCarry/WHEEL_DELTA;wheelCarry%=WHEEL_DELTA;
+                if(lines){
+                    SendMessageW(edit,EM_LINESCROLL,0,-lines);
+                    refreshInputBar();
+                }
+                return 0;
             }
-            for(auto pane:{&sourcePane,&resultPane})
-                if(row>=pane->bounds.Y&&row<pane->bounds.GetBottom()&&pane->wheel(GET_WHEEL_DELTA_WPARAM(w)))repaint();
+            for(auto pane:{&sourcePane,&resultPane}){
+                if(edit&&pane==&sourcePane)continue;
+                if(row>=pane->bounds.Y&&row<pane->bounds.GetBottom()&&pane->wheel(GET_WHEEL_DELTA_WPARAM(w))){
+                    RECT area{0,px(header+pane->bounds.Y),px(W),px(header+pane->bounds.GetBottom())};
+                    dirty=true;InvalidateRect(h,&area,FALSE);
+                }
+            }
             return 0;
         }
         if(m==WM_KEYDOWN&&w=='C'&&GetKeyState(VK_CONTROL)<0){click(1);return 0;}
