@@ -29,6 +29,7 @@ that folder.
 | Video downloads (yt-dlp) | Save videos from supported links. |
 | FFmpeg and ffprobe | Record your screen, convert media and extract audio. Choose both media tools for MP4 and audio downloads. |
 | Offline transcription | Turn voice notes into text locally. |
+| GPU acceleration for speech | Speed up offline transcription on a Vulkan GPU. Requires the offline transcription pack. |
 
 ## Install without prompts
 
@@ -63,7 +64,7 @@ Setup lists the download size of each component.
 | --- | --- |
 | **Recognition** | English optical character recognition (OCR) is included. Add Arabic, Latin scripts, Cyrillic, Greek, Devanagari, or Korean to read images in those scripts. |
 | **Translation** | Add each direction you use. For example, English to Spanish and Spanish to English are separate downloads. |
-| **General** | Choose video downloads, FFmpeg and ffprobe, offline transcription, or launch at sign-in. |
+| **General** | Choose video downloads, FFmpeg and ffprobe, offline transcription, GPU speech support or launch at sign-in. |
 
 Recognition reads characters in an image. Translation changes the language.
 For example, to translate an Arabic screenshot into English, install **Arabic**
@@ -342,7 +343,11 @@ Clipboard and Shelf adjust their height to fit the list until you resize them ve
 
 ## Hardware acceleration
 
-If your build includes GPU support, open **Settings > General > Hardware acceleration**.
+Choose a mode in **Settings > General > Hardware acceleration**. OCR and Cutout
+include GPU support through DirectML. For speech, select **Download GPU speech pack**
+in the same menu or choose **GPU acceleration for speech** during setup.
+The optional download is about 14 MiB. Install **Offline transcription** as well.
+To remove the GPU pack, choose **Manage GPU speech pack**, turn it off and apply the changes.
 
 | Mode | When Oryn uses the GPU |
 | --- | --- |

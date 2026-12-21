@@ -47,7 +47,7 @@ The script creates `release\Oryn.Packs.exe` and `Oryn-Setup.exe` in the
 repository root. The test uses temporary directories and a redirected registry
 to install, upgrade, and remove the package without touching your own profile.
 
-To build the optional GPU edition, install CMake, Ninja and a Vulkan SDK with
+To build the optional speech accelerator, install Python 3, CMake, Ninja and a Vulkan SDK with
 glslc and SPIRV-Headers. Use the x64 MinGW-w64 toolchain and run:
 
 ```powershell
@@ -55,12 +55,14 @@ glslc and SPIRV-Headers. Use the x64 MinGW-w64 toolchain and run:
 .\installer.ps1 -TestInstall -WithAcceleration
 ```
 
-The build script checks the ONNX Runtime and whisper.cpp downloads against
-pinned SHA-256 hashes. Packaging checks the staged binaries and notices against
+The build script verifies the whisper.cpp source archive. Packaging checks the staged executable and licence against
 [`acceleration.sha256`](../scripts/acceleration.sha256). A different Vulkan
 toolchain or PE timestamp can change the executable hash. Review the build
 and update the lock separately before packaging a new build.
-The standard installer omits these files. Both editions use the same models.
+Publish `Oryn-GPU-x64.zip` as a separate asset alongside `Oryn-Setup.exe`
+on the release named in `src/Catalog.hpp`. Keep that asset available to older clients.
+The installer verifies the archive size and SHA-256 digest before extracting it.
+The core includes one ONNX runtime for CPU and DirectML.
 
 The installer embeds the core files. Windows `curl.exe` downloads optional
 components over HTTPS. Setup checks the expected SHA-256 digests before

@@ -37,7 +37,7 @@ distributions independently of the local lock.
 | --- | --- |
 | PDFium 8149 | DLL matched the [pypdfium2 5.15.2](https://pypi.org/project/pypdfium2/5.15.2/) Windows x64 wheel. |
 | resvg 0.51.0 | EXE matched the [Windows x86-64 release](https://github.com/linebender/resvg/releases/tag/v0.51.0). |
-| ONNX Runtime 1.23.2 | DLL and both C headers matched the [Microsoft x64 release](https://github.com/microsoft/onnxruntime/releases/tag/v1.23.2). Windows validated the DLL's Microsoft signature. Test a newer runtime with OCR, translation, and background removal before replacing it. |
+| ONNX Runtime 1.24.4 | OCR, Cutout and translation share the Microsoft-signed x64 DLL from [Microsoft.ML.OnnxRuntime.DirectML](https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime.DirectML/1.24.4). The C headers use API version 23. |
 | JSON 3.12.0 | Header matched [nlohmann/json](https://github.com/nlohmann/json/releases/tag/v3.12.0). |
 | QR | All six [quirc files](https://github.com/dlbeer/quirc/tree/92ebeb5430247769c13c7836e6855fd75b75c850/lib) and both [Nayuki files](https://github.com/nayuki/QR-Code-generator/tree/9a217d443937f60cc56c1458c39a211d7f2d3af5/cpp) matched. |
 | OCR and cutout | Three OCR model hashes matched the [pinned model conversion](https://huggingface.co/OllmOne/PP-OCRv5/tree/7f1ea9170f68d4f88bf8cb457399dedc9b2acd11). The U2NetP hash matched the local source notice. |

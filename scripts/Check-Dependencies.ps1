@@ -28,6 +28,10 @@ foreach($file in $files){
         $copy=Join-Path "$root\release" $Matches[1]
         if((Get-OrynDependencyHash $copy) -ne $expected[$path]){throw "Rebuild stale dependency: $path"}
     }
+    if($CheckStaging -and $path -eq 'vendor/ocr/onnxruntime.dll' -and
+       (Get-OrynDependencyHash "$root\release\ocr\onnxruntime.dll") -ne $expected[$path]){
+        throw 'Rebuild the shared ONNX runtime.'
+    }
     $expected.Remove($path)
 }
 if($expected.Count){throw "Missing dependencies: $($expected.Keys -join ', ')"}
@@ -35,7 +39,7 @@ foreach($row in Get-Content -LiteralPath "$PSScriptRoot\acceleration.sha256"){
     if($row -cnotmatch '^([a-f0-9]{64})  ([a-zA-Z0-9.-]+)$'){throw "Malformed accelerator lock entry: $row"}
     $expected.Add($Matches[2],$Matches[1])
 }
-$required='onnxruntime.dll','whisper-vulkan.exe','LICENSE','ThirdPartyNotices.txt','Whisper-LICENSE.txt'
+$required='whisper-vulkan.exe','Whisper-LICENSE.txt'
 if(Compare-Object $required @($expected.Keys)){throw 'Unexpected accelerator lock inventory.'}
 if($AccelerationPath -or ($CheckStaging -and (Test-Path "$root\release\accel"))){
     if(!$AccelerationPath){$AccelerationPath="$root\release\accel"}

@@ -4,7 +4,7 @@ ONNX conversions: https://huggingface.co/OllmOne/PP-OCRv5
 English and Arabic vocabularies from PostProcess.character_dict in inference.yml:
 https://huggingface.co/PaddlePaddle/en_PP-OCRv5_mobile_rec
 https://huggingface.co/PaddlePaddle/arabic_PP-OCRv5_mobile_rec
-ONNX Runtime CPU 1.23.2 Windows x64 from Microsoft.ML.OnnxRuntime (NuGet).
+ONNX Runtime 1.24.4 Windows x64 from Microsoft.ML.OnnxRuntime.DirectML (NuGet). C API headers: 1.23.2.
 See LICENSE and ThirdPartyNotices.txt for ONNX Runtime.
 Model SHA-256:
 2768206D9A0CE48EBA45B59619184E18161DDE8F44115F029920CA17A9DC0384 arabic_pp-ocrv5_mobile_rec.onnx

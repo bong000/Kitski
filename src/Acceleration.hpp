@@ -20,10 +20,16 @@ inline bool available(const std::filesystem::path& dir,const wchar_t* file){
 inline bool use(Mode setting,bool large){
     return setting==PreferGpu||(setting==Automatic&&large);
 }
-inline bool speech(const std::filesystem::path& home,uint64_t pcmBytes){
-    if(!use(mode(),pcmBytes>=30*32000)||!available(home,L"whisper-vulkan.exe"))return false;
+inline bool systemLibrary(const wchar_t* name){
     wchar_t system[MAX_PATH];
     auto n=GetSystemDirectoryW(system,MAX_PATH);
-    return n&&n<MAX_PATH&&GetFileAttributesW((std::filesystem::path(system)/L"vulkan-1.dll").c_str())!=INVALID_FILE_ATTRIBUTES;
+    return n&&n<MAX_PATH&&GetFileAttributesW((std::filesystem::path(system)/name).c_str())!=INVALID_FILE_ATTRIBUTES;
+}
+inline bool visionAvailable(){
+    static const bool found=systemLibrary(L"DirectML.dll");
+    return found;
+}
+inline bool speech(const std::filesystem::path& home,uint64_t pcmBytes){
+    return use(mode(),pcmBytes>=30*32000)&&available(home,L"whisper-vulkan.exe")&&systemLibrary(L"vulkan-1.dll");
 }
 }

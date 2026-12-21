@@ -36,6 +36,7 @@ static int checksHidden(){
         auto pic=canvas(256,256);
         {Graphics g(pic.get());g.Clear(Color::White);SolidBrush brush(Color::Red);g.FillEllipse(&brush,50,50,156,156);}
         Vision::Batch batch(8,true);batch.worker.gpu=true;
+        batch.worker.simulateGpuFailure=true;
         vector<BYTE> mask,again;
         DWORD status=1;
         Vision::paddle(pic,&status,nullptr,&mask,true,nullptr,&batch);

@@ -8,7 +8,8 @@ collected benchmark data.
 | Utility | Purpose |
 | --- | --- |
 | [winget-status.py](winget-status.py) | Check whether the latest stable release needs a WinGet submission. Requires GitHub CLI. |
-| [Build-Acceleration.ps1](Build-Acceleration.ps1) | Prepare the optional DirectML and Vulkan helpers for the x64 installer. |
+| [Build-Acceleration.ps1](Build-Acceleration.ps1) | Build the optional Vulkan speech helper. |
+| [package-acceleration.py](package-acceleration.py) | Create the GPU speech download and verify it against the component catalogue. |
 | [Check-Dependencies.ps1](Check-Dependencies.ps1) | Checks the local dependency lock without network access. |
 | [Watch-Dependencies.ps1](Watch-Dependencies.ps1) | Compares reviewed versions with upstream releases and source revisions. |
 | [Brand.ps1](Brand.ps1) | Renders both SVGs with the verified resvg binary to generate the Windows icon in `assets/Oryn.ico`. |

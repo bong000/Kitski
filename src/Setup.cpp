@@ -11,7 +11,7 @@ struct Asset{Str path,url,hash;uint64_t bytes;};
 struct Pack{Str title;vector<Asset> files;};
 #include "Catalog.hpp"
 #include "ToolLookup.hpp"
-static constexpr int videoPack=14,speechPack=15,mediaPack=16;
+static constexpr int videoPack=14,speechPack=15,mediaPack=16,gpuPack=17;
 static Str packName(int i){
     if(i==videoPack)return L"Video downloads (yt-dlp)";
     if(i==mediaPack)return L"FFmpeg and ffprobe";
@@ -19,6 +19,7 @@ static Str packName(int i){
     return catalog[i].title;
 }
 static Str purpose(int i){
+    if(i==gpuPack)return L"Requires offline transcription and a Vulkan GPU.";
     if(i==videoPack)return L"Save videos from browser links.";
     if(i==mediaPack)return L"Record your screen, convert video and extract audio.";
     return L"Turn voice notes into text on this PC.";
@@ -74,6 +75,7 @@ static const vector<Path> speechFiles={
     L"ggml-cpu-skylakex.dll",L"ggml-cpu-sse42.dll",L"ggml-cpu-x64.dll"
 };
 static vector<Path> filesOf(const Pack& p){
+    if(p.files.front().path==L"Oryn-GPU-x64.zip")return {L"accel/whisper-vulkan.exe",L"accel/Whisper-LICENSE.txt"};
     if(p.files.front().path==L"whisper.zip"){
         vector<Path> files={L"speech/base.bin"};
         for(auto& file:speechFiles)files.push_back(Path(L"speech")/file);
@@ -103,6 +105,12 @@ static void getAsset(const Asset& f,Path stage,Path cache={},function<void(uint6
         if(!ec&&reportBytes)reportBytes(min<uint64_t>(bytes,f.bytes));
     });
     require(fs::file_size(output)==f.bytes&&hashFile(output)==f.hash,L"Pack verification failed. Nothing installed.");
+    if(f.path==L"Oryn-GPU-x64.zip"){
+        auto dir=stage/L"accel";fs::create_directories(dir);
+        command(L"tar.exe",L"-xf "+quoted(output)+L" -C "+quoted(dir)+L" whisper-vulkan.exe Whisper-LICENSE.txt");
+        for(auto& path:filesOf(catalog[gpuPack]))require(fs::is_regular_file(stage/path),L"Incomplete GPU pack.");
+        fs::remove(output);
+    }
     if(f.path==L"whisper.zip"){
         auto dir=stage/L"speech";fs::create_directories(dir);
         Str args=L"-xf "+quoted(output)+L" -C "+quoted(dir)+L" --strip-components 1";
@@ -367,23 +375,24 @@ struct Setup:View{
     void apply(){
         if(removing){uninstall();return;}
         checkEntry(dest,L"oryn.files");fs::create_directories(dest);Temp temp(dest);auto stage=temp.root/L"new";fs::create_directory(stage);
+        vector<Path> remove;
         if(setup){
             unpack(stage,temp.root/L"core.zip");
             Str paths;for(auto f:listing(stage))paths+=f.generic_wstring()+L"\n";
-            // A standard update can follow a build with optional accelerators.
-            // Preserve ownership of previously installed helpers for uninstall.
-            if(!fs::exists(stage/L"accel")&&fs::is_regular_file(manifest())){
+            // Retire the separate DirectML runtime from earlier GPU builds.
+            // The speech pack now owns its own files across upgrades.
+            if(fs::is_regular_file(manifest())){
                 checkEntry(dest,manifest().filename());
                 require(fs::file_size(manifest())<=1024*1024,L"Invalid installation manifest.");
                 wistringstream priorFiles(readText(manifest()));
                 for(Str s;getline(priorFiles,s);){
                     if(!s.empty()&&s.back()==L'\r')s.pop_back();
-                    if(s.rfind(L"accel/",0)==0){checkEntry(dest,s);paths+=s+L"\n";}
+                    if(s==L"accel/onnxruntime.dll"||s==L"accel/LICENSE"||s==L"accel/ThirdPartyNotices.txt")
+                        remove.emplace_back(s);
                 }
             }
             writeText(stage/L"oryn.files",paths);
         }
-        vector<Path> remove;
         // Retire the previous bundled segmenter on upgrade, leaving custom files alone.
         if(setup){
             checkEntry(dest,L"ocr/u2netp.onnx");
@@ -437,6 +446,11 @@ struct Setup:View{
         if(start)registry(runKey,L"Oryn",quoted(dest/L"Oryn.exe")+L" --quiet");
         else if(startup())require(!RegDeleteKeyValueW(HKEY_CURRENT_USER,runKey,L"Oryn"),L"Cannot update startup.");
         },&journal,&temp);
+        // A removed pack no longer appears in the uninstall inventory. Retire
+        // only its empty directories, leaving shared folders and user files.
+        error_code ec;
+        for(auto& f:remove)for(Path dir=f.parent_path();!dir.empty();dir=dir.parent_path())
+            if(localEntry(dest,dir)&&fs::is_directory(dest/dir,ec))fs::remove(dest/dir,ec);
         progress=100;
     }
     ~Setup(){cancelled=true;if(job.joinable())job.join();}
@@ -512,7 +526,7 @@ struct Setup:View{
     void prompt(Graphics& g){
         Str title=done?L"Ready to use":working?L"Installing":failure.empty()?L"Install "+packName(offer)+L"?":L"Download paused";
         text(g,title,{24,26,W-48,34},19,ink,true);
-        Str message=done?packName(offer)+L" is ready. Try your action again.":working?
+        Str message=done&&offer==gpuPack?L"GPU speech support is installed.":done?packName(offer)+L" is ready. Try your action again.":working?
             (cancelled?L"Cancelling...":packName(offer)+L"   "+to_wstring(progress.load())+L"%"):
             failure.empty()?purpose(offer)+L"\n"+sizeText(packBytes(offer))+L" download":failure;
         text(g,message,{24,64,W-48,78},14,muted,false,false,true);
@@ -530,11 +544,11 @@ struct Setup:View{
         g.DrawLine(&back,39,31,32,38);g.DrawLine(&back,32,38,39,45);
         text(g,L"Tools and startup",{60,16,W-85,44},21,ink,true);
         text(g,L"Optional. You can add these later in Settings.",{25,65,W-50,25},14,muted);
-        int top=105;
-        for(int i:{videoPack,mediaPack,speechPack}){
+        int top=94;
+        for(int i:{videoPack,mediaPack,speechPack,gpuPack}){
             bool ready=prior[i]||found(i);
             if(!ready){
-                hits.emplace_back(Rect(14,top,W-28,76),100+i);
+                hits.emplace_back(Rect(14,top,W-28,66),100+i);
 
                 toggle(g,W-60,top+12,selected[i]);
             }
@@ -542,7 +556,7 @@ struct Setup:View{
             text(g,ready?(prior[i]?L"Installed":L"Detected"):sizeText(packBytes(i)),
                 {W-163,top+4,92,32},13,ready?tint:muted,false,true);
             text(g,purpose(i),{25,top+34,W-50,27},14,muted);
-            top+=80;
+            top+=70;
         }
         Pen rule(panel);g.DrawLine(&rule,24,top,W-24,top);
         hits.emplace_back(Rect(14,top+7,W-28,54),190);
@@ -794,7 +808,7 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR cmd,int){
                 {Graphics g(pic.get());g.Clear(bg);g.SetSmoothingMode(SmoothingModeAntiAlias);g.SetTextRenderingHint(TextRenderingHintClearTypeGridFit);ui.draw(g);}
                 savePic(pic,checks/(L"Setup"+to_wstring(i)+L".png"));
                 if(i==2&&setup)require(ui.hit(180,160)==200,L"Shortcut options");
-                if(i==1)for(int k=6;k<int(catalog.size())-3;++k)
+                if(i==1)for(int k=6;k<videoPack;++k)
                     require(ui.hit(418,160+38*(k-6))==100+k,L"Translation switch mapping");
             }
             if(network){
@@ -812,7 +826,7 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR cmd,int){
                 commit(stage,t.root/L"backup3",filesOf(catalog[6]));
                 require(!installed(catalog[6])&&installed(catalog[0]),L"Remove pack");
                 auto cache=checks/L"translation-test";
-                for(int k=8;k<int(catalog.size())-3;k++){
+                for(int k=8;k<videoPack;k++){
                     auto& pack=catalog[k];
                     if(!fs::exists(cache/pack.files.front().path))continue;
                     for(auto& f:pack.files)getAsset(f,stage,cache);
@@ -821,7 +835,7 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR cmd,int){
                     log<<utf8(pack.title)<<" verified, added and removed\n";
                 }
                 if(fs::exists(checks/L"whisper.zip")&&fs::exists(checks/L"voice.bin")){
-                    auto& speech=catalog[catalog.size()-2];fs::create_directories(t.root/L"speech");
+                    auto& speech=catalog[speechPack];fs::create_directories(t.root/L"speech");
                     fs::copy_file(checks/L"voice.bin",t.root/L"speech/base.bin");
                     fs::copy_file(checks/L"whisper.zip",t.root/L"whisper.zip");
                     for(auto& f:speech.files)getAsset(f,stage,t.root);
@@ -831,7 +845,7 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR cmd,int){
                 }
                 if(fs::exists(checks/L"ff.zip")){
                     fs::copy_file(checks/L"ff.zip",t.root/L"ffmpeg.zip");
-                    getAsset(catalog.back().files[0],stage,t.root);
+                    getAsset(catalog[mediaPack].files[0],stage,t.root);
                     require(fs::exists(stage/L"ffmpeg.exe")&&fs::exists(stage/L"ffprobe.exe"),L"FFmpeg test");
                     log<<"FFmpeg integrity and extraction passed\n";
                 }
@@ -847,6 +861,7 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR cmd,int){
                 if(string(cmd)=="--offer-video")ui.suggest(videoPack);
                 if(string(cmd)=="--offer-media")ui.suggest(mediaPack);
                 if(string(cmd)=="--offer-speech")ui.suggest(speechPack);
+                if(string(cmd)=="--offer-gpu")ui.suggest(gpuPack);
             }
             ui.create(removing?L"Oryn Uninstall":setup?L"Oryn Setup":ui.offer>=0?L"Oryn":L"Oryn Languages",464,removing?300:ui.offer>=0?226:528);
             if(setup){ui.entrance=ui.motion?0.f:1.f;ui.show();ui.enter();}

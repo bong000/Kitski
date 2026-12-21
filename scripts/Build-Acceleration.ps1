@@ -1,4 +1,4 @@
-# Build the optional x64 helpers. Requires MinGW-w64, Ninja, CMake,
+# Build the optional Vulkan speech helper. Requires MinGW-w64, Ninja, CMake,
 # and a Vulkan SDK with glslc and SPIRV-Headers.
 param([string]$Sdk=$env:VULKAN_SDK)
 $ErrorActionPreference='Stop'
@@ -17,9 +17,7 @@ function Invoke-CheckedBuild($program,[string[]]$options){
     & $program @options
     if($LASTEXITCODE){throw "$program failed with exit code $LASTEXITCODE"}
 }
-$ort=Get-PinnedArchive 'ort.zip' 'https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime.directml/1.24.4/microsoft.ml.onnxruntime.directml.1.24.4.nupkg' '57E9F11B73437BEF7A309496135D4C1F96B1A8E9DDBA60013FA27BFC1D788681'
 $whisper=Get-PinnedArchive 'whisper.zip' 'https://codeload.github.com/ggml-org/whisper.cpp/zip/refs/tags/b5907' 'C4ADA18A578EF5E40B71737088182E0BAE6249B46FC84E4634D1A582D7A687C3'
-Invoke-CheckedBuild tar.exe @('-xf',$ort,'-C',$cache,'runtimes/win-x64/native/onnxruntime.dll','LICENSE','ThirdPartyNotices.txt')
 Invoke-CheckedBuild tar.exe @('-xf',$whisper,'-C',$cache)
 $src=Join-Path $cache 'whisper.cpp-b5907'
 $build=Join-Path $cache 'build'
@@ -43,5 +41,4 @@ try {
     $env:VULKAN_SDK=$priorSdk
     $env:CPLUS_INCLUDE_PATH=$priorHeaders
 }
-Copy-Item "$cache\runtimes\win-x64\native\onnxruntime.dll","$cache\LICENSE","$cache\ThirdPartyNotices.txt" -Destination $out
 Copy-Item "$src\LICENSE" -Destination "$out\Whisper-LICENSE.txt"

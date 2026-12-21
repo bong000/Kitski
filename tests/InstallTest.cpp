@@ -38,7 +38,14 @@ static void exercise(){
     render();
     require(first.hit(232,398)==24&&first.hit(232,452)==26,L"Welcome actions");
     first.click(24);render();
-    require(first.extras&&!first.working&&first.hit(410,380)==190,L"Standard setup tools");
+    require(first.extras&&!first.working&&first.hit(410,405)==190,L"Standard setup tools");
+    require(first.hit(410,325)==100+gpuPack&&!first.selected[gpuPack],L"GPU download must be optional");
+    first.click(first.hit(410,325));
+    require(first.selected[gpuPack]&&!first.selected[speechPack],L"Independent GPU selection");
+    first.click(100+gpuPack);
+    auto options=canvas(first.W,first.H);
+    {Graphics g(options.get());g.Clear(bg);g.SetSmoothingMode(SmoothingModeAntiAlias);first.draw(g);}
+    savePic(options,L"checks/SetupTools.png");
     first.click(24);render();
     require(first.searchStep&&!first.working&&first.choice==Setup::Index&&
         first.hit(120,132)==300&&first.hit(120,226)==302&&first.hit(120,320)==303,L"Search choices");
@@ -84,6 +91,17 @@ static void exercise(){
     for(auto file:{L"cutout12.onnx",L"cutout-detail.onnx",L"cutout-select.onnx"})
         require(fs::is_regular_file(dest/L"ocr"/file),L"Missing Cutout model");
     require(!fs::exists(dest/L"ocr/u2netp.onnx"),L"Old model bundled");
+    require(fs::is_regular_file(dest/L"ocr/onnxruntime.dll")&&!fs::exists(dest/L"accel"),L"Expected one shared runtime and no optional GPU payload");
+    const auto& gpu=catalog.at(gpuPack);
+    const auto& archive=gpu.files.front();
+    bool havePack=fs::is_regular_file(archive.path);
+    if(havePack){
+        Temp work(dest);auto stage=work.root/L"new";fs::create_directory(stage);
+        getAsset(archive,stage,fs::current_path());
+        require(listing(stage).size()==2,L"Unexpected GPU files");
+        commit(stage,work.root/L"backup",{});
+        require(installed(gpu),L"GPU pack installation");
+    }
     for(auto path:{L"LICENSE",L"README.md",L"assets/Oryn.svg",L"docs/setup.md",L"docs/convert.md"})
         require(fs::is_regular_file(dest/path),L"Offline documentation missing.");
     auto exe=dest/L"Oryn.exe";auto size=fs::file_size(exe);
@@ -104,10 +122,21 @@ static void exercise(){
         require(failed&&startup()&&readText(exe)==L"old build",L"Failed upgrade rollback");
     }
     fs::copy_file(L"vendor/ocr/u2netp.onnx",dest/L"ocr/u2netp.onnx");
+    fs::create_directories(dest/L"accel");
+    writeText(dest/L"accel/onnxruntime.dll",L"old runtime");
+    writeText(manifest(),readText(manifest())+L"accel/onnxruntime.dll\n");
     Setup upgrade;upgrade.init();require(upgrade.keys[0]==first.keys[0],L"Lost shortcut.");
     require(upgrade.choice==Setup::Index,L"Index preference not saved");
     upgrade.disabled=9;upgrade.choice=Setup::Off;
     upgrade.start=false;upgrade.apply();
+    require(!fs::exists(dest/L"accel/onnxruntime.dll"),L"Duplicate runtime after upgrade");
+    if(havePack){
+        require(installed(gpu),L"GPU pack lost on upgrade");
+        setup=false;
+        Setup manager;manager.init();manager.selected[gpuPack]=false;manager.apply();
+        require(!fs::exists(dest/L"accel")&&fs::exists(dest/L"ocr/onnxruntime.dll"),L"GPU removal left files or changed the core runtime");
+        setup=true;
+    }
     require(!fs::exists(dest/L"ocr/u2netp.onnx"),L"Legacy segmenter retained after upgrade");
     upgrade.readSearch();
     require(upgrade.choice==Setup::Off&&upgrade.disabled==11&&upgrade.source==Setup::Index,L"File search opt-out");

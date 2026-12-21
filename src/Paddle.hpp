@@ -22,6 +22,9 @@ static void ocrPeak(HANDLE process,size_t* peak){
 // both sides drop the mapping before the next capture.
 struct OCRWorker {
     bool gpu=false;
+#ifdef ORYN_ENABLE_TESTS
+    bool simulateGpuFailure=false;
+#endif
     unsigned requests=0;
     HANDLE process=nullptr,channel=nullptr,request=nullptr,done=nullptr;
     HANDLE* slot=nullptr;
@@ -32,6 +35,9 @@ struct OCRWorker {
     }
     ~OCRWorker(){reset();}
     bool run(const fs::path& exe,HANDLE section,size_t* peak,bool& failed){
+#ifdef ORYN_ENABLE_TESTS
+        if(gpu&&simulateGpuFailure){failed=true;return false;}
+#endif
         if(!process||WaitForSingleObject(process,0)!=WAIT_TIMEOUT){
             reset();
             SECURITY_ATTRIBUTES sa{sizeof sa,nullptr,TRUE};
@@ -73,7 +79,7 @@ struct Batch {
     bool started=false;
     void consider(size_t count,bool cutout=false){
         if(!started&&!worker.gpu)
-            worker.gpu=Acceleration::use(Acceleration::mode(),count>=(cutout?6u:8u))&&Acceleration::available(home,L"onnxruntime.dll");
+            worker.gpu=Acceleration::use(Acceleration::mode(),count>=(cutout?6u:8u))&&Acceleration::visionAvailable();
     }
     Batch(const Batch&)=delete;
     Batch& operator=(const Batch&)=delete;
@@ -106,7 +112,7 @@ static Readout paddle(Pic source,DWORD* status=nullptr,size_t* peak=nullptr,vect
     static mutex gate;
     bool served=false,failed=false;
     OCRWorker single;
-    if(!batch&&!subject)single.gpu=Acceleration::mode()==Acceleration::PreferGpu&&Acceleration::available(home,L"onnxruntime.dll");
+    if(!batch&&!subject)single.gpu=Acceleration::mode()==Acceleration::PreferGpu&&Acceleration::visionAvailable();
     if((batch||single.gpu)&&!subject){
         if(batch)batch->started=true;
         auto& active=batch?batch->worker:single;

@@ -1,7 +1,8 @@
 // Part of AppearancePanel. Coordinates are relative to the content pane.
 static constexpr int wide=192,narrow=66,total=wide+w;
 static constexpr LPCWSTR accelerationModes[]={L"Automatic",L"CPU only",L"Prefer GPU"};
-int acceleration=-1;
+int acceleration=Acceleration::Automatic;
+bool gpuSpeech=false;
 int rail=wide,targetRail=wide,startRail=wide;
 double railTime=0;
 LONG railLeft=0;
@@ -71,8 +72,8 @@ void readOptions(){
         atLogin=!RegGetValueW(HKEY_CURRENT_USER,runKey,L"Oryn",RRF_RT_REG_SZ,nullptr,cmd,&n)&&startupCommand()==cmd;
         office=OfficeEngine::preference();
         auto folder=Notes::speechDir().parent_path();
-        acceleration=Acceleration::available(folder,L"onnxruntime.dll")||Acceleration::available(folder,L"whisper-vulkan.exe")?
-            int(Acceleration::mode()):-1;
+        gpuSpeech=Acceleration::available(folder,L"whisper-vulkan.exe");
+        acceleration=int(Acceleration::mode());
         currency=Rates::baseCurrency();
     }
 }
@@ -124,6 +125,10 @@ int selectOption(int id,LPCWSTR const* labels,int count,int current,bool libre=f
     auto m=CreatePopupMenu();if(!m)return -1;
     for(int i=0;i<count;i++)AppendMenuW(m,i==current?MF_CHECKED:0,i+1,labels[i]);
     if(libre&&OfficeEngine::libre().empty())AppendMenuW(m,0,10,L"Download LibreOffice");
+    if(id==207){
+        AppendMenuW(m,MF_SEPARATOR,0,nullptr);
+        AppendMenuW(m,0,10,gpuSpeech?L"Manage GPU speech pack":L"Download GPU speech pack");
+    }
     int choice=OrynMenu::show(m,window,pt);DestroyMenu(m);
     return choice-1;
 }
@@ -178,6 +183,10 @@ void settingsAction(int id){
     case 205:action(PAUSE);break;
     case 207:{
         int choice=selectOption(id,accelerationModes,3,acceleration);
+        if(choice==9){
+            auto file=std::filesystem::path(exe).parent_path()/L"Oryn.Packs.exe";
+            open(file.c_str(),gpuSpeech?L"--general":L"--offer-gpu");break;
+        }
         if(choice>=0&&!Acceleration::save(choice))note(L"Could not save hardware acceleration.");
         readOptions();break;}
     case 206:{
@@ -276,7 +285,7 @@ void drawSettings(ColorF fg,ColorF muted,ColorF accent){
     };
     float top=78;
     auto row=[&](int id,LPCWSTR title,LPCWSTR desc,int state=-1,wstring value=L"",bool drop=false){
-        float spacing=page==General&&acceleration>=0?60.f:page==Features&&group==5?57.f:64.f;
+        float spacing=page==General?60.f:page==Features&&group==5?57.f:64.f;
         float y=top+spacing/2;
         bool over=item(id,RectF(29,top+1,850,top+spacing-1));
         text(title,41,y-(desc[0]?10:0),535,over?accent:fg);
@@ -296,7 +305,7 @@ void drawSettings(ColorF fg,ColorF muted,ColorF accent){
         row(201,L"Launch at sign-in",L"Start Oryn in the system tray when you sign in to Windows.",atLogin);
         row(202,L"Base currency",L"Convert prices in Smart Capture to this currency.",-1,currency);
         row(206,L"Document converter",L"Automatic uses Microsoft Office first, then LibreOffice.",-1,engines[std::clamp(office,0,2)],true);
-        if(acceleration>=0)row(207,L"Hardware acceleration",L"Automatic uses the GPU for large batches and longer recordings.",-1,accelerationModes[acceleration],true);
+        row(207,L"Hardware acceleration",gpuSpeech?L"Use the GPU for OCR, Cutout and transcription.":L"Choose a mode for OCR and Cutout or add GPU speech support.",-1,accelerationModes[acceleration],true);
         row(203,L"Browser ring",L"Show page and link actions when you open Oryn in a browser.",browserRingEnabled);
         row(204,L"Translate on Arabic selection",L"Offer translation when you select Arabic text.",selectionHints);
         row(205,L"Alt while dragging",L"Hold Alt while dragging files to open the ring.",!paused);
@@ -357,7 +366,7 @@ void drawSettings(ColorF fg,ColorF muted,ColorF accent){
     if(page==Languages){
         row(230,L"Text recognition",L"English is included. Add writing systems for screenshots and scans.");
         row(231,L"Offline translation",L"Choose which language pairs to install.");
-        row(232,L"Media and speech",L"Manage yt-dlp, FFmpeg and offline transcription.");
+        row(232,L"Media and speech",L"Manage yt-dlp, FFmpeg, offline transcription and GPU speech.");
     }
     if(page==About){
         text(L"Oryn  "+Updates::version(Updates::current),40,82,300,accent);top=104;

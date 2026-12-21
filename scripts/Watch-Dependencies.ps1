@@ -3,7 +3,7 @@ $ErrorActionPreference='Stop'
 $baseline=@(
     @('pypdfium2-team/pypdfium2','5.15.2','5.15.2'),
     @('linebender/resvg','v0.51.0','v0.51.0'),
-    @('microsoft/onnxruntime','v1.23.2','v1.32.0'),
+    @('microsoft/onnxruntime','v1.24.4','v1.32.0'),
     @('nlohmann/json','v3.12.0','v3.12.0'),
     @('yt-dlp/yt-dlp','2026.12.12','2026.12.12'),
     @('GyanD/codexffmpeg','9.1','9.1'),

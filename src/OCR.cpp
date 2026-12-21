@@ -259,9 +259,8 @@ int wmain(int argc,wchar_t** argv){
         auto channel=argc>=4?(HANDLE*)MapViewOfFile(section,FILE_MAP_READ,0,0,sizeof(HANDLE)):nullptr;
         if(argc>=4&&!channel)return 1;
         wchar_t path[32768];GetModuleFileNameW(nullptr,path,32768);base=Path(path).parent_path()/L"ocr";
-        auto runtime=gpu?base.parent_path()/L"accel":base;
         if(gpu&&!LoadLibraryExW(L"DirectML.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32))return 2;
-        auto lib=LoadLibraryExW((runtime/L"onnxruntime.dll").c_str(),nullptr,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_SYSTEM32);
+        auto lib=LoadLibraryExW((base/L"onnxruntime.dll").c_str(),nullptr,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_SYSTEM32);
         auto get=(decltype(&OrtGetApiBase))GetProcAddress(lib,"OrtGetApiBase");if(!lib||!get)return 1;
         api=get()->GetApi(ORT_API_VERSION);if(!api)return 1;
         check(api->CreateEnv(ORT_LOGGING_LEVEL_ERROR,"Oryn",&env));check(api->DisableTelemetryEvents(env));

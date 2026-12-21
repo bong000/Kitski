@@ -17,5 +17,6 @@ static vector<Pack> catalog={
 {L"Video downloads (yt-dlp)",{{L"yt-dlp.exe",L"https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp.exe",L"4ecf269cf8d492df9a1e5c8b52658a2b531bb18cb7739045229707fa3d8c76b6",23676803}}},
 {L"Offline transcription",{{L"whisper.zip",L"https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-x64.zip",L"ecca07b277d943e9b9f4712856a144b857271a6b333104e511e1988e80db582b",9168428},
 {L"speech/base.bin",L"https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base-q5_1.bin",L"422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",59707625}}},
-{L"FFmpeg media tools",{{L"ffmpeg.zip",L"https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip",L"b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd",119467219}}}
+{L"FFmpeg media tools",{{L"ffmpeg.zip",L"https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip",L"b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd",119467219}}},
+{L"GPU acceleration for speech",{{L"Oryn-GPU-x64.zip",L"https://github.com/bong000/Oryn/releases/download/v0.5.1/Oryn-GPU-x64.zip",L"ca5eea6131556524c1c5fd6b4eaced98440da20a5cc2ee57a952296f945c2b68",14548116}}}
 };
