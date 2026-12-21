@@ -235,7 +235,7 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
         if((w>=RING&&w<=LOOK)||w==Protocol::Capture||w==Protocol::LiveInk||(w==Protocol::Ruler||w==Protocol::Smart)||w==Protocol::Compress||w==Protocol::Translate)action((int)w);return 0;
     case WM_TIMECHANGE:case WM_POWERBROADCAST:Countdown::syncTime();break;
     case WM_TIMER:
-        if(w==Updates::timer){if(Updates::enabled)Updates::check(h);return 0;}
+        if(w==Updates::timer){if(Updates::enabled)Updates::check(h,true);return 0;}
         if(w==Peek::motionId){Peek::tick();return 0;}
         if(w==Peek::releaseId){Peek::poll();return 0;}
         if(w==99){KillTimer(h,99);DestroyWindow(h);return 0;}
@@ -269,6 +269,7 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
             }
         }return 0;
     case TRAY:
+        if(l==NIN_BALLOONUSERCLICK){dismiss();settingsWindow(6);return 0;}
         if(l==WM_LBUTTONUP)openFromShell(GetForegroundWindow());
         if(l==WM_RBUTTONUP){
             HWND source=GetForegroundWindow();

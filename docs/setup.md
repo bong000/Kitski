@@ -41,7 +41,7 @@ To remove the app from PowerShell, quit Oryn and run `& "$env:LOCALAPPDATA\Progr
 Right-click the tray icon and select **Settings**, or type **settings** in the ring.
 Press **Ctrl+Tab** to move between sections. Select the sidebar icon or press **Ctrl+B** to show or hide section names. Oryn remembers the sidebar layout and the window position when you move Settings.
 
-Oryn checks GitHub for a new release once a day. If an update is available, select **Update available** in the tray, then **View update**. Download and run the installer to update Oryn in place. To check manually or turn off daily checks, go to **Settings > About**.
+Oryn checks GitHub once a day and sends a silent Windows notification for each new version. Click the notification or select **Update available** in the tray menu. Choose **View update**, then download and run the installer to update Oryn in place. To check manually or turn off daily checks and notifications, go to **Settings > About**.
 
 | Section | What you can change |
 | --- | --- |

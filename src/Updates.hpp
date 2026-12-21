@@ -8,7 +8,7 @@ constexpr UINT done=WM_APP+156,timer=954;
 constexpr int show=9254;
 constexpr DWORD day=86400000;
 static DWORD latest=0;
-static bool enabled=true,busy=false,failed=false;
+static bool enabled=true,busy=false,failed=false,automatic=false;
 static DWORD parse(LPCWSTR path){
     constexpr wchar_t prefix[]=L"https://github.com/bong000/Oryn/releases/tag/v";
     if(wcsncmp(path,prefix,std::size(prefix)-1))return 0;
@@ -75,8 +75,9 @@ static void start(HWND h){
 static DWORD WINAPI worker(void* p){
     DWORD result=request();PostMessageW((HWND)p,done,result,0);return 0;
 }
-static void check(HWND h){
+static void check(HWND h,bool background=false){
     if(busy)return;
+    automatic=background;
     KillTimer(h,timer);
     auto stamp=now();
     RegSetKeyValueW(HKEY_CURRENT_USER,Appearance::key,L"ReleaseCheck",REG_QWORD,&stamp,sizeof stamp);
@@ -84,12 +85,27 @@ static void check(HWND h){
     HANDLE t=CreateThread(nullptr,0,worker,h,0,nullptr);
     if(t)CloseHandle(t);else PostMessageW(h,done,0,0);
 }
+static void notifyRelease(DWORD value,decltype(&Shell_NotifyIconW) send=Shell_NotifyIconW){
+    if(!enabled||!automatic||value<=current)return;
+    DWORD seen=0,bytes=sizeof seen;
+    RegGetValueW(HKEY_CURRENT_USER,Appearance::key,L"NotifiedRelease",RRF_RT_REG_DWORD,nullptr,&seen,&bytes);
+    if(value<=seen)return;
+    NOTIFYICONDATAW notice=icon;
+    notice.uFlags=NIF_INFO;
+    notice.dwInfoFlags=NIIF_INFO|NIIF_NOSOUND|NIIF_RESPECT_QUIET_TIME;
+    auto title=L"Oryn "+version(value)+L" is available";
+    wcscpy_s(notice.szInfoTitle,title.c_str());
+    wcscpy_s(notice.szInfo,L"Open Settings to view the update.");
+    if(send(NIM_MODIFY,&notice))
+        RegSetKeyValueW(HKEY_CURRENT_USER,Appearance::key,L"NotifiedRelease",REG_DWORD,&value,sizeof value);
+}
 static void finish(HWND h,DWORD value){
     if(!busy)return;
     busy=false;failed=!value;
     if(value){
         latest=value;
         RegSetKeyValueW(HKEY_CURRENT_USER,Appearance::key,L"LatestRelease",REG_DWORD,&latest,sizeof latest);
+        notifyRelease(value);
     }
     schedule(h);
     HWND panel=FindWindowW(L"Oryn.Appearance",L"Oryn Settings");

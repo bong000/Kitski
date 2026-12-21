@@ -4,6 +4,7 @@
 
 ## 0.5.1
 
+- Click the silent Windows notification for a new release to open **Settings > About**.
 - Hold the pen still in **Annotate** to straighten lines and snap shapes and arrows. Select drawings to move or resize them, or right-click and drag to erase part of a stroke.
 - Type or paste text and images into **Translate**. Drag the divider to resize the input and translation.
 - Rename notes from their title or tab. Double-click files on the **Shelf** to open them in the default app, or press **Space** to preview them.

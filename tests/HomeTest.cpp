@@ -6,6 +6,28 @@ int wmain(int argc,wchar_t** argv){
     HKEY root=nullptr;
     if(RegOpenKeyExW(HKEY_CURRENT_USER,argv[1],0,KEY_ALL_ACCESS,&root))return 2;
     if(RegOverridePredefKey(HKEY_CURRENT_USER,root))return 3;
+    static int notices=0;
+    auto capture=[](DWORD op,PNOTIFYICONDATAW data)->BOOL{
+        if(op!=NIM_MODIFY||data->uFlags!=NIF_INFO||!(data->dwInfoFlags&NIIF_NOSOUND)||
+           !(data->dwInfoFlags&NIIF_RESPECT_QUIET_TIME)||!data->szInfoTitle[0])return FALSE;
+        ++notices;return TRUE;
+    };
+    auto next=Updates::current+1;
+    Updates::notifyRelease(next,capture); // manual
+    Updates::automatic=true;
+    Updates::enabled=false;
+    Updates::notifyRelease(next,capture);
+    Updates::enabled=true;
+    Updates::notifyRelease(Updates::current,capture);
+    if(notices)return 93;
+    Updates::notifyRelease(next,capture);
+    Updates::notifyRelease(next,capture);
+    if(notices!=(!wcscmp(argv[2],L"write")?1:0))return 94;
+    if(!wcscmp(argv[2],L"read")){
+        Updates::notifyRelease(next+1,capture);
+        if(notices!=1)return 95;
+    }
+    Updates::automatic=false;
     if(FileActivity::enabled()||!FileActivity::set(true))return 90;
     FileActivity::remember(FileActivity::Recorded,L"D:\\Demo\\clip.mkv");
     FileActivity::remember(FileActivity::Recorded,L"D:\\Demo\\clip.mkv");
