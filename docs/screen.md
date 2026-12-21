@@ -83,8 +83,9 @@ Keep enough free space on the temporary drive for the video and uncompressed aud
 Window mode records a fixed area of the screen. Keep the window in place and
 visible throughout the recording.
 
-In the review window, play the recording, copy it, save another MP4, or open
-its folder. You can also trim, compress, export a GIF, or select
+Click the preview or press **Space** to play or pause. **Show in Explorer**
+opens the recording's folder and keeps the preview open. You can also
+copy the recording, save another MP4, trim, compress, export a GIF, or select
 **Transcribe to Notes** with the offline transcription component installed.
 
 Oryn tries hardware encoding with NVENC, Quick Sync, or AMF before it uses
@@ -94,22 +95,28 @@ software encoding. Availability depends on your hardware and driver.
 
 Select **Annotate** on the ring or search for **Live Ink**. You can
 also search for an individual mode, such as **Laser pointer** or **Whiteboard**.
+Hover over a tool to see its name and keyboard shortcut, if available.
 Drag the toolbar by its margins. Open **Tools** for additional drawing modes
 or **Colour and stroke** to change the appearance of your marks.
 
 | Tool or action | How to use it |
 | --- | --- |
-| Pen and highlighter | Press **P** to draw or **H** to highlight. |
+| Pen and highlighter | Press **P** to draw or **H** to highlight. Press harder with a pressure-sensitive pen for a thicker solid freehand line. |
+| Text | Press **T**, click the canvas and type. Press **Enter** to place the label or **Esc** to discard it. |
+| Select and resize | Press **V** or choose **Select** beside the pointer. Drag a mark to move it. Pull a corner to resize it, or drag either end of a line or arrow to change its length and direction. Press **Esc** during a drag to cancel. |
+| Line styles | In **Tools**, turn on dashed strokes or double-headed arrows. The settings apply to new marks, including snapped shapes. |
 | Laser pointer | Press **L** to point without leaving a permanent stroke. |
-| Arrow and shapes | Press **R** for an arrow or **C** for an ellipse. Use the toolbar for a rectangle. Hold **Shift** to snap arrows or constrain shapes. |
+| Hold to snap | Draw a line, oval, rectangle, triangle or arrow with the pen and pause briefly. Keep holding and drag to resize and rotate it. Release to finish, or press **Esc** before releasing to return to freehand. Toggle snapping in **Tools**. Oryn remembers your choice. |
+| Freehand arrows | Draw a straight or curved shaft and both wings of the arrowhead. Pause at the end of the second wing. You can also lift the pen after the shaft, then draw the arrowhead as a V at its tip. |
+| Arrow and shapes | Press **R** for an arrow or **C** for an ellipse. Open **Tools** for a rectangle. The shape toolbar stays open until you go back. Hold **Shift** to draw a square or circle, or snap arrows, pen strokes, and highlights to 45° increments. |
 | Number steps | Select the number tool and mark steps in order. |
-| Eraser and clear | Press **E** to erase individual marks. Select **Clear** to remove all marks. |
+| Eraser and clear | Hold the right button and drag, or press **E** to switch to the eraser. By default, only ink under the pointer disappears. Turn off **Partial eraser** in **Tools** to erase whole marks. Select **Clear** to remove all marks. |
 | Spotlight | Press **S** to emphasize one area. Scroll to resize it. |
 | Presentation mode | Press **K** to highlight the pointer and show keys while Live Ink has focus. |
 | Freeze and magnifier | Press **D** to freeze or release the screen. Press **M** for a magnified frozen view and scroll to adjust it. |
 | Fading ink | Press **F** for marks that disappear automatically. |
 | Whiteboard | Press **B** to draw on a blank surface. |
-| Undo and redo | Press **Z** or **Y**. |
+| Undo and redo | Press **Ctrl+Z** to undo a gesture, including a two-stroke arrow, an eraser sweep or clearing the board. Press **Ctrl+Y** to redo it. **Z** and **Y** also work outside text entry. |
 | Interact with the app underneath | Press **Space** for the cursor. Use the Live Ink shortcut to resume drawing. |
 | Keep or end a session | Select **Copy screen** or **Save** to keep the result. Press **Esc** while Live Ink has focus to exit. |
 

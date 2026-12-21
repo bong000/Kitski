@@ -98,11 +98,11 @@ struct Options:ToolView{
     Path folder;
     Str toolName(int id)override{
         if(id==1)return L"Edit link";
-        if(id==2)return L"Choose download folder   Enter";
-        if(id==10)return L"Original video format";
-        if(id==11)return L"MP4 video";
-        if(id>=12&&id<=15)return L"Audio only";
-        if(id>=20&&id<=22)return L"Video quality";
+        if(id==2)return L"Choose download folder (Enter)";
+        if(id==10)return L"Original video format (Left/Right)";
+        if(id==11)return L"MP4 video (Left/Right)";
+        if(id>=12&&id<=15)return L"Audio only (Left/Right)";
+        if(id>=20&&id<=22)return L"Video quality (Up/Down)";
         return {};
     }
     void draw(Graphics& g)override{

@@ -1,5 +1,5 @@
 param([ValidatePattern('^[a-fA-F0-9]{40}$')][string]$SigningThumbprint,
-      [string]$TimestampServer='http://timestamp.digicert.com',[switch]$TestInstall)
+      [string]$TimestampServer='http://timestamp.digicert.com',[switch]$TestInstall,[switch]$WithAcceleration)
 $ErrorActionPreference='Stop'
 function Set-OrynSignature([string]$Path){
     if(!$SigningThumbprint){return}
@@ -28,6 +28,13 @@ New-Item -Type Directory -Path "$stage\ocr" |Out-Null
 Copy-Item release\Oryn.exe,release\Oryn.UI.exe,release\Oryn.OCR.exe,release\Oryn.Translate.exe,release\Oryn.Packs.exe,release\pdfium.dll,release\resvg.exe,vendor\licenses -Destination $stage -Recurse
 & .\scripts\Copy-Manual.ps1 -Destination $stage.FullName
 & .\scripts\Copy-Models.ps1 -Destination "$stage\ocr"
+if($WithAcceleration){
+    New-Item -ItemType Directory -Path "$stage\accel" | Out-Null
+    foreach($name in 'onnxruntime.dll','whisper-vulkan.exe','LICENSE','ThirdPartyNotices.txt','Whisper-LICENSE.txt'){
+        Copy-Item -LiteralPath (Join-Path 'release\accel' $name) -Destination "$stage\accel"
+    }
+    & .\scripts\Check-Dependencies.ps1 -AccelerationPath "$stage\accel"
+}
 Compress-Archive -Path "$stage\*" -DestinationPath release\core.zip -Force
  } finally {
     $root = (Resolve-Path -LiteralPath '.\checks').Path

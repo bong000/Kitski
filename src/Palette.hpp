@@ -371,7 +371,9 @@ struct Palette {
         resizeResults();
     }
     void reset(){clearLocal();answer={};completion.clear();unitOptions.clear();allSelected=false;active=false;mix=from=0;oldHeight=targetHeight=height=343;query.clear();rows.clear();selected=0;goal=offset=0;underPointer=-1;}
+    unsigned example=0;
     void toggle(bool on){
+        if(on&&!active)example=(example+1)%3;
         active=on;from=mix;start=nowMs();GetCursorPos(&pointer);
         if(on){hot=-1;searchHover=0;std::fill_n(level,8,0.f);}
         else{oldHeight=height;targetHeight=343;heightStart=start;}
@@ -437,7 +439,8 @@ struct Palette {
         float t=y()+9*(1-mix);
         rt->PushAxisAlignedClip(RectF(19,y()+4,341,y()+height-5),D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
         p.symbol(outline(L"Reveal"),37,t+27,.86f,p.accent,a);
-        wstring shown=actionsOpen()?actionTarget.title:query.empty()?L"Search Oryn":query;ComPtr<IDWriteTextLayout> layout;
+        static constexpr const wchar_t* hints[]={L"Search or try 100 USD in EUR",L"Search or try 15% of 840",L"Search or try 5 miles in km"};
+        wstring shown=actionsOpen()?actionTarget.title:query.empty()?hints[example]:query;ComPtr<IDWriteTextLayout> layout;
         p.dw->CreateTextLayout(shown.data(),UINT32(shown.size()),inputFont.Get(),2000,38,&layout);
         if(layout){
             DWRITE_TEXT_METRICS metrics{};layout->GetMetrics(&metrics);

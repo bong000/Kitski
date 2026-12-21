@@ -4,7 +4,7 @@
 
 Drag Timer, Music, or Notes to pick it up as a floating disc. Drop it near
 another tab on the same edge to line them up. After you drop a tab, it stays collapsed until you move the pointer
-away and hover again. Hover to see the remaining time, track title, or first line of a note.
+away and hover again. Hover to see the remaining time, track title, or note title.
 Select the tab to open the tool.
 
 Oryn remembers the monitor, edge, and position of each tab separately.
@@ -21,9 +21,11 @@ and uses the first nonblank line as the tab title.
 | Task | Action |
 | --- | --- |
 | Create a tab | Select **+** or press **Ctrl+N** or **Ctrl+T**. |
+| Rename a note | Click the title or the active tab, or press **F2**. Press **Enter** to save or **Esc** to cancel. Clear the title to use the first line again. |
 | Switch tabs | Select a title, scroll over the tabs, or press **Ctrl+Tab** or **Ctrl+Shift+Tab**. **Ctrl+Page Down** and **Ctrl+Page Up** also work. |
 | Save immediately | Press **Ctrl+S**. If Oryn reports **Not saved**, keep the note open and copy your text elsewhere before troubleshooting. |
-| Dock Notes | Select the minus button or press **Esc**. Hover over the edge tab to preview the first line. Select it to edit. |
+| Dock Notes | Select the minus button or press **Esc**. Hover over the edge tab to preview the title. Select it to edit. |
+| Keep Notes visible | Right-click the title bar and select **Always on top**. |
 | Move the tab | Drag it to the left or right edge of the screen. Oryn restores the docked tab at startup. |
 | Hide Notes | Close the editor, or right-click the tab and select **Hide pill**. Your notes remain saved. |
 | Delete a note | Select the trash icon and confirm. Deleting a note also deletes its recording. |
@@ -54,7 +56,8 @@ To set a duration in the timer window:
 3. Press **Space** or **Enter** to start, pause, or resume. Press **R** to reset
    the timer to its starting duration.
 
-Switching away from a running timer docks it. To dock it manually, select
+Switching away from a running timer docks it. To keep it visible, right-click
+the timer and select **Always on top**. To dock it manually, select
 the minimize icon or press **Esc**. The small clock shows progress around its
 rim. Hover to see the remaining time. Drag the clock to either edge.
 

@@ -119,18 +119,18 @@ struct PageEditor:ToolView{
     Str toolName(int id)override{
         switch(id){
         case 1:return L"Add PDFs";
-        case 2:return L"Undo   Ctrl+Z";
-        case 3:return L"Redo   Ctrl+Y";
-        case 4:return L"Rotate clockwise   R";
-        case 5:return L"Duplicate   Ctrl+D";
-        case 6:return L"Remove   Delete";
+        case 2:return L"Undo (Ctrl+Z)";
+        case 3:return L"Redo (Ctrl+Y)";
+        case 4:return L"Rotate clockwise (R)";
+        case 5:return L"Duplicate (Ctrl+D)";
+        case 6:return L"Remove (Delete)";
         case 7:return L"Keep selected pages only";
-        case 8:return L"Save an edited copy   Ctrl+S";
+        case 8:return L"Save an edited copy (Ctrl+S)";
         case 9:return L"Export format";
-        case 10:return focus>=0?L"Page grid":L"View page";
+        case 10:return focus>=0?L"Page grid (Esc)":L"View page (Enter)";
         case 11:return L"Place signature";
-        case 12:return L"Previous page";
-        case 13:return L"Next page";
+        case 12:return L"Previous page (Left)";
+        case 13:return L"Next page (Right)";
         case 14:return L"Export selected pages only";
         }
         if(id>=60000)return L"Toggle split before this page";
@@ -373,6 +373,6 @@ struct PageEditor:ToolView{
         if(entry==L"Rotate")for(auto& p:pages)p.selected=true;
         if(entry==L"Split"||entry==L"Searchable"||entry==L"Text"||entry==L"PNG"||entry==L"JPG")job.pdfMode=entry;
         if(entry==L"CompressPDF"||entry==L"Compress")job.pdfMode=L"Compress";
-        create(L"Oryn PDF",824,536,false,0,0,true);DragAcceptFiles(h,TRUE);loop();collectThumb();return accepted;
+        create(L"Oryn PDF",824,536,false,0,0,true,L"Window.PDF",532,350);DragAcceptFiles(h,TRUE);loop();collectThumb();return accepted;
     }
 };

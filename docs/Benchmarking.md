@@ -12,6 +12,17 @@ and synthetic audio. The extended test creates temporary images, video and audio
 It uses PDFium and offline models from Oryn's default installation folder and
 looks for FFmpeg and ffprobe there or on your PATH. View details lists skipped tests.
 
+### Check animation smoothness
+
+In Benchmark 1.2.0, **View details** shows the time between animation updates.
+Compare **Tool opening gap** and **Tool closing gap** with the refresh interval
+of the display: 16.7 ms at 60 Hz, 8.3 ms at 120 Hz or 6.1 ms at 165 Hz.
+The p95 value covers 95% of updates. The maximum shows the longest pause.
+
+**Tool first visible update** includes window activation. **Signature resize draw**
+measures offscreen redraws with sample ink. The report lists the power source
+and refresh rate so you can compare runs on battery and AC power.
+
 ## Share results
 
 1. Select **Share results** and review the timing summary.

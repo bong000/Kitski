@@ -4,6 +4,7 @@
 #include <future>
 #include <psapi.h>
 #include "OCRData.hpp"
+#include "Acceleration.hpp"
 #include "../vendor/qr/qrcodegen.hpp"
 #include "../vendor/qr/quirc.h"
 namespace Vision {
@@ -85,9 +86,9 @@ static bool sparseOCR(const Readout& result){
     for(auto b:result.boxes)spans+=double(b.Width)/max(1,b.Height);
     return spans>10&&result.body.size()<spans*.95;
 }
-static Readout read(Pic pic,DWORD* status=nullptr,size_t* peak=nullptr,bool cache=true,bool* checked=nullptr,bool splitColumns=false){
+static Readout read(Pic pic,DWORD* status=nullptr,size_t* peak=nullptr,bool cache=true,bool* checked=nullptr,bool splitColumns=false,Batch* batch=nullptr){
     Readout result;
-    try{result=paddle(pic,status,peak,nullptr,cache);}catch(...){}
+    try{result=paddle(pic,status,peak,nullptr,cache,nullptr,batch);}catch(...){}
     if(!sparseOCR(result))return result;
     if(checked)*checked=true;
     try{
@@ -100,6 +101,9 @@ static Readout read(Pic pic,DWORD* status=nullptr,size_t* peak=nullptr,bool cach
         if(result.body.empty()||letters(alternative.body)>letters(result.body)*1.25+3)return alternative;
     }catch(...){if(result.body.empty())throw;}
     return result;
+}
+static Readout batchRead(Pic pic,Batch& batch){
+    return read(pic,nullptr,nullptr,true,nullptr,false,&batch);
 }
 static void copyOCR(HWND h,Pic pic){
     auto body=read(pic).body;require(!body.empty(),L"No text recognized.");copyText(h,body);

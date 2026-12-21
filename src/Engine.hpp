@@ -471,6 +471,8 @@ struct Conversion{
         if(op==L"BatchOCR"){
             DocumentOCR::batch(files,stage(files.front(),L".txt",L"Extracted text"),current);return;
         }
+        unique_ptr<Vision::Batch> cutouts;
+        if(op==L"Cutout"&&files.size()>1)cutouts=make_unique<Vision::Batch>(files.size(),true);
         for(auto& f:files){
             if(op==L"ScanDocument"){
                 checkpoint();
@@ -487,7 +489,7 @@ struct Conversion{
                 current++;continue;
             }
             if(op==L"Cutout"){
-                auto cut=removeBackground(load(f));savePic(cut,stage(f,L".png",L"Cutout"));current++;continue;
+                auto cut=removeBackground(load(f),cutouts.get());savePic(cut,stage(f,L".png",L"Cutout"));current++;continue;
             }
             if(op==L"Sign"&&signature){
                 auto spot=stamps[f];

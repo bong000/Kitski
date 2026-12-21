@@ -75,6 +75,7 @@ Click the tray icon or use the ring shortcut. The default home ring starts with
 **Notes** at the top. Clockwise, the other slots are **Capture**, **Annotate**,
 **Shelf**, **Clipboard**, **Music**, **Translate**, and **Tools**.
 
+- Hover over a tool to see its keyboard shortcut. The ring shows your active shortcut or the slot shortcut.
 - Press **Ctrl+1** through **Ctrl+8** to run a slot, starting at the top. You can also
   use the arrow keys and press **Enter**.
 - Start typing to search. To browse all commands, select the center
@@ -300,7 +301,7 @@ to turn it on or off. If another app uses the combination, choose a different on
 | **Ctrl+Alt+A** | Start Live Ink or return to drawing. |
 | **Ctrl+Alt+S** | Open the file shelf. |
 | **Ctrl+Alt+Q** | Open or dismiss Quick Look. |
-| **Ctrl+Alt+T** | Translate selected text or a screen region. |
+| **Ctrl+Alt+T** | Translate a selection, type or paste text, paste a screenshot, or capture a region. |
 | **Ctrl+Alt+V** | Open Smart Paste. |
 | **Ctrl+Alt+J** | Compress a clipboard image or file. |
 | **Ctrl+Alt+R** | Stop recording. Oryn reads this setting when recording starts. |
@@ -333,8 +334,25 @@ Notes uses a solid background. Music uses colors from the album cover.
 Document pages, signature canvases, and media previews keep their own colors.
 Windows contrast and transparency settings take priority.
 
-Drag a tool's top strip to move it. Drag the edges of Quick Look or Compare
-to resize the window. Both also support maximizing.
+Drag a tool's top strip to move it. Drag an edge or corner to resize Notes,
+Clipboard, Shelf, Translate, Quick Look, recording previews, Compare, Cutout,
+Crop, Edit Image, Edit Video, the PDF editor, Sign, or Storage.
+Oryn remembers the size and position you choose for each tool.
+Clipboard and Shelf adjust their height to fit the list until you resize them vertically.
+
+## Hardware acceleration
+
+If your build includes GPU support, open **Settings > General > Hardware acceleration**.
+
+| Mode | When Oryn uses the GPU |
+| --- | --- |
+| Automatic | Cutout batches of at least 6 images, OCR batches of at least 8 images or pages, and recordings of at least 30 seconds. |
+| CPU only | Run these models on the CPU. |
+| Prefer GPU | Try the GPU for small jobs too. |
+
+The first transcription can take longer while the graphics driver prepares shaders.
+Oryn retries on the CPU if a GPU job fails. Offline translation and interactive
+subject selection use the CPU. Video encoding has its own hardware selection.
 
 ## Update or remove Oryn
 

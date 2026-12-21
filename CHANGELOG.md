@@ -2,6 +2,15 @@
 
 [Download the latest installer](https://github.com/bong000/Oryn/releases/latest/download/Oryn-Setup.exe)
 
+## 0.5.1
+
+- Hold the pen still in **Annotate** to straighten lines and snap shapes and arrows. Select drawings to move or resize them, or right-click and drag to erase part of a stroke.
+- Type or paste text and images into **Translate**. Drag the divider to resize the input and translation.
+- Rename notes from their title or tab. Double-click files on the **Shelf** to open them in the default app, or press **Space** to preview them.
+- Click a recording preview to play it. Opening its folder keeps the preview available.
+- Hover over controls to see keyboard shortcuts. Resize the signature window and use **Ctrl+Z** to undo a stroke.
+- Improve animation and input responsiveness across the ring, timer, music player and tool windows.
+
 ## [0.5.0](https://github.com/bong000/Oryn/releases/tag/v0.5.0)
 
 - Open **Storage** to explore disk usage, find large files and review items before moving them to the Recycle Bin.

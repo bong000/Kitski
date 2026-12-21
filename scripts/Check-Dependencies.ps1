@@ -1,5 +1,5 @@
 # Offline check. Do not regenerate the lock as part of a build.
-param([switch]$CheckStaging)
+param([switch]$CheckStaging,[string]$AccelerationPath)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 $vendor=Join-Path $root 'vendor'
@@ -31,4 +31,23 @@ foreach($file in $files){
     $expected.Remove($path)
 }
 if($expected.Count){throw "Missing dependencies: $($expected.Keys -join ', ')"}
+foreach($row in Get-Content -LiteralPath "$PSScriptRoot\acceleration.sha256"){
+    if($row -cnotmatch '^([a-f0-9]{64})  ([a-zA-Z0-9.-]+)$'){throw "Malformed accelerator lock entry: $row"}
+    $expected.Add($Matches[2],$Matches[1])
+}
+$required='onnxruntime.dll','whisper-vulkan.exe','LICENSE','ThirdPartyNotices.txt','Whisper-LICENSE.txt'
+if(Compare-Object $required @($expected.Keys)){throw 'Unexpected accelerator lock inventory.'}
+if($AccelerationPath -or ($CheckStaging -and (Test-Path "$root\release\accel"))){
+    if(!$AccelerationPath){$AccelerationPath="$root\release\accel"}
+    foreach($file in Get-ChildItem -LiteralPath $AccelerationPath -Force){
+        if($file.PSIsContainer -or !$expected.ContainsKey($file.Name) -or
+           (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash -ne $expected[$file.Name]){
+            throw "Review unexpected or changed accelerator: $($file.Name)"
+        }
+        $expected.Remove($file.Name)
+    }
+    if($expected.Count){
+        throw "Missing accelerator files: $($expected.Keys -join ', ')"
+    }
+}
 Write-Output 'Dependency integrity check passed.'

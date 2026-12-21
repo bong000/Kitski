@@ -1,5 +1,7 @@
 // Part of AppearancePanel. Coordinates are relative to the content pane.
 static constexpr int wide=192,narrow=66,total=wide+w;
+static constexpr LPCWSTR accelerationModes[]={L"Automatic",L"CPU only",L"Prefer GPU"};
+int acceleration=-1;
 int rail=wide,targetRail=wide,startRail=wide;
 double railTime=0;
 LONG railLeft=0;
@@ -68,6 +70,9 @@ void readOptions(){
         wchar_t cmd[32768]{};DWORD n=sizeof cmd;
         atLogin=!RegGetValueW(HKEY_CURRENT_USER,runKey,L"Oryn",RRF_RT_REG_SZ,nullptr,cmd,&n)&&startupCommand()==cmd;
         office=OfficeEngine::preference();
+        auto folder=Notes::speechDir().parent_path();
+        acceleration=Acceleration::available(folder,L"onnxruntime.dll")||Acceleration::available(folder,L"whisper-vulkan.exe")?
+            int(Acceleration::mode()):-1;
         currency=Rates::baseCurrency();
     }
 }
@@ -171,6 +176,10 @@ void settingsAction(int id){
     case 203:action(Protocol::BrowserRing);break;
     case 204:action(Protocol::SelectionHints);break;
     case 205:action(PAUSE);break;
+    case 207:{
+        int choice=selectOption(id,accelerationModes,3,acceleration);
+        if(choice>=0&&!Acceleration::save(choice))note(L"Could not save hardware acceleration.");
+        readOptions();break;}
     case 206:{
         int result=selectOption(id,engines,3,office,true);
         if(result==9)OfficeEngine::download();
@@ -218,6 +227,7 @@ void settingsAction(int id){
     invalidate();
 }
 
+inline static constexpr LPCWSTR names[]={L"General",L"Appearance",L"Home ring",L"Shortcuts",L"Features",L"Languages",L"About"};
 void drawSettings(ColorF fg,ColorF muted,ColorF accent){
     auto rt=canvas.rt.Get();controls.clear();
     auto text=[&](const wstring& s,float x,float y,float width,ColorF color,IDWriteTextFormat* font=nullptr){
@@ -232,7 +242,6 @@ void drawSettings(ColorF fg,ColorF muted,ColorF accent){
         if(focusId==id)rt->DrawRoundedRectangle(RoundedRect(rect,5,5),canvas.color(accent),1);
         return over;
     };
-    constexpr LPCWSTR names[]={L"General",L"Appearance",L"Home ring",L"Shortcuts",L"Features",L"Languages",L"About"};
     constexpr LPCWSTR icons[]={L"Settings",L"Colour",L"Tools",L"Keys",L"Capture",L"Translate",L"Info"};
     fill(RectF(-rail,0,0,h),fg,preview.light?.035f:.032f);
     fill(RectF(-1,0,0,h),fg,.07f);
@@ -267,7 +276,7 @@ void drawSettings(ColorF fg,ColorF muted,ColorF accent){
     };
     float top=78;
     auto row=[&](int id,LPCWSTR title,LPCWSTR desc,int state=-1,wstring value=L"",bool drop=false){
-        float spacing=page==Features&&group==5?57.f:64.f;
+        float spacing=page==General&&acceleration>=0?60.f:page==Features&&group==5?57.f:64.f;
         float y=top+spacing/2;
         bool over=item(id,RectF(29,top+1,850,top+spacing-1));
         text(title,41,y-(desc[0]?10:0),535,over?accent:fg);
@@ -287,6 +296,7 @@ void drawSettings(ColorF fg,ColorF muted,ColorF accent){
         row(201,L"Launch at sign-in",L"Start Oryn in the system tray when you sign in to Windows.",atLogin);
         row(202,L"Base currency",L"Convert prices in Smart Capture to this currency.",-1,currency);
         row(206,L"Document converter",L"Automatic uses Microsoft Office first, then LibreOffice.",-1,engines[std::clamp(office,0,2)],true);
+        if(acceleration>=0)row(207,L"Hardware acceleration",L"Automatic uses the GPU for large batches and longer recordings.",-1,accelerationModes[acceleration],true);
         row(203,L"Browser ring",L"Show page and link actions when you open Oryn in a browser.",browserRingEnabled);
         row(204,L"Translate on Arabic selection",L"Offer translation when you select Arabic text.",selectionHints);
         row(205,L"Alt while dragging",L"Hold Alt while dragging files to open the ring.",!paused);

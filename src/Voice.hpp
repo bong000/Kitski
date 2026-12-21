@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <map>
 #include "Process.hpp"
+#include "Acceleration.hpp"
 namespace Notes {
 namespace fs=std::filesystem;
 static fs::path audioDir(){

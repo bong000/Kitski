@@ -177,7 +177,15 @@ struct Session {
     int fps=30,captured=0;Rect area;bool microphone=false,system=false;
     HANDLE pace=CreateWaitableTimerExW(nullptr,nullptr,2,TIMER_ALL_ACCESS);
     HANDLE wake=CreateEventW(nullptr,FALSE,FALSE,nullptr);
-    Path result;Str error;thread worker;
+    Path result;Str error;thread worker;Pic poster;
+    void makePoster(void* pixels,int w,int h){
+        // Sample a real frame, never the blank frames used to warm up the encoder.
+        double scale=min({1.,960./w,640./h});
+        Bitmap frame(w,h,w*4,PixelFormat32bppRGB,(BYTE*)pixels);
+        auto thumb=canvas(max(1,int(w*scale)),max(1,int(h*scale)));
+        Graphics g(thumb.get());g.SetInterpolationMode(InterpolationModeBilinear);
+        if(g.DrawImage(&frame,0,0,int(thumb->GetWidth()),int(thumb->GetHeight()))==Ok)poster=thumb;
+    }
     void requestStop(){stop=true;SetEvent(wake);}
     ~Session(){requestStop();if(worker.joinable())worker.join();if(wake)CloseHandle(wake);if(pace)CloseHandle(pace);}
     void encode(Path dest,bool test=false){
@@ -217,6 +225,7 @@ struct Session {
             if(paused||stop)continue;
             dib.get(area,frames);++captured;
             do{encoder.send(dib.pixels,w*h*4);++frames;}while(frames<target&&!stop&&!paused);
+            if(captured==1)try{makePoster(dib.pixels,w,h);}catch(...){/* Playback still works without a poster. */}
             if(test&&frames>=fps)break;
         }
         double duration=double(frames)/fps;

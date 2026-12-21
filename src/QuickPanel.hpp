@@ -60,6 +60,8 @@ struct Panel {
     HWND h=nullptr;Painter p;Mixer::Audio sound;
     bool keys=false,outputs=false,closing=false,shown=false;
     int hot=-1,drag=-1,listen=-1,scroll=0,rows=5,height=0,refresh=0,carry=0;
+    int pendingX=0;
+    bool volumeQueued=false;
     wstring warning;
     double since=0;
     static constexpr int top=57;
@@ -183,8 +185,14 @@ struct Panel {
     }
     void set(int i,float v){
         if(i<0||i>=int(sound.rows.size()))return;
+        v=std::clamp(v,0.f,1.f);if(sound.rows[i].volume==v)return;
         if(!sound.rows[i].set(v))note(L"Volume control unavailable");
         invalidate();
+    }
+    void flushVolume(){
+        if(!volumeQueued)return;
+        DockMotion::end(h,85);volumeQueued=false;
+        if(drag>=0)set(drag,slider(drag,pendingX));
     }
     void click(int id,int x){
         warning.clear();
@@ -230,6 +238,7 @@ struct Panel {
         }else if(p.look.style!=Appearance::Liquid)p.prepare();
     }
     LRESULT message(UINT m,WPARAM w,LPARAM l){
+        ShortcutTip::event(h,m);
         if(shown&&!closing&&(m==Protocol::RefreshTheme||m==WM_SETTINGCHANGE||m==WM_THEMECHANGED)){
             p.theme();material();invalidate();return 0;
         }
@@ -254,16 +263,21 @@ struct Panel {
         if(m==WM_TIMER&&w==1){update();return 0;}
         if(m==WM_KEYDOWN||m==WM_SYSKEYDOWN){if(!(l&(1LL<<30)))key(UINT(w));return 0;}
         if(m==WM_RBUTTONUP&&!keys){mixerMenu();return 0;}
-        if(m==WM_CAPTURECHANGED)drag=-1;
+        if(m==WM_TIMER&&w==85){flushVolume();return 0;}
+        if(m==WM_CAPTURECHANGED){flushVolume();drag=-1;}
         if(m==WM_MOUSELEAVE){hot=-1;invalidate();return 0;}
         if(m==WM_MOUSEWHEEL){
             POINT pt{GET_X_LPARAM(l),GET_Y_LPARAM(l)};ScreenToClient(h,&pt);
             carry+=GET_WHEEL_DELTA_WPARAM(w);int d=carry/120;carry%=120;
+            if(!d)return 0;
             int id=hit(int(pt.x/p.scale),int(pt.y/p.scale));
             if(!keys&&!outputs&&id>=400&&(!limit()||(w&MK_CONTROL))){
                 int i=id%100;set(i,sound.rows[i].volume+d*.02f);
-            }else scroll=std::clamp(scroll-d,0,limit());
-            invalidate();return 0;
+            }else{
+                int next=std::clamp(scroll-d,0,limit());
+                if(next!=scroll){scroll=next;hot=hit(int(pt.x/p.scale),int(pt.y/p.scale));invalidate();}
+            }
+            return 0;
         }
         if(m==WM_MOUSEMOVE||m==WM_LBUTTONDOWN||m==WM_LBUTTONUP){
             int x=int(GET_X_LPARAM(l)/p.scale),y=int(GET_Y_LPARAM(l)/p.scale);
@@ -272,9 +286,20 @@ struct Panel {
                 if(id>=500&&id-500>=int(sound.rows.size()))return 0;
                 click(id,x);return 0;
             }
-            if(m==WM_LBUTTONUP&&drag>=0){drag=-1;ReleaseCapture();invalidate();return 0;}
-            if(drag>=0)set(drag,slider(drag,x));
+            if(m==WM_LBUTTONUP&&drag>=0){
+                pendingX=x;flushVolume();set(drag,slider(drag,x));
+                drag=-1;ReleaseCapture();invalidate();return 0;
+            }
+            if(drag>=0){
+                pendingX=x;
+                if(!volumeQueued&&!(volumeQueued=DockMotion::begin(h,85)))set(drag,slider(drag,x));
+                return 0;
+            }
             if(hot!=id){hot=id;invalidate();
+                ShortcutTip::hover(h,id,[&]()->wstring{
+                    if(keys&&id==1&&listen<0)return L"Close (Esc)";
+                    return {};
+                });
                 TRACKMOUSEEVENT track{sizeof track,TME_LEAVE,h,0};TrackMouseEvent(&track);
             }
             SetCursor(LoadCursorW(nullptr,id>=0?IDC_HAND:IDC_ARROW));return 0;
@@ -289,7 +314,7 @@ struct Panel {
         }
         if(!a)return DefWindowProcW(hwnd,m,w,l);
         if(m==WM_NCDESTROY){
-            DockMotion::end(hwnd,84);if(active==hwnd)active=nullptr;
+            DockMotion::end(hwnd,84);DockMotion::end(hwnd,85);if(active==hwnd)active=nullptr;
             SetWindowLongPtrW(hwnd,GWLP_USERDATA,0);if(a->owned)delete a;
             return DefWindowProcW(hwnd,m,w,l);
         }
@@ -318,7 +343,7 @@ static void open(bool keys){
     int x=std::max(int(r.left),std::min(int(pt.x)-width/2,int(r.right)-width));
     WNDCLASSW wc{};wc.hInstance=GetModuleHandleW(nullptr);wc.lpszClassName=L"Oryn.Flyout";wc.lpfnWndProc=Panel::proc;
     wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);RegisterClassW(&wc);
-    HWND h=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_TOPMOST,wc.lpszClassName,keys?L"Oryn Shortcuts":L"Oryn Audio mixer",
+    HWND h=CreateWindowExW(WS_EX_TOOLWINDOW|(keys?0:WS_EX_TOPMOST),wc.lpszClassName,keys?L"Oryn Shortcuts":L"Oryn Audio mixer",
         WS_POPUP,x,pt.y,width,1,nullptr,nullptr,wc.hInstance,a);
     if(!h){delete a;return;}
     a->owned=true;

@@ -59,7 +59,7 @@
     }
     void drawOnce(){
         auto r=p.rt.Get();p.begin(frosted);
-        auto left=clock.remaining(GetTickCount64());int secs=int((left+999)/1000);
+        auto left=displayLeft();int secs=int((left+999)/1000);
         bool running=clock.state==Clock::Running,done=clock.state==Clock::Finished;
         auto text=[&](wstring s,float x,float y,IDWriteTextFormat* font,ColorF c,float alpha=1){
             r->DrawText(s.c_str(),UINT32(s.size()),font,RectF(x-135,y-54,x+135,y+54),p.color(c,alpha));
@@ -146,6 +146,12 @@
             hot==18?L"Minimize to pill":hot==17?L"Close":hot==8?(done?L"Dismiss":alarm.mode?(running?L"Cancel alarm":L"Set alarm"):
             running?L"Pause":editing()?L"Start":L"Resume"):editing()?alarm.label:L"";
         if(hint.size()>17)hint=hint.substr(0,16)+L"\u2026";
+        if(!naming&&!options){
+            if(hot==8)hint+=L" (Space)";
+            if(hot==9)hint+=L" (R)";
+            if(hot==18)hint+=L" (Esc)";
+            if(hot>=0&&hot<3)hint+=L" (Up/Down)";
+        }
         text(hint,180,306,p.font.Get(),naming?p.accent:p.ink,.88f);
         p.end();
     }

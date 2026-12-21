@@ -188,17 +188,25 @@ DWORD prepare(Work& task){
         if(WaitForSingleObject(task.stop,0)!=WAIT_TIMEOUT)return 1;
         Block b;ok=decode(f,i,b)&&WriteFile(in,b.blob.pbData,b.blob.cbData,&written,nullptr)&&written==b.blob.cbData;
     }
-    SetFilePointer(in,0,nullptr,FILE_BEGIN);
-    auto cmd=Child::quote(cli.wstring())+L" -ng -t 4 -l auto -nt -np -of oryn -m "+Child::quote(model.wstring())+L" -f -";
-    PROCESS_INFORMATION pi{};
-    if(!ok||WaitForSingleObject(task.stop,0)!=WAIT_TIMEOUT||
-       !Child::start(cli.c_str(),cmd,dir.c_str(),pi,in,task.output,BELOW_NORMAL_PRIORITY_CLASS))return 1;
-    CloseHandle(pi.hThread);
-    HANDLE waits[]={pi.hProcess,task.stop};
-    DWORD status=1;
-    if(WaitForMultipleObjects(2,waits,FALSE,INFINITE)==WAIT_OBJECT_0)GetExitCodeProcess(pi.hProcess,&status);
-    else {TerminateProcess(pi.hProcess,1);WaitForSingleObject(pi.hProcess,1000);}
-    CloseHandle(pi.hProcess);return status;
+    auto attempt=[&](const fs::path& engine,bool gpu)->DWORD{
+        if(SetFilePointer(in,0,nullptr,FILE_BEGIN)==INVALID_SET_FILE_POINTER||
+           SetFilePointer(task.output,0,nullptr,FILE_BEGIN)==INVALID_SET_FILE_POINTER||!SetEndOfFile(task.output))return 1;
+        auto cmd=Child::quote(engine.wstring())+(gpu?L"":L" -ng")+L" -t 4 -l auto -nt -np -of oryn -m "+Child::quote(model.wstring())+L" -f -";
+        PROCESS_INFORMATION pi{};
+        if(!ok||WaitForSingleObject(task.stop,0)!=WAIT_TIMEOUT||
+           !Child::start(engine.c_str(),cmd,dir.c_str(),pi,in,task.output,BELOW_NORMAL_PRIORITY_CLASS))return 1;
+        CloseHandle(pi.hThread);
+        HANDLE waits[]={pi.hProcess,task.stop};
+        DWORD status=1;
+        if(WaitForMultipleObjects(2,waits,FALSE,INFINITE)==WAIT_OBJECT_0)GetExitCodeProcess(pi.hProcess,&status);
+        else {TerminateProcess(pi.hProcess,1);WaitForSingleObject(pi.hProcess,1000);}
+        CloseHandle(pi.hProcess);return status;
+    };
+    if(Acceleration::speech(dir.parent_path(),bytes)){
+        if(!attempt(dir.parent_path()/L"accel/whisper-vulkan.exe",true)&&GetFileSize(task.output,nullptr)>0)return 0;
+        if(WaitForSingleObject(task.stop,0)!=WAIT_TIMEOUT)return 1;
+    }
+    return attempt(cli,false);
 }
 wstring transcript(){
     if(!transcriptFile)return {};

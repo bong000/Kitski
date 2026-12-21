@@ -77,6 +77,15 @@ int main(){
         auto& editor=*Notes::current;
         time("Notes save 12 tabs",4,[&]{editor.book.save();});
         time("Notes switch tab",6,[&]{editor.command(5);UpdateWindow(editor.h);});
+        if(!editor.indexPending||!editor.flush()||editor.indexPending)return 14;
+        Notes::Book stored;
+        if(!stored.load()||stored.index!=editor.book.index)return 15;
+        auto edited=editor.book.index;
+        SendMessageW(editor.edit,EM_SETSEL,0,-1);
+        SendMessageW(editor.edit,EM_REPLACESEL,TRUE,(LPARAM)L"Saved before switching");
+        if(!editor.dirty)return 17;
+        editor.command(5);
+        if(!stored.load()||stored.pages.at(edited)!=L"Saved before switching")return 16;
         time("Notes dock",1,[&]{editor.command(1);spinBench();});
         if(!Countdown::noteTab)return 12;
         time("Notes hover",1,[&]{Countdown::noteTab->setHover(true);spinBench();});

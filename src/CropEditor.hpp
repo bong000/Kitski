@@ -40,7 +40,7 @@ struct CropEditor:ToolView{
         switch(id){
             case 1:return L"Aspect ratio";case 2:return L"Set pixel dimensions";
             case 3:return L"Rotate or flip";
-            case 5:return L"Reset";case 6:return L"Review output   Enter";
+            case 5:return L"Reset";case 6:return L"Review output (Enter)";
             case 7:return L"Start time in seconds";case 8:return L"End time in seconds";
             case 9:return L"Playback speed";
             case 10:return plan.muted?L"Keep audio":L"Mute audio";
@@ -139,7 +139,7 @@ struct CropEditor:ToolView{
         g.FillRectangle(&surface,0,0,W,area+8);
         // Reuse the scaled frame until the frame or DPI changes.
         int pw=px(w),ph=px(hgt);
-        if(!scaled||scaledWidth!=pw||scaledHeight!=ph){
+        if(!scaled||(!View::moving&&(scaledWidth!=pw||scaledHeight!=ph))){
             scaled=canvas(pw,ph);
             Graphics buffer(scaled.get());
             buffer.SetInterpolationMode(InterpolationModeBilinear);
@@ -152,7 +152,8 @@ struct CropEditor:ToolView{
             buffer.DrawImage(preview.get(),-plan.width*.5f,-plan.height*.5f,float(plan.width),float(plan.height));
             scaledWidth=pw;scaledHeight=ph;
         }
-        g.DrawImage(scaled.get(),frame,0,0,pw,ph,UnitPixel);
+        if(View::moving)g.SetInterpolationMode(InterpolationModeBilinear);
+        g.DrawImage(scaled.get(),frame,0,0,scaledWidth,scaledHeight,UnitPixel);
         auto r=screenBox();
         auto saved=g.Save();g.ExcludeClip(r);g.FillRectangle(&shade,frame);g.Restore(saved);
         Pen border(Color(224,255,255,255)),corner(Color::White,3),guide(Color(128,255,255,255));
@@ -323,6 +324,7 @@ struct CropEditor:ToolView{
         repaint();
     }
     LRESULT message(UINT m,WPARAM w,LPARAM l)override{
+        track(m,l,w);
         int x=GET_X_LPARAM(l),y=GET_Y_LPARAM(l);
         if(m==Protocol::ScrubReady){
             Pic p;
@@ -379,7 +381,8 @@ struct CropEditor:ToolView{
                 if(scale<1)preview=resizePic(preview,max(1,int(plan.width*scale)),max(1,int(plan.height*scale)));
             }
         });
-        create(video?L"Oryn Edit video":L"Oryn Crop",820,video?628:548);loop();
+        create(video?L"Oryn Edit video":L"Oryn Crop",820,video?628:548,false,0,0,true,
+               video?L"Window.Video":L"Window.Crop",video?760:460,video?410:320);loop();
         if(accepted)result=plan;
         return accepted;
     }

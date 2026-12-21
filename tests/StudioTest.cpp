@@ -13,6 +13,45 @@ struct Probe:View{
 };
 static int checksHidden(){
     {
+        Temp temp;Items paths={temp.root/L"my file.pdf",temp.root/L"second.png"};
+        for(auto& p:paths)writeText(p,L"test");
+        auto block=dropData(paths);auto decoded=droppedFiles((HDROP)block);GlobalFree(block);
+        require(decoded==paths,L"Explorer file list");
+        Str first=paths[0].wstring();
+        require(shelfTextFiles(L"\""+first+L"\"\r\n\""+paths[1].wstring()+L"\"")==paths,L"Copy as path");
+        require(shelfTextFiles(first)==Items{paths[0]}&&shelfTextFiles(first+L"\nother text").empty()
+                &&shelfTextFiles(L"\\\\example\\share\\file").empty(),L"Plain clipboard paths");
+    }
+    if(Acceleration::use(Acceleration::Cpu,true)||Acceleration::use(Acceleration::Automatic,false)||
+       !Acceleration::use(Acceleration::Automatic,true)||!Acceleration::use(Acceleration::PreferGpu,false))return 91;
+    if(fs::is_regular_file(L"release/Oryn.OCR.exe")){
+        // Exercise the real worker fallback without changing user preferences.
+        Temp isolated;
+        auto previous=home;
+        home=isolated.root;
+        fs::create_directories(home/L"ocr");
+        fs::copy_file(previous.parent_path()/L"release/Oryn.OCR.exe",home/L"Oryn.OCR.exe");
+        for(auto file:{L"onnxruntime.dll",L"cutout12.onnx",L"cutout-detail.onnx"})
+            fs::copy_file(previous.parent_path()/L"release/ocr"/file,home/L"ocr"/file);
+        auto pic=canvas(256,256);
+        {Graphics g(pic.get());g.Clear(Color::White);SolidBrush brush(Color::Red);g.FillEllipse(&brush,50,50,156,156);}
+        Vision::Batch batch(8,true);batch.worker.gpu=true;
+        vector<BYTE> mask,again;
+        DWORD status=1;
+        Vision::paddle(pic,&status,nullptr,&mask,true,nullptr,&batch);
+        if(status||batch.worker.gpu||mask.size()!=1024*1024)return 92;
+        auto process=batch.worker.process;
+        Vision::paddle(pic,&status,nullptr,&again,true,nullptr,&batch);
+        if(status||!process||process!=batch.worker.process||mask!=again)return 93;
+        HANDLE wait=nullptr;
+        if(!DuplicateHandle(GetCurrentProcess(),process,GetCurrentProcess(),&wait,SYNCHRONIZE,FALSE,0))return 94;
+        batch.worker.reset();
+        auto stopped=WaitForSingleObject(wait,5000);CloseHandle(wait);
+        if(stopped!=WAIT_OBJECT_0)return 95;
+        home=previous;
+        std::cout<<"Cutout fallback, repeated mask and worker cleanup OK\n";
+    }
+    {
         Temp temp;
         auto page=canvas(120,160);
         {Graphics g(page.get());g.Clear(Color::White);}
@@ -260,7 +299,121 @@ static int checksHidden(){
                 clip.audioFilter().find(L"areverse,atempo=1.5")==0,L"Combined video filters");
         clip.speed=NAN;require(rejects(clip),L"Nonfinite playback speed");
         clip.reset();require(!clip.backwards&&!clip.muted&&clip.speed==1&&clip.audioFilter().empty(),L"Reset video edits");
-        Shelf collection;collection.paths={L"persistent"};collection.switchShelf();
+        Bitmap testPanel(414,300,PixelFormat32bppPARGB);
+        Graphics testGraphics(&testPanel);
+        Prompt prompt;prompt.W=440;prompt.label=L"Clip note";
+        prompt.draw(testGraphics);
+        require(prompt.hit(402,48)==2,L"Prompt apply aligned with text field");
+        prompt.hits.clear();prompt.multiline=true;prompt.draw(testGraphics);
+        require(prompt.hit(402,16)==2&&prompt.hit(402,56)<0,L"Clip note action above multiline editor");
+        Translation translation;
+        translation.W=414;translation.H=300;translation.pair=L"en-ar";
+        translation.draw(testGraphics);
+        require(translation.hit(85,270)==4,L"Google Translate visible before typing");
+        translation.online=0;translation.hits.clear();translation.draw(testGraphics);
+        int sendY=translation.divider()+23;
+        require(translation.hit(36,sendY)!=10,L"No empty online sends");
+        translation.original.body=L"sample";translation.hits.clear();translation.draw(testGraphics);
+        require(translation.hit(36,sendY)==10&&translation.hit(348,270)==11,L"Explicit browser action and offline return");
+        for(int i=0;i<3;++i)require(!prompt.wheelSteps(MAKEWPARAM(0,30)),L"Fractional wheel input");
+        require(prompt.wheelSteps(MAKEWPARAM(0,30))==1,L"Full wheel step");
+        require(prompt.wheelSteps(MAKEWPARAM(0,-240))==-2,L"Multiple reverse wheel steps");
+        Look zoomView;zoomView.sheet=true;zoomView.bufferW=16;zoomView.paintTop=1;zoomView.paintBottom=9;
+        DWORD pixels[16*8]{};
+        zoomView.framePixels=pixels;
+        Bitmap sample(2,2,PixelFormat32bppARGB);
+        {Graphics fill(&sample);fill.Clear(Color(128,255,0,0));}
+        require(zoomView.fastPreview(testGraphics,sample,{-1,0,14,10},{0,0,16,10},Color(255,0,0,255)),L"Interactive resize");
+        require(pixels[0]==0xff80007f&&pixels[7*16+12]==0xff80007f&&pixels[13]==0,L"Preview alpha and clipping");
+        SignPad pad;pad.W=470;pad.H=268;
+        require(pad.pad().Equals(Rect(20,50,430,140)),L"Default signature dimensions");
+        pad.newStroke();pad.append({40,40});pad.append({180,40});
+        pad.newStroke();pad.append({90,100});
+        pad.click(8);Color linePixel,dotPixel;
+        pad.sig->GetPixel(100,40,&linePixel);pad.sig->GetPixel(90,100,&dotPixel);
+        require(linePixel.GetA()>200&&!dotPixel.GetA(),L"One stroke undo");
+        pad.click(9);pad.sig->GetPixel(90,100,&dotPixel);
+        require(dotPixel.GetA()>200,L"Signature redo");
+        pad.click(1);require(!pad.marked,L"Clear drawing");
+        pad.click(8);require(pad.marked,L"Undo clear");
+        pad.newStroke();pad.append({45,55});pad.click(9);
+        require(pad.marked&&pad.cursor==int(pad.strokes.size()),L"Discard redo branch");
+        pad.W=900;pad.H=408;
+        require(pad.pad().Width==860&&pad.pad().Height==280,L"Signature resize");
+        Placement placement;
+        placement.sig=canvas(40,10);placement.page={0,0,400,400};placement.position();
+        int left=placement.stamp.X,top=placement.stamp.Y;
+        placement.message(WM_LBUTTONDOWN,MK_LBUTTON,MAKELPARAM(left+2,top+3));
+        require(placement.stamp.X==left&&placement.stamp.Y==top,L"Signature grab anchor");
+        placement.message(WM_LBUTTONUP,0,MAKELPARAM(left-18,top-17));
+        require(!placement.moving&&abs(placement.stamp.X-left+20)<=1&&abs(placement.stamp.Y-top+20)<=1,L"Signature drag release");
+        OnlineTarget picker;
+        picker.filter();
+        require(picker.matches.size()==249,L"Online translation targets");
+        picker.query=L"UR";picker.filter();
+        require(Str(googleTargets[picker.matches.at(0)].code)==L"ur",L"Target by code");
+        picker.query=L"traditional";picker.filter();
+        require(Str(googleTargets[picker.matches.at(0)].code)==L"zh-TW",L"Target by partial name");
+        picker.message(WM_MOUSEWHEEL,MAKEWPARAM(0,-120),0);
+        require(!picker.top,L"Short language list should stay still");
+        vector<Point> lineSamples{{0,0},{4,2}};
+        Lecture::sample(lineSamples,{8,0});
+        require(lineSamples[1].Y==1&&lineSamples.back().X==8,L"Pen stabilization");
+        Mark path{},shape{};path.points={{0,0},{32,3},{52,0},{90,1}};
+        require(InkFit::fit(path,shape)&&shape.tool==PenTool&&shape.points.size()==2,L"Line fit");
+        path.points={{0,0},{50,80},{100,0},{0,0}};
+        require(InkFit::fit(path,shape)&&shape.tool==InkTriangle,L"Triangle fit");
+        for(int direction:{1,-1}){
+            auto checkLoop=[&](vector<Point> points,int tool){
+                if(direction<0)reverse(points.begin(),points.end());
+                path.points=std::move(points);
+                require(InkFit::fit(path,shape)&&shape.tool==tool,L"Overshot closed shape");
+            };
+            checkLoop({{106,213},{117,202},{125,186},{134,160},{145,124},{154,107},{166,93},{176,84},{182,81},{184,96},{190,121},{198,145},{208,166},{222,193},{195,197},{157,203},{115,210},{90,214},{66,218}},InkTriangle);
+            for(auto corner:shape.points)require(corner.X>95,L"Triangle kept the overshoot");
+            checkLoop({{100,150},{100,60},{220,60},{220,150},{62,150}},Box);
+            require(shape.a.X>95,L"Rectangle kept the overshoot");
+            vector<Point> loop;
+            for(int i=0;i<=55;++i){
+                double t=i*6.283185/48;
+                loop.emplace_back(int(75*cos(t)),int(52*sin(t)));
+            }
+            checkLoop(loop,CircleTool);
+        }
+        path.points={{10,10},{100,10},{76,24},{100,10},{76,-5}};
+        require(InkFit::fit(path,shape)&&shape.tool==InkArrow&&shape.b.X>95,L"Arrow fit");
+        reverse(path.points.begin(),path.points.end());
+        require(InkFit::fit(path,shape)&&shape.tool==InkArrow&&shape.b.X>95,L"Head first");
+        path.points={{0,0},{50,80},{100,0}};
+        require(!InkFit::fit(path,shape),L"Keep V freehand");
+        path.points={{0,0},{100,0},{76,-18}};
+        require(!InkFit::fit(path,shape),L"Keep one-sided hook freehand");
+        path.points={{137,322},{143,299},{154,265},{165,239},{174,221},{186,206},{205,194},{230,183},{253,177},{282,171},{312,167},{342,164},{370,162},{399,160},{308,133},{372,133},{391,135},{404,140},{404,157},{371,214}};
+        for(int direction:{1,-1}){
+            require(InkFit::fit(path,shape)&&shape.tool==InkArrow&&shape.b.X>385&&shape.points.size()>8,
+                    L"Asymmetric arrow with a retraced upper wing");
+            reverse(path.points.begin(),path.points.end());
+        }
+        path.tool=PenTool;path.points.resize(14);
+        Mark wings{};wings.points={{308,133},{372,133},{391,135},{404,140},{404,157},{371,214}};
+        require(InkFit::joinHead(path,wings,shape)&&shape.b.X>385,L"Offset two-stroke arrow");
+        for(int radius:{50,95}){
+            path.points.clear();
+            for(int i=0;i<=48;++i){
+                double t=i*6.283185/48;
+                path.points.emplace_back(int(radius*cos(t))+i%3,int(50*sin(t)));
+            }
+            require(InkFit::fit(path,shape)&&shape.tool==CircleTool,L"Oval fit");
+        }
+        Shelf collection;collection.paths={L"persistent"};
+        require(collection.toolName(100).find(L"Space")!=Str::npos,L"Shelf preview hint");
+        require(collection.toolName(6)==L"Add from clipboard (Ctrl+V)",L"Shelf shortcut");
+        {
+            Capture shot;shot.selecting=false;
+            require(shot.toolName(PenTool)==L"Pen (4)"&&shot.toolName(21)==L"Save (Ctrl+S)",L"Capture shortcuts");
+            require(CropEditor().toolName(6)==L"Review output (Enter)",L"Crop shortcut");
+        }
+        collection.switchShelf();
         collection.paths={L"temporary"};collection.switchShelf();
         require(collection.paths[0]==L"persistent"&&collection.other[0]==L"temporary",L"Shelf isolation");
         std::cout<<"Crop geometry, batch scaling, invalid ranges and shelf isolation OK\n";

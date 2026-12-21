@@ -96,6 +96,7 @@ static vector<BYTE> protect(vector<BYTE> bytes,bool encode,bool signature=false,
     vector<BYTE> result(output.pbData,output.pbData+output.cbData);SecureZeroMemory(output.pbData,output.cbData);LocalFree(output.pbData);return result;
 }
 struct Clips:ToolView{
+    void repaintHover(int previous)override{repaintRows(previous);}
     vector<ClipEntry> stars;
     Str query;bool saved=false,search=true,allSelected=false;
     vector<int> visible;
@@ -143,15 +144,15 @@ struct Clips:ToolView{
         }
     }
     Str toolName(int id)override{
-        if(id==4)return search?L"Hide search":L"Search   Ctrl+F";
+        if(id==4)return search?L"Hide search":L"Search (Ctrl+F)";
         if(id==5)return saved?L"History":L"Saved favourites";
         if(id>=400)return L"Copy text from image";
         if(id>=300)return L"Pin reference";
         if(id>=200)return id-200<int(list().size())&&starIndex(list()[id-200])>=0?L"Remove favourite":L"Save encrypted favourite";
-        if(id>=100)return L"Copy";
+        if(id>=100)return !visible.empty()&&id==100+visible[clamp(top,0,int(visible.size())-1)]?L"Copy (Enter)":L"Copy";
         if(id==3)return L"Clear history";
         if(id==2)return record?L"Pause history":L"Track in background";
-        if(id==1)return L"Add current clipboard   Ctrl+V";
+        if(id==1)return L"Add current clipboard (Ctrl+V)";
         return {};
     }
     vector<ClipEntry> clips;bool record=false;int top=0;
@@ -205,14 +206,15 @@ struct Clips:ToolView{
         try{if(item.read(h))insert(std::move(item));}catch(const Str&){if(manual)throw;}
     }
     int preferredHeight(){filter();return 62+(search?40:0)+clamp(int(visible.size()),1,6)*60;}
+    int capacity()const{return max(1,(H-62-(search?40:0))/60);}
     void adjust(){
-        if(!h||H==preferredHeight())return;
+        if(!h||placement.fixedHeight||IsZoomed(h)||H==preferredHeight())return;
         RECT r;GetWindowRect(h,&r);MONITORINFO mi{sizeof mi};GetMonitorInfoW(MonitorFromWindow(h,MONITOR_DEFAULTTONEAREST),&mi);
         int height=px(preferredHeight()+header);
         SetWindowPos(h,nullptr,r.left,max(int(mi.rcWork.top),min(int(r.top),int(mi.rcWork.bottom)-height)),r.right-r.left,height,SWP_NOACTIVATE|SWP_NOZORDER);
     }
     void draw(Graphics& g)override{
-        filter();top=clamp(top,0,max(0,int(visible.size())-6));
+        filter();top=clamp(top,0,max(0,int(visible.size())-capacity()));
         if(search){
             toolChip(*this,g,4,94,{12,4,32,32},false,3);
             Pen edge(Color(34,ink.GetR(),ink.GetG(),ink.GetB()));g.DrawLine(&edge,16,42,W-16,42);
@@ -231,7 +233,7 @@ struct Clips:ToolView{
             text(g,query.empty()?L"Search clipboard":allSelected?query:query+L"|",{51,4,W-70,32},15,query.empty()?muted:ink);
         }
         Pen rule(Color(27,ink.GetR(),ink.GetG(),ink.GetB()));
-        for(int j=top;j<min(int(visible.size()),top+6);j++){
+        for(int j=top;j<min(int(visible.size()),top+capacity());j++){
             int i=visible[j];auto& item=list()[i];int y=(search?44:4)+(j-top)*60;
             bool over=hover>=100&&hover%100==i;
             hits.emplace_back(Rect(8,y,W-16,60),100+i);
@@ -312,7 +314,11 @@ struct Clips:ToolView{
             for(auto& file:images){ClipEntry entry;entry.encode(load(file));insert(std::move(entry));adjust();}
             return 0;
         }
-        if(m==WM_MOUSEWHEEL){top+=GET_WHEEL_DELTA_WPARAM(w)>0?-1:1;repaint();return 0;}
+        if(m==WM_MOUSEWHEEL){
+            int next=clamp(top-wheelSteps(w),0,max(0,int(visible.size())-capacity()));
+            if(next!=top){top=next;hover=-1;hideTip();repaint();}
+            return 0;
+        }
         track(m,l,w);
         if(m==History::changed){refresh();return 0;}
         if(m==WM_CLIPBOARDUPDATE&&record&&GetClipboardOwner()!=h){collect();adjust();return 0;}
@@ -321,7 +327,8 @@ struct Clips:ToolView{
     // Opening history must not import a pre-launch or paused clipboard item.
     void openPanel(){
         fadeIn=true;
-        create(L"Oryn Clipboard",478,preferredHeight());
+        placement.autoHeight=true;
+        create(L"Oryn Clipboard",478,preferredHeight(),false,0,0,true,L"Window.Clipboard",380,192);
         DragAcceptFiles(h,TRUE);
     }
     void start(){

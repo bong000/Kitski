@@ -37,24 +37,24 @@ struct ImageEditor:ToolView{
     Str toolName(int id)override{
         switch(id){
             case 1:return L"Resize proportionally";
-            case 2:return L"Rotate clockwise   R";
-            case 3:return L"Mirror horizontally   M";
-            case 4:return L"Grayscale   G";
-            case 5:return L"Undo   Ctrl+Z";
-            case 6:return L"Redo   Ctrl+Y";
+            case 2:return L"Rotate clockwise (R)";
+            case 3:return L"Mirror horizontally (M)";
+            case 4:return L"Grayscale (G)";
+            case 5:return L"Undo (Ctrl+Z)";
+            case 6:return L"Redo (Ctrl+Y)";
             case 7:return L"Pin image";
-            case 8:return L"Copy image   Ctrl+C";
-            case 9:return L"Save PNG   Ctrl+S";
-            case 10:return L"Apply width   Enter";
-            case 11:return L"Cancel   Esc";
-            case CropArea:return L"Crop   C";
+            case 8:return L"Copy image (Ctrl+C)";
+            case 9:return L"Save PNG (Ctrl+S)";
+            case 10:return L"Apply width (Enter)";
+            case 11:return L"Cancel (Esc)";
+            case CropArea:return L"Crop (C)";
             case Adjust:return L"Adjust light and colour";
             case BlurArea:return L"Blur or pixelate a region";
             case Mosaic:return L"Pixelate";
             case Cutout:return state.cutout?L"Restore background":L"Remove background (preview)";
-            case Compare:return L"Compare before and after";
-            case Apply:return L"Apply   Enter";
-            case Cancel:return L"Cancel   Esc";
+            case Compare:return compare?L"End comparison (Esc)":L"Compare before and after";
+            case Apply:return L"Apply (Enter)";
+            case Cancel:return L"Cancel (Esc)";
             case Brightness:return L"Brightness";
             case Contrast:return L"Contrast";
             case Saturation:return L"Saturation";
@@ -178,10 +178,12 @@ struct ImageEditor:ToolView{
                 g.FillRectangle(&alternate,area.X+i,area.Y+j,min(a-i,12),min(b-j,12));
         }
         auto photo=[&](const Pic& p){
-            auto view=(p==compare?beforeScreen:editedScreen).fitTo(p,px(a),px(b));
+            auto& cache=p==compare?beforeScreen:editedScreen;
+            auto view=View::moving&&cache.pixels&&cache.from.lock()==p?cache.pixels:cache.fitTo(p,px(a),px(b));
+            if(View::moving)g.SetInterpolationMode(InterpolationModeBilinear);
             if(mode==Adjust){
                 if(!adjusted||adjusted->GetWidth()!=view->GetWidth()||adjusted->GetHeight()!=view->GetHeight())
-                    adjusted=canvas(px(a),px(b));
+                    adjusted=canvas(view->GetWidth(),view->GetHeight());
                 colour(view,adjusted,levels,state.mono);view=adjusted;
             }
             g.DrawImage(view.get(),area,0,0,view->GetWidth(),view->GetHeight(),UnitPixel);
@@ -409,6 +411,6 @@ struct ImageEditor:ToolView{
     }
     void start(const Path& path){
         filename=path.filename().wstring();prepare(load(path,true));
-        create(L"Oryn Edit image",720,494);loop();
+        create(L"Oryn Edit image",720,494,false,0,0,true,L"Window.Image",700,340);loop();
     }
 };

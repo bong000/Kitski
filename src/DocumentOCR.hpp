@@ -74,18 +74,20 @@ struct TextLayer {
 };
 inline void searchable(Doc& doc,const Path& output){
     TextLayer layer{doc};
+    Vision::Batch worker(doc.count());
     int added=0;bool existing=false;
     for(int i=0;i<doc.count();i++){
         checkpoint();
         if(hasText(doc.pageText(i))){existing=true;continue;}
         auto image=doc.render(i,2000);
-        auto read=Vision::read(image);
+        auto read=Vision::batchRead(image,worker);
         added+=layer.add(i,read,image->GetWidth(),image->GetHeight());
     }
     require(added>0,existing?L"No new text found. This PDF already contains text.":L"No readable text found.");
     checkpoint();doc.save(output);
 }
 inline void batch(const Items& files,const Path& output,atomic<int>& current){
+    Vision::Batch worker(files.size());
     ofstream stream(output,ios::binary);bool found=false;
     auto append=[&](const Str& text){
         if(!hasText(text))return;
@@ -97,13 +99,14 @@ inline void batch(const Items& files,const Path& output,atomic<int>& current){
         checkpoint();
         if(matchesType(f)==L"PDF"){
             Doc doc(f);
+            worker.consider(doc.count());
             for(int i=0;i<doc.count();i++){
                 checkpoint();auto text=doc.pageText(i);
-                if(hasText(text))append(text);else append(Vision::read(doc.render(i,2000)).body);
+                if(hasText(text))append(text);else append(Vision::batchRead(doc.render(i,2000),worker).body);
             }
         }else{
             require(matchesType(f)==L"Images",L"Choose images or PDFs.");
-            append(Vision::read(load(f)).body);
+            append(Vision::batchRead(load(f),worker).body);
         }
         current++;
     }

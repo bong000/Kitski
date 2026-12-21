@@ -32,7 +32,7 @@ struct Review:Look {
     }
     void recordAction(int id)override{
         if(busy)return;
-        if(player&&playing){player->Pause();playing=false;repaint();}
+        if(player&&playing)togglePlayback();
         if(id==120)copyFiles(h,{file});
         if(id==121||id==122||id==123)ConvertPanel().start({file},id==121?L"Trim":id==122?L"Compress":L"GIF");
         if(id==125){
@@ -48,8 +48,19 @@ struct Review:Look {
                 try{
                     Temp tmp;auto wav=tmp.root/L"track.wav",prefix=tmp.root/L"text";
                     require(!ff(file,{L"-vn",L"-ar",L"16000",L"-ac",L"1"},wav),L"No audio track. Enable microphone or system audio before recording.");
-                    require(!run(L"speech/whisper-cli",{L"-ng",L"-t",L"4",L"-l",L"auto",L"-nt",L"-otxt",L"-of",prefix,L"-m",home/L"speech/base.bin",L"-f",wav},{},home/L"speech"),L"Transcription failed.");
-                    words=readText(tmp.root/L"text.txt");
+                    auto attempt=[&](bool gpu){
+                        Path target=gpu?tmp.root/L"accelerated":prefix;
+                        Args args={L"-t",L"4",L"-l",L"auto",L"-nt",L"-otxt",L"-of",target,L"-m",home/L"speech/base.bin",L"-f",wav};
+                        if(!gpu)args.insert(args.begin(),L"-ng");
+                        if(run(gpu?L"accel/whisper-vulkan":L"speech/whisper-cli",args,{},home/L"speech"))return false;
+                        words=readText(target.wstring()+L".txt");
+                        return true;
+                    };
+                    bool done=false;
+                    if(Acceleration::speech(home,fs::file_size(wav))){
+                        try{done=attempt(true)&&words.find_first_not_of(L" \r\n\t")!=Str::npos;}catch(const Str&){checkpoint();}
+                    }
+                    require(done||attempt(false),L"Transcription failed.");
                     require(words.find_first_not_of(L" \r\n\t")!=Str::npos,L"No speech detected.");
                 }catch(const Str& e){failure=e;}catch(...){failure=L"Transcription failed.";}
                 PostMessageW(h,Protocol::RecordingUpdate,0,0);
@@ -59,11 +70,12 @@ struct Review:Look {
     }
 };
 struct Pill:ToolView {
+    Str stopLabel=L"Stop and save";
     Session session;
     int reported=-1;
     Str toolName(int id)override{
         if(id==1)return session.paused?L"Resume":L"Pause";
-        return id==2?L"Stop and save":L"Annotate";
+        return id==2?stopLabel:L"Annotate";
     }
     void draw(Graphics& g)override{
         SolidBrush mark(session.paused?Color(255,255,204,119):Color(255,255,83,99));
@@ -113,12 +125,13 @@ struct Pill:ToolView {
         require(SetWindowDisplayAffinity(h,0x11),L"Windows could not hide recording controls from capture.");
         require(SetTimer(h,12,100,nullptr)!=0,L"Unable to start recording controls.");
         auto binding=Keys::read(Keys::get(Protocol::StopRecording));
-        if(!(binding&Keys::disabled))Keys::bind(h,Protocol::StopRecording,binding);
+        if(!(binding&Keys::disabled)&&Keys::bind(h,Protocol::StopRecording,binding))
+            stopLabel+=L" ("+Keys::label(binding)+L")";
         show();DwmFlush();session.launch(available(dir/filename));loop();UnregisterHotKey(h,Protocol::StopRecording);
         if(!session.done)return;
         session.worker.join();require(session.error.empty(),session.error);
         if(!session.result.empty()){
-            Review review;review.recorded=true;review.start(session.result);
+            Review review;review.recorded=true;review.pic=std::move(session.poster);review.start(session.result);
         }
     }
 };
@@ -146,6 +159,33 @@ static int check(){
         media(s.result,trim,true,L"Trim",L"0.1,0.6");
         media(s.result,gif,true,L"GIF",L"");
         require(fs::file_size(gif)&&fs::file_size(trim),L"Recording export");
+        require(s.poster&&s.poster->GetWidth()==960&&s.poster->GetHeight()==540,L"Recording poster");
+        Color samplePixel;s.poster->GetPixel(5,20,&samplePixel);
+        require(samplePixel.GetR()>200,L"Poster used encoder warmup");
+        struct PlayerCheck:Review{
+            int step=0;bool passed=false;
+            LRESULT message(UINT m,WPARAM w,LPARAM l)override{
+                if(m==WM_TIMER&&w==171){
+                    if(step==0&&player&&posterVisible()&&hit(W/2,H/2)==4){
+                        SendMessageW(h,WM_LBUTTONUP,0,MAKELPARAM(px(W/2),px(header+H/2)));
+                    }else if(step==1&&playing&&IsWindowVisible(media)){
+                        SendMessageW(media,WM_LBUTTONUP,0,MAKELPARAM(50,50));
+                    }else if(step==2&&!playing){
+                        SendMessageW(h,WM_KEYDOWN,VK_SPACE,0);
+                        SetTimer(h,171,1800,nullptr);
+                    }else{
+                        passed=step==3&&!playing&&posterVisible();KillTimer(h,171);close();
+                    }
+                    ++step;return 0;
+                }
+                return Review::message(m,w,l);
+            }
+            void draw(Graphics& g)override{
+                Review::draw(g);if(!step)SetTimer(h,171,250,nullptr);
+            }
+        } check;
+        check.recorded=true;check.pic=s.poster;check.start(s.result);
+        require(check.passed,L"Click recording poster to play and video to pause");
         Review review;review.recorded=true;review.W=810;review.H=574;
         auto preview=canvas(810,574);{Graphics g(preview.get());review.drawControls(g);}
         require(review.hit(60,545)==121&&review.hit(100,545)==122&&review.hit(140,545)==124&&review.hit(180,545)==123&&review.hit(680,545)==120,L"Recording controls");

@@ -106,7 +106,7 @@ static void run(const Str& op,HWND target,HWND sender){
     wchar_t title[512]{};GetWindowTextW(target,title,512);
     if(clip){
         require(!page.secret,L"");
-        if(page.selection.empty())page.selection=Prompt().ask(L"Selected text",L"");
+        if(page.selection.empty())page.selection=Prompt().ask(L"Clip note",L"",true);
         require(!page.selection.empty(),L"");
         require(page.selection.size()<=5000,L"Select up to 5,000 characters.");
     }

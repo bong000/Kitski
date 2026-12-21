@@ -97,7 +97,8 @@ struct MapView:ToolView {
     bool alphabetical=false,reverse=false;
     int zoom=0,focus=0,firstSmall=0,zoomEnd=0,zoomStart=0,zoomWheel=0;
     Str returning;
-    ULONGLONG transitionAt=0;
+    double transitionAt=0;
+    UINT animationMessage()const override{return transitionAt?88:0;}
     int anchorId=-1,pressed=-1;
     Point down;
     void resetView(){
@@ -107,7 +108,6 @@ struct MapView:ToolView {
         repaint();
     }
     void stopMotion(){
-        if(h)KillTimer(h,88);
         transitionAt=0;prior.clear();returning.clear();
     }
     void prepareMove(const Str& dest){
@@ -137,8 +137,7 @@ struct MapView:ToolView {
             if(found==items.end()){stopMotion();return;}
             anchorId=100+int(found-items.begin());
         }
-        transitionAt=GetTickCount64();
-        if(!SetTimer(h,88,12,nullptr))stopMotion();
+        transitionAt=frameTime();
     }
     int hit(int x,int y)override{
         int id=View::hit(x,y);
@@ -218,7 +217,7 @@ struct MapView:ToolView {
         }
     }
     void animateRing(Graphics& g){
-        float t=min(1.f,float(GetTickCount64()-transitionAt)/220);
+        float t=min(1.f,float(frameTime()-transitionAt)/220);
         t=t*t*(3-2*t);
         if(reverse)t=1-t;
         auto& parent=reverse?arcs:prior;
@@ -429,15 +428,22 @@ struct MapView:ToolView {
     Str toolName(int id)override{
         switch(id){
             case 1:return L"Change drive";
-            case 24:return L"Move selection to Recycle Bin";
+            case 20:return L"Cancel (Esc)";
+            case 24:return L"Move selection to Recycle Bin (Delete)";
             case 4:return L"Choose folder";
-            case 5:return L"Refresh   F5";
+            case 5:return L"Refresh (F5)";
             case 8:return L"Filter and sort";
-            case 6:return zoom?L"Reset zoom":filter>=0?L"Clear filter":L"Up one folder";
+            case 6:return zoom?L"Reset zoom (Backspace)":filter>=0?L"Clear filter (Backspace)":L"Up one folder (Backspace)";
             case 12:return L"Files created in the last 7 days";
             case 14:return L"Files last modified at least a year ago";
         }
         if(id==99)return L"Smaller items";
+        if(id>=100&&!loading&&id-100<int(list().items.size())){
+            auto& item=list().items[id-100];
+            if(!item.folder&&item.type<0&&safeLocal(item.path))
+                return selectable(id-100)?L"Quick Look (Space)   Recycle (Delete)":L"Quick Look (Space)";
+            if(selectable(id-100))return L"Recycle (Delete)";
+        }
         return {};
     }
     int menu(const vector<Str>& entries){
@@ -660,7 +666,7 @@ struct MapView:ToolView {
         }
         if(m==WM_KEYDOWN&&w==VK_ESCAPE&&!selected.empty()){clearSelection();repaint();return 0;}
         if(m==WM_TIMER&&w==88){
-            if(!transitionAt||GetTickCount64()-transitionAt>=220){stopMotion();layer.reset();}
+            if(!transitionAt||frameTime()-transitionAt>=220){stopMotion();layer.reset();}
             repaint();return 0;
         }
         if(m==WM_KEYDOWN&&w==VK_SPACE&&!loading){
@@ -745,7 +751,7 @@ struct MapView:ToolView {
         n=4;RegGetValueW(HKEY_CURRENT_USER,Appearance::key,L"SearchDisabled",RRF_RT_REG_DWORD,nullptr,&disabled,&n);
         if(status||source>2)source=(disabled&4)?2:0;
         req.useIndex=!source&&!(disabled&2);
-        create(L"Oryn Storage",960,592,false,0,0,true);reload();loop();
+        create(L"Oryn Storage",960,592,false,0,0,true,L"Window.Storage",750,480);reload();loop();
     }
 };
 }

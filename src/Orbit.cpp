@@ -52,6 +52,7 @@ static UINT monitorDpi(HMONITOR);
 #include "DockMotion.hpp"
 #include "DockPosition.hpp"
 #include "ShortcutConfig.hpp"
+#include "ShortcutTip.hpp"
 #include "ComponentOffer.hpp"
 #include "Peek.hpp"
 #include "QuickPanel.hpp"
@@ -145,7 +146,18 @@ static void scheduleDrag(){
     else if(!SetTimer(host,1,next,nullptr))return;
     dragInterval=next;
 }
-static void CALLBACK dragEvent(HWINEVENTHOOK,DWORD,HWND,LONG,LONG,DWORD,DWORD){
+static bool shellDrag=false,blockDrag=false;
+static HWND pressWindow=nullptr;
+static bool dragTravel(POINT start,POINT pt){
+    return abs(pt.x-start.x)>=std::max(5,GetSystemMetrics(SM_CXDRAG))||
+           abs(pt.y-start.y)>=std::max(5,GetSystemMetrics(SM_CYDRAG));
+}
+static bool taskSwitcher(HWND fg){
+    wchar_t cls[80]{};GetClassNameW(fg,cls,80);
+    return !wcscmp(cls,L"MultitaskingViewFrame")||!wcscmp(cls,L"TaskSwitcherWnd")||!wcscmp(cls,L"XamlExplorerHostIslandWindow");
+}
+static void CALLBACK dragEvent(HWINEVENTHOOK,DWORD event,HWND,LONG,LONG,DWORD,DWORD){
+    shellDrag=event==EVENT_SYSTEM_DRAGDROPSTART;
     if(host&&!paused&&dragInterval)PostMessageW(host,WM_TIMER,1,0);
 }
 static void action(int id){
@@ -232,8 +244,12 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
             BOOL down=GetAsyncKeyState(VK_LBUTTON)<0;
             if(held!=down){
                 held=down;
+                if(down){
+                    GetCursorPos(&dragStart);pressWindow=GetForegroundWindow();
+                    blockDrag=taskSwitcher(pressWindow)||GetAsyncKeyState(VK_TAB)<0;
+                }
                 if(selectionHints&&down){
-                    GetCursorPos(&dragStart);dragSource=GetForegroundWindow();
+                    dragSource=pressWindow;
                     wchar_t cls[96]{};GetClassNameW(dragSource,cls,96);
                     if(!wcsncmp(cls,L"Oryn.",5)||!wcscmp(cls,L"CabinetWClass")||!wcscmp(cls,L"Progman")||!wcscmp(cls,L"WorkerW"))dragSource=nullptr;
                 }else if(selectionHints&&dragSource&&!latch&&GetForegroundWindow()==dragSource){
@@ -243,8 +259,14 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
                 }
             }
             scheduleDrag();
-            if(!down)latch=FALSE;
-            else if(!paused&&!latch&&GetAsyncKeyState(VK_MENU)<0){latch=TRUE;openRing(DRAG);}
+            if(!down){latch=FALSE;shellDrag=false;}
+            else if(!paused&&!latch&&!blockDrag&&GetAsyncKeyState(VK_MENU)<0){
+                POINT cursor{};GetCursorPos(&cursor);auto fg=GetForegroundWindow();
+                if(GetAsyncKeyState(VK_TAB)<0||taskSwitcher(fg))blockDrag=true;
+                else if(shellDrag||(fg==pressWindow&&dragTravel(dragStart,cursor))){
+                    latch=TRUE;openRing(DRAG);
+                }
+            }
         }return 0;
     case TRAY:
         if(l==WM_LBUTTONUP)openFromShell(GetForegroundWindow());

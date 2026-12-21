@@ -38,9 +38,9 @@ inline Pic composite(Pic image,const vector<BYTE>& alpha,int mw,int mh,bool trim
     return result;
 }
 }
-static Pic removeBackground(Pic pic){
+static Pic removeBackground(Pic pic,Vision::Batch* batch=nullptr){
     vector<BYTE> mask;DWORD status=1;
-    Vision::paddle(pic,&status,nullptr,&mask);
+    Vision::paddle(pic,&status,nullptr,&mask,true,nullptr,batch);
     require(!status&&mask.size()==1024*1024,L"Cutout could not start. Check the installed models.");
     return Matte::composite(pic,mask,1024,1024);
 }

@@ -48,12 +48,8 @@ struct QRCard:ToolView{
     LRESULT message(UINT m,WPARAM w,LPARAM l)override{track(m,l,w);return View::message(m,w,l);}
     void start(const Str& data){image=Vision::qr(data);int n=image->GetWidth();create(L"Oryn QR",n,n+48);loop();}
 };
-static Items clipboardFiles(HWND h){
+static Items droppedFiles(HDROP drop){
     Items paths;
-    if(!IsClipboardFormatAvailable(CF_HDROP)||!OpenClipboard(h))return paths;
-    struct Unlock{~Unlock(){CloseClipboard();}} guard;
-    if(History::excluded())return {};
-    auto drop=(HDROP)GetClipboardData(CF_HDROP);
     if(drop){
         auto n=DragQueryFileW(drop,UINT(-1),nullptr,0);
         require(n<=2000,L"Select fewer files.");
@@ -63,6 +59,12 @@ static Items clipboardFiles(HWND h){
         }
     }
     return paths;
+}
+static Items clipboardFiles(HWND h){
+    if(!IsClipboardFormatAvailable(CF_HDROP)||!OpenClipboard(h))return {};
+    struct Unlock{~Unlock(){CloseClipboard();}} guard;
+    if(History::excluded())return {};
+    return droppedFiles((HDROP)GetClipboardData(CF_HDROP));
 }
 static Path saveClip(const ClipEntry& item,Path dir,Str ext){
     if(dir.empty()){auto p=pick(true);if(p.empty())return {};dir=p.front();}
@@ -148,20 +150,91 @@ static Str translationURL(const Str& input,const Str& target){
     }
     return url;
 }
-static bool translateOnline(const Str& input){
+#include "GoogleLanguages.hpp"
+struct OnlineTarget:ToolView{
+    Str toolName(int id)override{return id==cursor?L"Choose language (Enter)":L"";}
+    Str query;
+    vector<int> matches;
+    static constexpr int visible=8;
+    int cursor=0,top=0,selected=-1;
+    void filter(){
+        matches.clear();cursor=top=0;
+        auto key=lower(query);
+        for(int i=0;i<int(size(googleTargets));++i){
+            auto& t=googleTargets[i];
+            auto name=lower(t.name),code=lower(t.code);
+            if(key.empty()||name.find(key)==0)matches.push_back(i);
+            else if(code==key)matches.insert(matches.begin(),i);
+        }
+        if(!key.empty())for(int i=0;i<int(size(googleTargets));++i){
+            auto& t=googleTargets[i];
+            auto name=lower(t.name);
+            if(name.find(key)!=Str::npos&&name.find(key)!=0&&lower(t.code)!=key)matches.push_back(i);
+        }
+        repaint();
+    }
+    void draw(Graphics& g)override{
+        text(g,L"Choose a Google Translate language",{18,4,W-36,30},14,muted);
+        text(g,query.empty()?L"Search languages":query,{18,36,W-36,36},16,query.empty()?muted:ink);
+        Pen rule(tint,1);g.DrawLine(&rule,18,73,W-18,73);
+        int n=int(matches.size());
+        if(!n)text(g,L"No languages found",{18,83,W-36,38},14,muted);
+        for(int j=top;j<min(n,top+visible);++j){
+            Rect row(10,81+(j-top)*36,W-20,36);
+            auto& t=googleTargets[matches[j]];
+            text(g,t.name,{18,row.Y,W-100,36},15,j==cursor?tint:ink,j==cursor);
+            text(g,t.code,{W-79,row.Y,60,36},13,muted,false,true);
+            hits.emplace_back(row,j);
+        }
+        if(n>visible){
+            int len=max(18,288*visible/n);
+            roundBox(g,{W-7,81+(288-len)*top/(n-visible),3,len},1,muted);
+        }
+    }
+    void click(int id)override{
+        if(id>=0&&id<int(matches.size())){selected=matches[id];close();}
+    }
+    LRESULT message(UINT m,WPARAM w,LPARAM l)override{
+        track(m,l,w);
+        int n=int(matches.size());
+        if(m==WM_MOUSEWHEEL){
+            int next=clamp(top-3*wheelSteps(w),0,max(0,n-visible));
+            if(next!=top){top=next;cursor=clamp(cursor,top,top+visible-1);repaint();}
+            return 0;
+        }
+        if(m==WM_MOUSEMOVE){
+            int i=hit(GET_X_LPARAM(l),GET_Y_LPARAM(l));
+            if(i>=0&&i<n&&i!=cursor){cursor=i;repaint();}
+        }
+        if(m==WM_KEYDOWN){
+            if(w==VK_ESCAPE&&!query.empty()){query.clear();filter();return 0;}
+            if(w==VK_RETURN){click(cursor);return 0;}
+            if(n&&(w==VK_DOWN||w==VK_UP)){
+                cursor=clamp(cursor+(w==VK_UP?-1:1),0,n-1);
+                top=clamp(top,max(0,cursor-visible+1),cursor);repaint();return 0;
+            }
+        }
+        if(m==WM_CHAR){
+            if(w==8&&!query.empty())query.pop_back();
+            else if(w>=32&&w!=127&&query.size()<36)query+=wchar_t(w);
+            else return 0;
+            filter();return 0;
+        }
+        return View::message(m,w,l);
+    }
+    int choose(){filter();create(L"Oryn Google Translate",360,380);loop();return selected;}
+};
+static bool translateOnline(const Str& input,int target){
     require(!input.empty(),L"No text recognized.");
     require(input.size()<=5000,L"Choose a shorter passage.");
-    int target=Choices().choose(L"Google Translate",L"Send text to Google in your browser",{{L"English",99},{L"Arabic",99},{L"French",99},{L"Spanish",99},{L"German",99},{L"Hindi",99},{L"Urdu",99}});
-    if(target<0)return false;
-    static const wchar_t* codes[]={L"en",L"ar",L"fr",L"es",L"de",L"hi",L"ur"};
-    auto url=translationURL(input,codes[target]);
+    if(target<0||target>=int(size(googleTargets)))return false;
+    auto url=translationURL(input,googleTargets[target].code);
     require(url.size()<30000,L"Choose a shorter passage.");
     require((INT_PTR)ShellExecuteW(nullptr,L"open",url.c_str(),nullptr,nullptr,SW_SHOWNORMAL)>32,L"Could not open the browser.");
     return true;
 }
 #include "Translation.hpp"
-static Path importShelfClip(HWND owner,Path dir){
-    ClipEntry item;require(item.read(owner),L"Copy a screenshot or text first.");
+static Path importShelfClip(const ClipEntry& item,Path dir){
     return saveClip(item,dir,item.thumb?L".png":L".txt");
 }
 static void cropClip(const ClipEntry& item){

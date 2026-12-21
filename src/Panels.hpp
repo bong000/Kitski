@@ -150,25 +150,25 @@ struct ConvertPanel:ToolView{
         if(id==52)return L"Pick a background colour";
         if(id==53)return L"Restore automatic cutout";
         if(id==54)return L"Select subjects and refine edges";
-        if(id==55)return L"Brush   B";
+        if(id==55)return L"Brush (B)";
         if(id==56)return L"Erase";
         if(id==57)return L"Restore";
         if(id==58)return L"Smaller brush";
         if(id==59)return L"Larger brush";
-        if(id==60)return L"Undo stroke   Ctrl+Z";
-        if(id==61)return L"Cancel brush edits   Esc";
-        if(id==62)return L"Apply brush edits   Enter";
-        if(id==40)return L"Preview GIF size   Enter";
+        if(id==60)return L"Undo stroke (Ctrl+Z)";
+        if(id==61)return L"Cancel brush edits (Esc)";
+        if(id==62)return L"Apply brush edits (Enter)";
+        if(id==40)return L"Preview GIF size (Enter)";
         if(id==20)return L"Maximum width";
         if(id==30)return L"Frames per second";
-        if(id==1)return !done?L"Cancel":success||job.outputs.empty()||!job.error.empty()?L"Close":L"Discard   Esc";
-        if(id==2)return job.outputs.size()==1?L"Save copy   Ctrl+S":L"Save all copies   Ctrl+S";
+        if(id==1)return !done?L"Cancel":success||job.outputs.empty()||!job.error.empty()?L"Close":L"Discard (Esc)";
+        if(id==2)return job.outputs.size()==1?L"Save copy (Ctrl+S)":L"Save all copies (Ctrl+S)";
         if(id==6)return L"Show in Explorer";
         if(id==10)return L"Previous page";
         if(id==11)return L"Next page";
         if(id==8)return original?L"Show cutout":L"Show original";
-        if(id==7)return L"Copy output   Ctrl+C";
-        return id==3?L"Previous output":L"Next output";
+        if(id==7)return L"Copy output (Ctrl+C)";
+        return id==3?L"Previous output (Left)":L"Next output (Right)";
     }
     bool clipSource=false;Conversion job;thread worker;atomic<bool> done{false};bool saving=false,success=false;int index=0;
     Str textSample;
@@ -498,7 +498,8 @@ struct ConvertPanel:ToolView{
         run(op==L"Pages"&&job.pdfMode!=L"Compress");loop();
     }
 };
-struct FormatChoice:View{
+struct FormatChoice:ToolView{
+    Str toolName(int id)override{return id>=0&&id<int(list.size())?L"Choose format (Enter)":L"";}
     struct Row{Str name;vector<int> ids;int first=0;};
     vector<Row> rows;
     Args list;Str chosen,caption;Pic sample;
@@ -535,6 +536,7 @@ struct FormatChoice:View{
         if(next!=r.first){r.first=next;hover=-1;repaint();}
     }
     LRESULT message(UINT m,WPARAM w,LPARAM l)override{
+        track(m,l,w);
         if(m==WM_MOUSEWHEEL){
             POINT pt{GET_X_LPARAM(l),GET_Y_LPARAM(l)};ScreenToClient(h,&pt);
             int y=logical(pt.y)-header-base()-46;
@@ -600,33 +602,84 @@ struct Look:ToolView{
     virtual void recordAction(int){}
     Path file;Pic pic;Str body,kind,description;int page=0,count=1,scroll=0;bool playing=false;
     unique_ptr<PDF::Doc> pdf;ComPtr<IMFPMediaPlayer> player;HWND media=nullptr;
-    ~Look(){if(player)player->Shutdown();if(previewWindow==h)previewWindow=nullptr;}
-    double zoom=1;
+    ~Look(){if(media)RemoveWindowSubclass(media,videoProc,1);if(player)player->Shutdown();if(previewWindow==h)previewWindow=nullptr;}
+    double zoom=1,zoomTarget=1,zoomFrom=1;
+    Clock::time_point zoomStart;
+    bool zooming=false;
     int dx=0,dy=0;
+    int maxTextScroll=0,layoutWidth=0;
+    ComPtr<IDWriteTextLayout> bodyLayout;
+    void applyZoom(double value){
+        double factor=value/zoom;
+        dx=int(round(dx*factor));dy=int(round(dy*factor));
+        zoom=value;repaint();
+    }
+    void setZoom(double value){
+        value=clamp(value,1.,6.);
+        if(value==zoomTarget)return;
+        zoomTarget=value;zoomFrom=zoom;zoomStart=Clock::now();
+        zooming=motion&&!View::moving&&zoomTarget!=zoom;
+        if(!zooming)applyZoom(value);
+    }
+    void repaintHover(int)override{
+        if(!floating()){repaint();return;}
+        RECT strip{0,px(H+header-54),px(W),px(H+header)};
+        dirty=true;InvalidateRect(h,&strip,FALSE);
+    }
     Point grab;
     bool panning=false;
+    // Keep one display-sized copy for large photos. Bound it independently
+    // of source resolution and zoom; exports always use the original.
+    weak_ptr<Bitmap> displaySource;
+    Pic displayCopy;
     float controls=1,fadeFrom=1,fadeTo=1;
     Clock::time_point fadeStart;
     bool floating()const{return !player&&(pic||!body.empty());}
+    bool posterVisible()const{return media&&player&&kind==L"Video"&&pic&&!IsWindowVisible(media);}
+    static LRESULT CALLBACK videoProc(HWND child,UINT msg,WPARAM w,LPARAM l,UINT_PTR,DWORD_PTR data){
+        auto self=reinterpret_cast<Look*>(data);
+        if(msg==WM_LBUTTONUP){PostMessageW(self->h,WM_COMMAND,0x5a01,0);return 0;}
+        if(msg==WM_SETCURSOR){SetCursor(LoadCursor(nullptr,IDC_HAND));return TRUE;}
+        if(msg==WM_PAINT&&self->player){
+            PAINTSTRUCT ps;BeginPaint(child,&ps);self->player->UpdateVideo();EndPaint(child,&ps);return 0;
+        }
+        return DefSubclassProc(child,msg,w,l);
+    }
+    void togglePlayback(){
+        if(!player)return;
+        if(playing){
+            if(FAILED(player->Pause()))return;
+        }else{
+            if(FAILED(player->Play()))return;
+            if(kind==L"Video")ShowWindow(media,SW_SHOWNOACTIVATE);
+            SetTimer(h,33,350,nullptr);
+        }
+        playing=!playing;if(!playing)KillTimer(h,33);
+        repaint();
+    }
     void close()override{
-        KillTimer(h,31);KillTimer(h,32);
+        KillTimer(h,31);
         ToolView::close();
     }
+    UINT animationMessage()const override{return floating()&&(controls!=fadeTo||zooming)?32:0;}
     void fade(float target){
         if(fadeTo==target)return;
         fadeFrom=controls;fadeTo=target;fadeStart=Clock::now();
-        if(!motion||!SetTimer(h,32,15,nullptr)){controls=target;repaint();}
+        if(!motion){controls=target;repaint();}
     }
+    Clock::time_point lastReveal{};
     void showControls(){
-        fade(1);SetTimer(h,31,1550,nullptr);
+        auto now=Clock::now();
+        if(fadeTo==1&&now-lastReveal<chrono::milliseconds(70))return;
+        lastReveal=now;fade(1);SetTimer(h,31,1550,nullptr);
     }
     Str toolName(int id)override{
         switch(id){
             case 120:return L"Copy recording";case 121:return L"Trim";case 122:return L"Compress";
             case 123:return L"Export GIF";case 124:return L"Transcribe to Notes";case 125:return L"Save MP4 as";
             case 9:return L"Pin reference";case 10:return L"Copy text";case 11:return L"Scan QR";
-            case 1:return L"Add to shelf";case 2:return L"Previous page";case 3:return L"Next page";
-            case 4:return playing?L"Pause":L"Play";case 5:return L"Show in Explorer";
+            case 1:return L"Add to shelf";case 2:return L"Previous page (Left)";case 3:return L"Next page (Right)";
+            case 4:return Str(playing?L"Pause":L"Play")+(recorded&&player?L" (Space)":L"");case 5:return L"Show in Explorer";
             case 6:return L"Zoom out";case 7:return L"Zoom in";case 8:return L"Fit";
         }
         return {};
@@ -641,15 +694,61 @@ struct Look:ToolView{
             int w=int(round(scale*pic->GetWidth())),height=int(round(scale*pic->GetHeight()));
             int mx=max(0,(w-W+1)/2),my=max(0,(height-area.Height+1)/2);
             dx=clamp(dx,-mx,mx);dy=clamp(dy,-my,my);
-            g.SetInterpolationMode(panning?InterpolationModeBilinear:InterpolationModeHighQualityBicubic);
-            g.DrawImage(pic.get(),(W-w)/2+dx,(area.Height-height)/2+dy,w,height);
-        }else text(g,body,{20,16-scroll,W-40,50000},15,ink,false,false,true);
+            if(displaySource.lock()!=pic)displayCopy.reset();
+            int pw=max(1,px(w)),ph=max(1,px(height));
+            bool interactive=panning||View::moving||zooming;
+            bool downsample=pw<int(pic->GetWidth())&&uint64_t(pic->GetWidth())*pic->GetHeight()>1000000;
+            if(!interactive&&(!downsample||int64_t(pw)*ph>2100000))displayCopy.reset();
+            else if(downsample&&int64_t(pw)*ph<=2100000&&(!displayCopy||
+                    (!interactive&&(int(displayCopy->GetWidth())!=pw||int(displayCopy->GetHeight())!=ph)))){
+                displayCopy=resizePic(pic,pw,ph);displaySource=pic;
+            }
+            auto& image=displayCopy?displayCopy:pic;
+            g.SetInterpolationMode(interactive||displayCopy?InterpolationModeBilinear:InterpolationModeHighQualityBicubic);
+            Rect dest((W-w)/2+dx,(area.Height-height)/2+dy,w,height);
+            if(!interactive||!fastPreview(g,*image,dest,area,light?bg:Color(255,18,19,22))){
+                ImageAttributes edges;edges.SetWrapMode(WrapModeTileFlipXY);
+                g.DrawImage(image.get(),dest,0,0,image->GetWidth(),image->GetHeight(),UnitPixel,
+                            !interactive&&!displayCopy?&edges:nullptr);
+            }
+        }else{
+            Rect box(20,16,W-40,50000);
+            if(typography&&layoutWidth!=box.Width){
+                layoutWidth=box.Width;
+                bodyLayout=typography->layout(body,15,box.Width,box.Height,false,false,true,Typography::rightToLeft(body));
+            }
+            auto& line=bodyLayout;
+            DWRITE_TEXT_METRICS metrics{};
+            if(typography&&line&&SUCCEEDED(line->GetMetrics(&metrics))){
+                maxTextScroll=max(0,int(ceil(metrics.height))+32+52-area.Height);
+                scroll=clamp(scroll,0,maxTextScroll);
+                box.Height=area.Height-16;
+                typography->draw(g,line.Get(),box,ink,scroll);
+            }else{
+                maxTextScroll=50000;box.Y-=scroll;text(g,body,box,15,ink,false,false,true);
+            }
+        }
         g.Restore(state);
+        if(posterVisible()){
+            hits.emplace_back(area,4);
+            int cx=W/2,cy=area.Height/2;
+            SolidBrush shade(Color(175,9,12,18)),glyph(hover==4?tint:ink);
+            g.FillEllipse(&shade,cx-27,cy-27,54,54);
+            Point triangle[]={{cx-6,cy-10},{cx-6,cy+10},{cx+10,cy}};
+            g.FillPolygon(&glyph,triangle,3);
+        }
         if(controls<=0)return;
-        Bitmap bar(W,54,PixelFormat32bppPARGB);
+        if(controls>=1){
+            if(floating()){
+                SolidBrush backdrop(Color(236,19,21,26));g.FillRectangle(&backdrop,0,H-52,W,52);
+            }
+            PaintPalette stripPalette(!floating()&&light,look);drawControls(g);return;
+        }
+        Bitmap bar(px(W),px(54),PixelFormat32bppPARGB);
         {
             Graphics layer(&bar);layer.SetSmoothingMode(SmoothingModeAntiAlias);
             layer.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
+            layer.ScaleTransform(viewDpi/96.f,viewDpi/96.f);
             layer.TranslateTransform(0,float(54-H));
             if(floating()){
                 SolidBrush backdrop(Color(236,19,21,26));layer.FillRectangle(&backdrop,0,H-52,W,52);
@@ -658,7 +757,7 @@ struct Look:ToolView{
         }
         ColorMatrix alpha{};for(int i=0;i<5;++i)alpha.m[i][i]=1;alpha.m[3][3]=controls;
         ImageAttributes attr;attr.SetColorMatrix(&alpha);
-        g.DrawImage(&bar,Rect(0,H-54,W,54),0,0,W,54,UnitPixel,&attr);
+        g.DrawImage(&bar,Rect(0,H-54,W,54),0,0,px(W),px(54),UnitPixel,&attr);
     }
     void drawControls(Graphics& g){
         int y=floating()?H-43:H-41;
@@ -696,18 +795,17 @@ struct Look:ToolView{
             int next=clamp(page+(id==3?1:-1),0,count-1);
             if(next!=page){pic=pdf->render(next);page=next;dx=dy=0;repaint();}
         }
-        if(id==4&&player){if(playing)player->Pause();else player->Play();playing=!playing;repaint();}
-        if(id==5){revealFile(file);close();}
+        if(id==4)togglePlayback();
+        if(id==5)revealFile(file);
         if(id>=6&&id<=8&&pic){
-            double before=zoom;zoom=id==8?1.:clamp(zoom*(id==7?1.25:.8),1.,6.);
-            dx=int(dx*zoom/before);dy=int(dy*zoom/before);repaint();
+            setZoom(id==8?1.:zoomTarget*(id==7?1.25:.8));
         }
     }
     LRESULT message(UINT m,WPARAM w,LPARAM l)override{
         if(m==WM_GETMINMAXINFO){((MINMAXINFO*)l)->ptMinTrackSize={px(486),px(245)};return 0;}
         if(floating()&&!closing){
             if(m==WM_MOUSEMOVE||m==WM_MOUSEWHEEL||m==WM_KEYDOWN)showControls();
-            if(m==WM_MOUSELEAVE)SetTimer(h,31,900,nullptr);
+            if(m==WM_MOUSELEAVE){lastReveal={};SetTimer(h,31,900,nullptr);}
             if(m==WM_TIMER&&w==31){
                 KillTimer(h,31);POINT pt;GetCursorPos(&pt);ScreenToClient(h,&pt);pt.x=logical(pt.x);pt.y=logical(pt.y);
                 if(pt.x<0||pt.x>=W||pt.y<header+H-54||pt.y>=header+H)fade(0);
@@ -715,33 +813,59 @@ struct Look:ToolView{
                 return 0;
             }
             if(m==WM_TIMER&&w==32){
+                if(zooming){
+                    double t=min(1.,chrono::duration<double>(Clock::now()-zoomStart).count()/.125);
+                    zooming=t<1;
+                    applyZoom(zooming?zoomTarget+(zoomFrom-zoomTarget)*pow(1-t,3):zoomTarget);
+                }
+                if(controls==fadeTo)return 0;
                 float t=min(1.f,chrono::duration<float>(Clock::now()-fadeStart).count()/.145f);
                 controls=fadeFrom+(fadeTo-fadeFrom)*t*t*(3-2*t);
-                if(t>=1)KillTimer(h,32);
+                if(t>=1)controls=fadeTo;
                 RECT strip{0,px(H+header-54),px(W),px(H+header)};dirty=true;InvalidateRect(h,&strip,FALSE);return 0;
             }
         }
-        if(m==WM_SIZE&&media&&w!=SIZE_MINIMIZED)MoveWindow(media,0,px(header),px(LOWORD(l)),px(HIWORD(l)-48),TRUE);
-        if(m==WM_KEYDOWN&&w==VK_SPACE){close();return 0;}
+        if(m==WM_COMMAND&&w==0x5a01){if(!closing)click(4);return 0;}
+        if(m==WM_TIMER&&w==33){
+            MFP_MEDIAPLAYER_STATE state;
+            if(!playing||(player&&SUCCEEDED(player->GetState(&state))&&state==MFP_MEDIAPLAYER_STATE_STOPPED)){
+                KillTimer(h,33);playing=false;
+                if(kind==L"Video"&&pic)ShowWindow(media,SW_HIDE);
+                repaint();
+            }
+            return 0;
+        }
+        if(m==WM_SIZE&&media&&w!=SIZE_MINIMIZED){MoveWindow(media,0,px(header),px(LOWORD(l)),px(HIWORD(l)-48),TRUE);if(player)player->UpdateVideo();}
+        if(m==WM_KEYDOWN&&w==VK_SPACE){if(recorded&&player){if(!(l&(1LL<<30)))click(4);}else close();return 0;}
         if(pdf&&m==WM_KEYDOWN&&(w==VK_LEFT||w==VK_RIGHT)){click(w==VK_LEFT?2:3);return 0;}
         if(m==WM_MOUSEWHEEL){
             int d=GET_WHEEL_DELTA_WPARAM(w);
-            if(pdf&&count>1&&!(w&MK_CONTROL)&&zoom==1)click(d>0?2:3);
-            else if(pic&&!player)click(d>0?7:6);
-            else{scroll=max(0,scroll-d/2);repaint();}return 0;
+            if(pdf&&count>1&&!(w&MK_CONTROL)&&zoomTarget==1&&!zooming){
+                int steps=wheelSteps(w);
+                if(steps)click(steps>0?2:3);
+            }else if(pic&&!player)setZoom(zoomTarget*pow(1.25,d/double(WHEEL_DELTA)));
+            else if(!player){
+                int next=clamp(scroll-d/2,0,maxTextScroll);
+                if(next!=scroll){scroll=next;repaint();}
+            }
+            return 0;
         }
         Point p(GET_X_LPARAM(l),GET_Y_LPARAM(l));
-        if(pic&&!player&&p.Y<H-48&&m==WM_LBUTTONDBLCLK){click(zoom==1?7:8);return 0;}
-        if(m==WM_LBUTTONDOWN&&p.Y<H-48&&zoom>1){panning=true;grab=p;SetCapture(h);return 0;}
-        if(m==WM_CAPTURECHANGED)panning=false;
-        if(panning&&m==WM_MOUSEMOVE){dx+=p.X-grab.X;dy+=p.Y-grab.Y;grab=p;repaint();return 0;}
+        if(pic&&!player&&p.Y<H-48&&m==WM_LBUTTONDBLCLK){click(zoomTarget==1?7:8);return 0;}
+        if(m==WM_LBUTTONDOWN&&p.Y<H-48&&zoom>1){zooming=false;zoomTarget=zoom;panning=true;grab=p;SetCapture(h);return 0;}
+        if(m==WM_CAPTURECHANGED&&panning){panning=false;repaint();}
+        if(panning&&m==WM_MOUSEMOVE){
+            if(p.X!=grab.X||p.Y!=grab.Y){dx+=p.X-grab.X;dy+=p.Y-grab.Y;grab=p;repaint();}
+            return 0;
+        }
         if(panning&&m==WM_LBUTTONUP){panning=false;ReleaseCapture();repaint();return 0;}
         track(m,l,w);
         return View::message(m,w,l);
     }
     void start(Path f){
         file=f;kind=matchesType(f);
-        create(f.filename().wstring()+L" | Oryn",810,574,false,0,0,true);previewWindow=h;
+        create(f.filename().wstring()+L" | Oryn",810,574,false,0,0,true,
+               recorded?L"Window.Recording":L"Window.Preview",486,245);previewWindow=h;
         description=kind;
         if(kind!=L"Folders")description+=L"    "+sizeText(fs::file_size(file));
         if(kind==L"Images"){pic=load(file);require(pic&&pic->GetWidth()&&pic->GetHeight(),L"Image unavailable.");description+=L"    "+to_wstring(pic->GetWidth())+L" × "+to_wstring(pic->GetHeight());}
@@ -751,7 +875,10 @@ struct Look:ToolView{
         else if(kind==L"Video"||kind==L"Audio"){
             media=CreateWindowW(L"STATIC",L"",WS_CHILD|SS_BLACKRECT,0,px(header),px(W),px(H-48),h,nullptr,instance,nullptr);
             if(SUCCEEDED(MFPCreateMediaPlayer(f.c_str(),FALSE,0,nullptr,media,&player))){
-                if(kind==L"Video")ShowWindow(media,SW_SHOW);else pic=sampleImage(file);
+                if(kind==L"Video"){
+                    SetWindowSubclass(media,videoProc,1,(DWORD_PTR)this);
+                    if(!pic)ShowWindow(media,SW_SHOW);
+                }else pic=sampleImage(file);
             }else{body=L"Playback codec unavailable.";pic=sampleImage(file);}
         }else body=file.wstring();
         if(!pic&&floating())showControls();
@@ -806,10 +933,28 @@ static void followDesktop(HWND h,HWND foreground){
        SUCCEEDED(manager->GetWindowDesktopId(foreground,&desktop)))manager->MoveWindowToDesktop(h,desktop);
 }
 static Shelf *shelf=nullptr;
-static Path importShelfClip(HWND owner,Path dir);
+static Items clipboardFiles(HWND);
+static Path importShelfClip(const ClipEntry&,Path);
+// Explorer's Copy as path uses quoted absolute names, one per line.
+static Items shelfTextFiles(const Str& value){
+    Items files;
+    for(auto line:split(value,'\n')){
+        if(!line.empty()&&line.back()=='\r')line.pop_back();
+        if(line.empty())continue;
+        if(line.size()>=2&&line.front()=='"'&&line.back()=='"')line=line.substr(1,line.size()-2);
+        if(line.size()<4||line[1]!=':'||line[2]!='\\'||line.find(':',2)!=Str::npos||
+           files.size()>=256||GetDriveTypeW(line.substr(0,3).c_str())!=DRIVE_FIXED)return {};
+        std::error_code ec;
+        if(!fs::is_regular_file(line,ec))return {};
+        files.emplace_back(line);
+    }
+    return files;
+}
 
 #include "ShelfLinks.hpp"
 struct Shelf:ToolView{
+    void repaintHover(int previous)override{repaintRows(previous);}
+    int capacity()const{return max(1,(H-68)/70);}
     // Keep just the visible thumbnails. Resolve them on one short-lived COM worker.
     map<Path,Pic> tiles;
     thread tileWorker;
@@ -821,10 +966,11 @@ struct Shelf:ToolView{
         const auto& paths=rows();
         Items batch;
         for(auto i=tiles.begin();i!=tiles.end();){
-            auto first=paths.begin()+min(int(paths.size()),top),end=paths.begin()+min(int(paths.size()),top+6);
+            // Retain a few recently visible thumbnails for short scroll reversals.
+            auto first=paths.begin()+clamp(top-3,0,int(paths.size())),end=paths.begin()+min(int(paths.size()),top+capacity()+3);
             if(find(first,end,i->first)==end)i=tiles.erase(i);else ++i;
         }
-        for(int i=top;i<min(int(paths.size()),top+6);++i){
+        for(int i=top;i<min(int(paths.size()),top+capacity());++i){
             auto& f=paths[i];
             if(!tiles.count(f)&&PathMatchSpecW(f.c_str(),L"*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.heic;*.tif;*.pdf;*.mp4;*.mov")){
                 tiles[f]={};batch.push_back(f);
@@ -847,18 +993,20 @@ struct Shelf:ToolView{
     }
     Str toolName(int id)override{
         if(id==1)return L"Add files";
+        if(id>=300000)return L"Quick Look (Space)";
         if(id>=200000)return L"Copy clean link";
         if(id>=100000)return L"Remove from shelf";
         if(id>=100&&id-100<int(rows().size())){
             auto it=links.entries.find(rows()[id-100]);
             if(it!=links.entries.end())return it->second.preview();
+            return L"Open (Enter)   Preview (Space)";
         }
-        if(id==8)return L"Clear search";
+        if(id==8)return L"Clear search (Esc)";
         if(id==4)return L"Rename files";
         if(id==5)return temporary?L"Return to saved shelf":L"Temporary shelf";
-        if(id==6)return L"Add from clipboard";
+        if(id==6)return L"Add from clipboard (Ctrl+V)";
         if(id==7)return L"Compare images";
-        if(id==2)return selection.empty()?L"Copy all":L"Copy selection";
+        if(id==2)return selection.empty()?L"Copy all (Ctrl+C)":L"Copy selection (Ctrl+C)";
         if(id==3)return L"Clear shelf";
         return {};
     }
@@ -930,7 +1078,14 @@ struct Shelf:ToolView{
     }
     void openRow(Path p){
         auto it=links.entries.find(p);
-        if(it==links.entries.end()){Look().start(p);return;}
+        if(it==links.entries.end()){
+            auto ext=lower(p.extension().wstring());
+            if(ext.empty()||AssocIsDangerous(ext.c_str())||ext==L".lnk"||ext==L".url"||ext==L".appref-ms"){
+                revealFile(p);return;
+            }
+            require((INT_PTR)ShellExecuteW(h,L"open",p.c_str(),nullptr,nullptr,SW_SHOWNORMAL)>32,L"Could not open file.");
+            return;
+        }
         Str url=it->second.url;
         require(OrbitLinks::valid(url)&&(INT_PTR)ShellExecuteW(h,L"open",url.c_str(),nullptr,nullptr,SW_SHOWNORMAL)>32,L"Could not open link.");
     }
@@ -941,7 +1096,7 @@ struct Shelf:ToolView{
     }
     int preferredHeight()const{return paths.empty()?174:68+min(6,int(paths.size()))*70;}
     void resizeShelf(){
-        if(!h||H==preferredHeight())return;
+        if(!h||placement.fixedHeight||IsZoomed(h)||H==preferredHeight())return;
         RECT r;GetWindowRect(h,&r);
         MONITORINFO mi{sizeof mi};GetMonitorInfoW(MonitorFromWindow(h,MONITOR_DEFAULTTONEAREST),&mi);
         int height=px(preferredHeight()+header);
@@ -957,9 +1112,9 @@ struct Shelf:ToolView{
     void draw(Graphics& g)override{
         if(paths.empty()){
             tiles.clear();
-            int x=W/2;
-            Rect area(x-70,23,140,112);hits.emplace_back(area,1);
-            auto state=g.Save();g.TranslateTransform(float(x),65.f);
+            int x=W/2,offset=(H-174)/2;
+            Rect area(x-70,23+offset,140,112);hits.emplace_back(area,1);
+            auto state=g.Save();g.TranslateTransform(float(x),65.f+offset);
             Pen stroke(hover==1?tint:muted,2.1f);stroke.SetLineJoin(LineJoinRound);
             stroke.SetStartCap(LineCapRound);stroke.SetEndCap(LineCapRound);
             Point rim[]={{-26,1},{-20,-15},{-11,-15}};
@@ -967,20 +1122,20 @@ struct Shelf:ToolView{
             softGlyph(g,stroke,rim,false,6);softGlyph(g,stroke,rest,false,6);
             stroke.SetColor(tint);g.DrawLine(&stroke,-7,-13,7,-13);g.DrawLine(&stroke,0,-20,0,-6);
             g.Restore(state);
-            text(g,L"Add files",{x-66,92,132,32},15,hover==1?tint:ink,true,true);
+            text(g,L"Add files",{x-66,92+offset,132,32},15,hover==1?tint:ink,true,true);
             toolChip(*this,g,5,121,{12,H-46,32,34},temporary,3);
             toolChip(*this,g,6,83,{W-50,H-46,32,34},false,3);
             return;
         }
         const auto& paths=rows();
         if(paths.empty())text(g,L"No matches",{16,10,W-32,50},14,muted,false,true);
-        top=clamp(top,0,max(0,int(paths.size())-6));
+        top=clamp(top,0,max(0,int(paths.size())-capacity()));
         requestTiles();
         bool priorHighlight=false;
-        for(int i=top;i<min(int(paths.size()),top+6);i++){
+        for(int i=top;i<min(int(paths.size()),top+capacity());i++){
             int y=8+(i-top)*70;
             auto& f=paths[i];Rect r(0,y,W,70);
-            bool over=hover==100+i||hover==100000+i||hover==200000+i;
+            bool over=hover==100+i||hover==100000+i||hover==200000+i||hover==300000+i;
             bool selected=selection.count(f)!=0;
             if((over&&look.highlight)||selected){
                 SolidBrush fill(selected?Color(38,tint.GetR(),tint.GetG(),tint.GetB()):Color(17,ink.GetR(),ink.GetG(),ink.GetB()));
@@ -1010,8 +1165,9 @@ struct Shelf:ToolView{
                 continue;
             }
             auto tile=tiles.find(f);
-            if(tile!=tiles.end()&&tile->second)fit(g,tile->second,{14,y+7,58,54});
-            else{
+            if(tile!=tiles.end()&&tile->second){
+                if(g.IsVisible(r))fit(g,tile->second,{14,y+7,58,54});
+            }else if(g.IsVisible(r)){
                 auto state=g.Save();g.TranslateTransform(43.f,y+34.f);
                 Pen outline(tint,1.7f);outline.SetLineJoin(LineJoinRound);outline.SetStartCap(LineCapRound);outline.SetEndCap(LineCapRound);
                 if(PathMatchSpecW(f.c_str(),L"*.png;*.jpg;*.jpeg;*.webp;*.heic;*.avif;*.bmp;*.tif;*.tiff")){
@@ -1027,13 +1183,15 @@ struct Shelf:ToolView{
                 }
                 g.Restore(state);
             }
-            text(g,f.filename().wstring(),{83,y+10,W-142,24},15,over?tint:ink,true);
-            text(g,f.parent_path().filename().empty()?f.parent_path().wstring():f.parent_path().filename().wstring(),{83,y+35,W-142,21},12,muted);
+            int nameWidth=W-(over?179:142);
+            if(over)toolChip(*this,g,300000+i,113,{W-86,y+17,32,34},false,3,false,true);
+            text(g,f.filename().wstring(),{83,y+10,nameWidth,24},15,over?tint:ink,true);
+            text(g,f.parent_path().filename().empty()?f.parent_path().wstring():f.parent_path().filename().wstring(),{83,y+35,nameWidth,21},12,muted);
             if(over)toolChip(*this,g,100000+i,44,{W-50,y+17,32,34},false,3);
         }
-        if(paths.size()>6){
-            int track=6*70-4,length=max(12,int(track*6/paths.size()));
-            roundBox(g,{W-6,8+int((track-length)*top/(paths.size()-6)),3,length},1,muted);
+        if(int(paths.size())>capacity()){
+            int track=H-72,length=max(12,int(track*capacity()/paths.size()));
+            roundBox(g,{W-6,8+int((track-length)*top/(paths.size()-capacity())),3,length},1,muted);
         }
         Pen line(Color(37,ink.GetR(),ink.GetG(),ink.GetB()));g.DrawLine(&line,0,H-58,W,H-58);
         toolChip(*this,g,1,86,{12,H-46,32,34},false,3);
@@ -1066,6 +1224,11 @@ struct Shelf:ToolView{
         if(id==1)add(pick());
         if(id==2)copyRows(chosen());
         if(id==8)filter({});
+        if(id>=300000&&id-300000<int(rows().size())){
+            auto file=rows()[id-300000];
+            if(!links.entries.count(file))Look().start(file);
+            return;
+        }
         if(id>=200000&&id-200000<int(rows().size())){
             auto it=links.entries.find(rows()[id-200000]);
             if(it!=links.entries.end())copyText(h,OrbitLinks::cleanURL(it->second.url));
@@ -1079,10 +1242,20 @@ struct Shelf:ToolView{
         }
         if(id==5)switchShelf();
         if(id==6){
+            if(IsClipboardFormatAvailable(CF_HDROP)){
+                auto files=clipboardFiles(h);
+                require(!files.empty(),L"Could not read the copied files.");
+                add(std::move(files));return;
+            }
             ClipEntry clip;
-            if(clip.read(h,true)&&OrbitLinks::valid(clip.value)){addLink({clip.value,{}});return;}
+            require(clip.read(h),L"Copy files, a screenshot or text first.");
+            if(!clip.thumb){
+                if(OrbitLinks::valid(clip.value)){addLink({clip.value,{}});return;}
+                auto files=shelfTextFiles(clip.value);
+                if(!files.empty()){add(std::move(files));return;}
+            }
             if(!scratch)scratch=make_unique<Temp>();
-            auto imported=importShelfClip(h,scratch->root);
+            auto imported=importShelfClip(clip,scratch->root);
             if(!temporary)switchShelf();
             add({imported});
         }
@@ -1118,12 +1291,41 @@ struct Shelf:ToolView{
             if(w==VK_RETURN&&chosen().size()==1){openRow(chosen().front());return 0;}
         }
         if(m==WM_CHAR&&!paths.empty()){
+            if(w==L' '&&(query.empty()||selection.size()==1)){
+                auto files=chosen();
+                if(files.size()==1&&!links.entries.count(files.front()))Look().start(files.front());
+                return 0;
+            }
             if(w==8&&!query.empty())filter(query.substr(0,query.size()-1));
             else if(w>=32&&w!=127&&query.size()<100)filter(query+wchar_t(w));
             return 0;
         }
         const auto& paths=rows();
-        if(m==WM_MOUSEWHEEL){hideTip();top+=GET_WHEEL_DELTA_WPARAM(w)>0?-1:1;repaint();return 0;}
+        if(m==WM_MOUSEWHEEL){
+            int next=clamp(top-wheelSteps(w),0,max(0,int(paths.size())-capacity()));
+            if(next!=top){top=next;hover=-1;hideTip();repaint();}
+            return 0;
+        }
+        if(m==WM_RBUTTONUP&&id>=100&&id<100000&&id-100<int(paths.size())){
+            Path file=paths[id-100];bool link=links.entries.count(file);
+            hideTip();POINT pt;GetCursorPos(&pt);
+            auto menu=CreatePopupMenu();
+            AppendMenuW(menu,MF_STRING,1,link?L"Open link":L"Open");
+            if(!link){
+                AppendMenuW(menu,MF_STRING,2,L"Quick Look\tSpace");
+                AppendMenuW(menu,MF_STRING,3,L"Show in Explorer");
+            }
+            AppendMenuW(menu,MF_STRING,4,L"Copy");
+            AppendMenuW(menu,MF_SEPARATOR,0,nullptr);
+            AppendMenuW(menu,MF_STRING,5,L"Remove from shelf");
+            int choice=OrynMenu::show(menu,h,pt);DestroyMenu(menu);
+            if(choice==1)openRow(file);
+            if(choice==2)Look().start(file);
+            if(choice==3)revealFile(file);
+            if(choice==4)copyRows({file});
+            if(choice==5)removeRows({file});
+            return 0;
+        }
         if(m==WM_LBUTTONDOWN&&id>=100&&id<100000){drag=id-100;down={x,y};}
         if(m==WM_LBUTTONUP)drag=-1;
         if(m==WM_MOUSEMOVE&&drag>=0&&drag<int(paths.size())&&(w&MK_LBUTTON)&&hypot(x-down.X,y-down.Y)>5){auto f=paths[drag];drag=-1;if(links.entries.count(f))dragLink(links.entries.at(f).url);else dragPath(f);return 0;}
@@ -1145,7 +1347,8 @@ struct Shelf:ToolView{
         paths=links.load(linkFile());
         if(fs::exists(save))for(auto s:split(readText(save),'\n')){if(!s.empty()&&s.back()=='\r')s.pop_back();if(!s.empty()&&s[0]!=L':')paths.emplace_back(s);}
         if(!link.url.empty())addLink(link);
-        create(L"Oryn Shelf",shelfWidth,preferredHeight());
+        placement.autoHeight=true;
+        create(L"Oryn Shelf",shelfWidth,preferredHeight(),false,0,0,true,L"Window.Shelf",380,168);
         ShelfDrop drop(h,[this](Str url){addLink({std::move(url),{}});});
         if(!drop.window)DragAcceptFiles(h,TRUE);
         add(items);shelf=this;loop();shelf=nullptr;

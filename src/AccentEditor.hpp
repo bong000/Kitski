@@ -42,8 +42,7 @@ void endColor(bool apply){
 void sampleColor(float x,float y){
     if(colorDrag==70){huePos=std::clamp((x-32)/360,0.f,1.f);saturation=std::clamp((426-y)/80,0.f,1.f);}
     else value=std::clamp((x-32)/360,0.f,1.f);
-    prefs.custom=hsv(huePos,saturation,value);formatHex();update(false);
-    invalidate();
+    prefs.custom=hsv(huePos,saturation,value);formatHex();requestPreview();
 }
 void colorKey(WPARAM key){
     if(key==VK_ESCAPE){endColor(false);return;}

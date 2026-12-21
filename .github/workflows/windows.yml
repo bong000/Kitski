@@ -24,6 +24,8 @@ jobs:
       - name: Select native MinGW toolchain
         shell: msys2 {0}
         run: cygpath -w /ucrt64/bin >> "$GITHUB_PATH"
+      - name: Test WinGet release selection
+        run: python tests/winget_status_test.py
       - name: Build the portable app
         run: .\build.ps1 -Warnings
       - name: Verify installation, upgrade, and removal

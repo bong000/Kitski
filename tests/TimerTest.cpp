@@ -9,7 +9,23 @@ int main(){
     OleInitialize(nullptr);
     WNDCLASSW wc{};wc.hInstance=GetModuleHandleW(nullptr);wc.lpfnWndProc=DefWindowProcW;wc.lpszClassName=L"Oryn.Glass";RegisterClassW(&wc);
     glass.init();
+    {
+        Notes::Editor editor;
+        editor.width=530;editor.height=420;
+        assert(editor.hit(505,397)==6&&editor.hit(508,20)==2);
+        assert(editor.hit(301,257)!=6);
+        assert(editor.p.init());
+        editor.layout(96);
+        editor.sizing=true;
+        editor.resizeSurface(530,420);
+        auto target=editor.p.bmp;
+        for(int i=1;i<=24;i++)editor.resizeSurface(530+i,420+i);
+        assert(editor.p.bmp==target&&editor.p.scale==1);
+        editor.sizing=false;editor.resizeSurface(554,444);
+        assert(editor.p.side==554&&editor.p.rows==444);
+    }
     using Countdown::Clock;
+    assert(!dragTravel({0,0},{1,1})&&dragTravel({0,0},{100,0}));
     for(unsigned period:{60u,3600u}){
         auto tip=[&](unsigned t){return Countdown::Pill::handOffset(7200000,7200000-t*1000,period,1.f);};
         assert(tip(0).y<-.99f&&tip(period/4).x>.99f);
@@ -38,6 +54,9 @@ int main(){
     host=CreateWindowW(L"STATIC",L"",WS_POPUP,0,0,1,1,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
     assert(host);
     Countdown::open();assert(Countdown::window);
+    assert(!OrynMenu::onTop(Countdown::window));
+    OrynMenu::setOnTop(Countdown::window,true);assert(OrynMenu::onTop(Countdown::window));
+    OrynMenu::setOnTop(Countdown::window,false);assert(!OrynMenu::onTop(Countdown::window));
     printf("Composition status: %lx, timer %lx\n",glass.status,Countdown::timerGlass.status);state.set(3723);state.toggle(GetTickCount64());
     assert(p.hit(143,263)==9&&p.hit(217,263)==8);
     RECT client{};GetClientRect(Countdown::window,&client);
@@ -108,9 +127,12 @@ int main(){
     GdiFlush();assert(pill->visibleWidth==3*DockMotion::expanded&&pill->p.rows==108);
     std::ofstream("checks/expanded.bgra",std::ios::binary).write((const char*)pill->p.bits,pill->p.side*pill->p.rows*4);
     state.toggle(GetTickCount64());Countdown::open();assert(!Countdown::pill&&Countdown::window&&state.state==Clock::Paused);
+    RECT beforeDock{};GetWindowRect(Countdown::window,&beforeDock);
     SendMessageW(Countdown::window,WM_KEYDOWN,VK_ESCAPE,0);
     assert(Countdown::pill&&!Countdown::window);
-    Countdown::open();state.set(1);state.toggle(GetTickCount64());
+    Countdown::open();
+    RECT restored{};GetWindowRect(Countdown::window,&restored);assert(EqualRect(&beforeDock,&restored));
+    state.set(1);state.toggle(GetTickCount64());
     Countdown::schedule();DestroyWindow(Countdown::window);assert(!Countdown::window);
     MSG msg{};auto start=GetTickCount64();
     while(GetTickCount64()-start<2100){

@@ -4,7 +4,7 @@
 #include "Voice.hpp"
 
 // The notebook is opened only while editing. A docked tab keeps just a short
-// first-line preview and the same event-driven surface as the timer.
+// title preview and the same event-driven surface as the timer.
 namespace Notes {
 static const wchar_t* key=AppPaths::notes;
 static HWND window=nullptr;
@@ -22,9 +22,12 @@ struct Book {
     std::vector<wstring> pages{L""};
     size_t index=0;
     std::map<size_t,wstring> audio;
+    std::map<size_t,wstring> names;
+    static constexpr size_t maxName=64;
     static constexpr DWORD limit=8*1024*1024;
     wstring title(size_t which=SIZE_MAX)const{
         if(which==SIZE_MAX)which=index;
+        if(auto it=names.find(which);it!=names.end())return it->second;
         auto& s=pages[which];
         auto i=s.find_first_not_of(L" \r\n\t");
         if(i==wstring::npos)return audio.count(which)?L"Voice note":L"New note";
@@ -45,28 +48,41 @@ struct Book {
            !CryptUnprotectData(&input,nullptr,nullptr,nullptr,nullptr,CRYPTPROTECT_UI_FORBIDDEN,&plain))return false;
         wstring data((wchar_t*)plain.pbData,plain.cbData/2);SecureZeroMemory(plain.pbData,plain.cbData);LocalFree(plain.pbData);
         ScopedWipe wipe{data};
-        if(data.size()<3||(data[0]!=1&&data[0]!=2)||data.back())return false;
-        std::vector<wstring> next;std::map<size_t,wstring> clips;
+        if(data.size()<3||data[0]<1||data[0]>3||data.back())return false;
+        std::vector<wstring> next;std::map<size_t,wstring> clips,titles;
         for(size_t i=2;i<data.size();){
-            if(data[0]==2){
+            if(data[0]>=2){
                 auto n=data[i++];if(n!=0&&n!=38)return false;
                 if(n){auto id=data.substr(i,n);if(voicePath(id).empty())return false;clips[next.size()]=id;i+=n;}
+            }
+            if(data[0]==3){
+                auto end=data.find(L'\0',i);if(end==wstring::npos||end-i>maxName)return false;
+                if(end>i)titles[next.size()]=data.substr(i,end-i);
+                i=end+1;
             }
             auto end=data.find(L'\0',i);if(end==wstring::npos||end-i>32767)return false;
             next.emplace_back(data,i,end-i);i=end+1;
         }
         if(data[1]>=next.size())return false;
-        index=data[1];pages.swap(next);audio.swap(clips);return true;
+        index=data[1];pages.swap(next);audio.swap(clips);names.swap(titles);return true;
     }
     bool save()const{
         size_t count=2+pages.size()*2+audio.size()*38;
+        if(!names.empty()){
+            count+=pages.size();
+            for(auto& [i,name]:names)count+=name.size();
+        }
         for(auto& page:pages)count+=page.size();
         if(count>limit/sizeof(wchar_t))return false;
-        wstring data;data.reserve(count);data+=wchar_t(2);data+=wchar_t(index);
+        wstring data;data.reserve(count);data+=wchar_t(names.empty()?2:3);data+=wchar_t(index);
         for(size_t i=0;i<pages.size();++i){
             auto clip=audio.find(i);
             if(clip==audio.end())data+=wchar_t(0);
             else {data+=wchar_t(clip->second.size());data+=clip->second;}
+            if(!names.empty()){
+                if(auto it=names.find(i);it!=names.end())data+=it->second;
+                data+=L'\0';
+            }
             data+=pages[i];data+=L'\0';}
         DATA_BLOB input{DWORD(data.size()*2),(BYTE*)data.data()},sealed{};
         auto salt=domain();
@@ -92,6 +108,64 @@ struct Editor {
     HWND h=nullptr,edit=nullptr;
     HFONT font=nullptr;
     WNDPROC oldEdit=nullptr;
+    HWND titleEdit=nullptr;
+    WNDPROC oldTitle=nullptr;
+    bool renaming=false;
+    POINT titleDown{};
+    wstring initialName;
+    int titleWidth()const{return std::min(width-128,300);}
+    void layoutTitle(){
+        if(titleEdit)MoveWindow(titleEdit,px(44),px(10),px(titleWidth()),px(22),FALSE);
+    }
+    void finishName(bool accept){
+        if(!renaming)return;
+        renaming=false;
+        wchar_t buf[Book::maxName+1]{};
+        if(accept)GetWindowTextW(titleEdit,buf,int(std::size(buf)));
+        ShowWindow(titleEdit,SW_HIDE);
+        SetWindowTextW(titleEdit,L"");
+        wstring name(buf);
+        if(accept&&name!=initialName){
+            size_t i=name.find_first_not_of(L" \r\n\t");
+            if(i==wstring::npos)book.names.erase(book.index);
+            else{
+                name=name.substr(i,name.find_last_not_of(L" \r\n\t")-i+1);
+                if(IS_HIGH_SURROGATE(name.back()))name.pop_back();
+                if(!name.empty())book.names[book.index]=name;
+            }
+            dirty=true;flush();
+        }
+        initialName.clear();InvalidateRect(h,nullptr,FALSE);
+    }
+    static LRESULT CALLBACK titleInput(HWND e,UINT msg,WPARAM w,LPARAM l){
+        auto a=(Editor*)GetWindowLongPtrW(e,GWLP_USERDATA);
+        if(msg==WM_KEYDOWN){
+            if(w==VK_RETURN||w==VK_ESCAPE||w==VK_TAB||(w=='S'&&GetKeyState(VK_CONTROL)<0)){
+                a->finishName(w!=VK_ESCAPE);SetFocus(a->edit);return 0;
+            }
+            if(w=='A'&&GetKeyState(VK_CONTROL)<0){SendMessageW(e,EM_SETSEL,0,-1);return 0;}
+        }
+        if(msg==WM_CHAR&&(!a->renaming||w==1||w==VK_RETURN||w==VK_ESCAPE||w==VK_TAB||w==19))return 0;
+        return CallWindowProcW(a->oldTitle,e,msg,w,l);
+    }
+    void renameNote(){
+        if(leaving||renaming||!flush())return;
+        if(confirm)prompt(0);
+        if(!titleEdit){
+            titleEdit=CreateWindowW(L"EDIT",L"",WS_CHILD|ES_AUTOHSCROLL,0,0,1,1,h,nullptr,GetModuleHandleW(nullptr),nullptr);
+            if(!titleEdit)return;
+            SetWindowLongPtrW(titleEdit,GWLP_USERDATA,(LONG_PTR)this);
+            oldTitle=(WNDPROC)SetWindowLongPtrW(titleEdit,GWLP_WNDPROC,(LONG_PTR)titleInput);
+            SendMessageW(titleEdit,EM_SETLIMITTEXT,Book::maxName,0);
+            SendMessageW(titleEdit,WM_SETFONT,(WPARAM)font,FALSE);
+            layoutTitle();
+        }
+        initialName=book.title();
+        SetWindowTextW(titleEdit,initialName.c_str());
+        renaming=true;ShowWindow(titleEdit,SW_SHOWNA);SetFocus(titleEdit);
+        SendMessageW(titleEdit,EM_SETSEL,0,-1);
+        InvalidateRect(h,nullptr,FALSE);
+    }
     float opacity=1,from=1;
     int leaving=0;
     void finishMotion(){
@@ -125,20 +199,27 @@ struct Editor {
     void drawPrompt(){
         auto r=p.rt.Get();
         auto red=ColorF(p.light?0xb52330:0xff8e91);
-        p.label(confirm==9?L"Remove audio?":attached()?L"Delete note & audio?":L"Delete note?",78,258,p.ink,150);
+        p.label(confirm==9?L"Remove audio?":attached()?L"Delete note & audio?":L"Delete note?",78,(height-22),p.ink,150);
         for(int id:{11,12}){
             bool danger=id==11;
-            float x=danger?201:279;
+            float x=danger?(width-125):(width-47);
             auto c=danger?red:p.ink;
-            auto b=RoundedRect(RectF(x-36,244,x+36,272),6,6);
+            auto b=RoundedRect(RectF(x-36,(height-36),x+36,(height-8)),6,6);
             r->FillRoundedRectangle(b,p.color(c,hot==id?.2f:danger?.105f:.055f));
             if(choice==id&&hot!=11&&hot!=12)r->DrawRoundedRectangle(b,p.color(c,.25f),1);
-            p.label(danger?(confirm==9?L"Remove":L"Delete"):L"Cancel",x,258,c,70);
+            p.label(danger?(confirm==9?L"Remove":L"Delete"):L"Cancel",x,(height-22),c,70);
         }
     }
     bool suppressEnter=false,loading=false,dirty=false,failed=false;
     double start=0;
-    static constexpr int width=326,height=280;
+    int width=326,height=280;
+    Flow::Placement placement{L"Window.Notes"};
+    bool sizing=false;
+    void resizeSurface(int w,int hgt){
+        // Keep the Direct2D target bound across small moves of the border.
+        if(sizing){w=(w+63)&~63;hgt=(hgt+63)&~63;}
+        if(p.surface(w,hgt))p.scale=scale;
+    }
     int firstTab=0,wheel=0;
     int tabCount()const{return std::min(3,int(book.pages.size()));}
     int tabEdge()const{return book.pages.size()>3?29:9;}
@@ -158,13 +239,13 @@ struct Editor {
             float x=tabEdge()+span*i;
             if(p.look.highlight&&(active||hot==20+j))r->FillRectangle(RectF(x+1,40,x+span-1,72),p.color(active?gold:p.ink,active?.075f:.045f));
             auto label=book.title(j);
-            if(book.pages[j].empty()&&!book.audio.count(j))label=L"Note "+std::to_wstring(j+1);
+            if(book.pages[j].empty()&&!book.audio.count(j)&&!book.names.count(j))label=L"Note "+std::to_wstring(j+1);
             p.label(label,x+span/2,55,active||hot==20+j?gold:p.ink,span-14,active||hot==20+j?1:.72f);
             if(active)r->FillRoundedRectangle(RoundedRect(RectF(x+9,70,x+span-9,72),1,1),p.color(gold));
         }
         if(book.pages.size()>3){
             p.symbol("M15 5L8 12L15 19",15,56,.72f,p.ink,hot==4?1:.68f);
-            p.symbol("M9 5L16 12L9 19",311,56,.72f,p.ink,hot==5?1:.68f);
+            p.symbol("M9 5L16 12L9 19",(width-15),56,.72f,p.ink,hot==5?1:.68f);
         }
     }
     bool tabWheel(WPARAM w,LPARAM l){
@@ -196,30 +277,47 @@ struct Editor {
         SetFocus(edit);InvalidateRect(h,nullptr,FALSE);
     }
     void layout(UINT dpi){
+        bool changeFont=!font||scale!=dpi/96.f;
         scale=dpi/96.f;
         p.surface(px(width),px(height));p.scale=scale;
         if(!edit)return;
+        if(!changeFont){voiceLayout();return;}
         
         auto next=CreateFontW(-px(16),0,0,0,FW_NORMAL,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
-        if(next){SendMessageW(edit,WM_SETFONT,(WPARAM)next,TRUE);if(font)DeleteObject(font);font=next;}
+        if(next){
+            SendMessageW(edit,WM_SETFONT,(WPARAM)next,TRUE);
+            if(titleEdit)SendMessageW(titleEdit,WM_SETFONT,(WPARAM)next,TRUE);
+            if(font)DeleteObject(font);font=next;
+        }
         voiceLayout();
     }
-    bool flush(){
+    bool indexPending=false;
+    bool flush(bool switching=false){
+        if(!dirty&&switching)return true;
         KillTimer(h,1);
-        if(!dirty)return true;
-        wstring value(GetWindowTextLengthW(edit)+1,0);
-        int n=GetWindowTextW(edit,value.data(),int(value.size()));
-        value.resize(n);book.pages[book.index]=std::move(value);
+        if(!dirty&&!indexPending)return true;
+        if(dirty){
+            wstring value(GetWindowTextLengthW(edit)+1,0);
+            int n=GetWindowTextW(edit,value.data(),int(value.size()));
+            value.resize(n);book.pages[book.index]=std::move(value);
+        }
+        indexPending=false;
         dirty=failed=!book.save();
         InvalidateRect(h,nullptr,FALSE);return !failed;
     }
-    void select(size_t next){
+    void select(size_t next,bool creating=false){
         auto prev=book.index;book.index=next;
-        if(!book.save()){book.index=prev;note(L"Could not save your notes.");return;}
+        // Coalesce only navigation. Edited content is flushed before switching.
+        if(creating||!SetTimer(h,1,420,nullptr)){
+            if(!book.save()){book.index=prev;note(L"Could not save your notes.");return;}
+            indexPending=false;
+        }else indexPending=true;
         page();
     }
     void command(int id){
         if(leaving)return;
+        if(id==13||id==20+int(book.index)){renameNote();return;}
+        finishName(true);
         bool approved=confirm&&id==11;
         if(approved)id=confirm;
         if(confirm)prompt(0);
@@ -232,18 +330,20 @@ struct Editor {
         if(id>=7&&id<=9){voiceAction(id);return;}
         if(voice.job){note(L"Wait for transcription or cancel it first.");return;}
         stopVoice();
-        if(!flush()){note(L"Unable to save. Your note is still open.");return;}
+        if(!flush(id>=20||id==4||id==5)){note(L"Unable to save. Your note is still open.");return;}
         if(id>=20){select(id-20);return;}
         if(id==1||id==2){animate(id);return;}
         if(id==3){
             if(book.pages.size()>=65535)return;
-            book.pages.emplace_back();select(book.pages.size()-1);
+            book.pages.emplace_back();select(book.pages.size()-1,true);
             if(book.index+1!=book.pages.size())book.pages.pop_back();
         }
         if(id==4||id==5)select((book.index+book.pages.size()+(id==4?-1:1))%book.pages.size());
         if(id==6){
-            if(!approved&&(attached()||!book.pages[book.index].empty())){prompt(6);return;}
+            if(!approved&&(attached()||book.names.count(book.index)||!book.pages[book.index].empty())){prompt(6);return;}
             Book next=book;next.audio.clear();
+            next.names.clear();
+            for(auto& [i,name]:book.names)if(i!=book.index)next.names[i-(i>book.index)]=name;
             for(auto& [i,id]:book.audio)if(i!=book.index)next.audio[i-(i>book.index)]=id;
             next.pages.erase(next.pages.begin()+next.index);
             if(next.pages.empty())next.pages.emplace_back();
@@ -256,27 +356,28 @@ struct Editor {
     int hit(int x,int y){
         x=int(x/scale);y=int(y/scale);
         auto inside=[&](int a,int b){return abs(x-a)<=15&&abs(y-b)<=15;};
-        if(confirm&&y>=236){
-            if(y>=244&&y<272){
-                if(x>=165&&x<237)return 11;
-                if(x>=243&&x<315)return 12;
+        if(confirm&&y>=(height-44)){
+            if(y>=(height-36)&&y<(height-8)){
+                if(x>=(width-161)&&x<(width-89))return 11;
+                if(x>=(width-83)&&x<(width-11))return 12;
             }
             return 0;
         }
         if(int id=tabHit(x,y))return id;
-        if(inside(271,20))return 1;
-        if(inside(304,20))return 2;
-        if(!attached()&&inside(59,257))return 7;
+        if(y>=6&&y<34&&x>=44&&x<44+titleWidth())return 13;
+        if(inside((width-55),20))return 1;
+        if(inside((width-22),20))return 2;
+        if(!attached()&&inside(59,(height-23)))return 7;
         if(attached()){
-            if(inside(25,215))return 7;
-            if(!voice.mic){
-                if(inside(268,215))return 8;
-                if(inside(301,215))return 9;
-                if(x>=42&&x<=193&&abs(y-215)<16)return 10;
+            if(inside(25,(height-65)))return 7;
+            if(!voice.mic&&voiceControls>=1){
+                if(inside((width-58),(height-65)))return 8;
+                if(inside((width-25),(height-65)))return 9;
+                if(x>=42&&x<=(width-133)&&abs(y-(height-65))<16)return 10;
             }
         }
-        if(inside(25,257))return 3;
-        if(inside(301,257))return 6;
+        if(inside(25,(height-23)))return 3;
+        if(inside((width-25),(height-23)))return 6;
         return 0;
     }
     void paint(HDC dc){
@@ -284,33 +385,42 @@ struct Editor {
         auto gold=p.accent;
         auto base=p.light?0xfafbfc:0x202126;
         r->Clear(ColorF(p.light?0xedeef1:0x191a1e));
-        r->FillRectangle(RectF(0,book.pages.size()>1?72:40,width,236),p.color(ColorF(base)));
+        r->FillRectangle(RectF(0,book.pages.size()>1?72:40,width,(height-44)),p.color(ColorF(base)));
         tabs(gold);
         p.symbol(outline(L"Notes"),24,20,.81f,gold);
         const wchar_t* tips[]={L"",L"Minimize",L"Close",L"New note",L"Previous",L"Next",L"Delete",
             voice.mic?L"Stop":!attached()?L"Record":voice.playing?L"Pause":L"Play",
             voice.job?L"Cancel":L"Transcribe",L"Remove audio",L"Seek"};
-        if(!failed&&!voice.mic&&!voice.job&&hot>=20&&size_t(hot-20)<book.pages.size()){
-            p.label(book.title(hot-20),143,20,p.ink,202,.85f);
-        }else if(voice.mic||voice.job||failed||(hot>0&&hot<11)||!GetWindowTextLengthW(edit)){
-            auto label=failed?L"Not saved":hot>0&&hot<11?tips[hot]:voice.mic?L"Recording":voice.job?L"Transcribing":attached()?L"Voice note":L"New note";
-            p.label(label,86,20,failed?ColorF(0xf57971):p.ink,100,.85f);
+        if(!renaming){
+            wstring label=failed?L"Not saved":hot>0&&hot<11?tips[hot]:voice.mic?L"Recording":voice.job?L"Transcribing":
+                book.title(hot>=20&&size_t(hot-20)<book.pages.size()?size_t(hot-20):book.index);
+            int span=titleWidth()-(hot==13?20:0);
+            p.font->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+            p.label(label,46+span*.5f,20,failed?ColorF(0xf57971):hot==13?gold:p.ink,span);
+            p.font->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+            if(hot==13)p.symbol("M4 16L16 4L20 8L8 20L4 20Z M13 7L17 11",56+span,20,.72f,gold);
         }
         auto button=[&](int id,int x,int y,const char* path){
             if(p.look.highlight&&hot==id)r->FillEllipse(Ellipse(Point2F(x,y),14,14),p.color(p.ink,.10f));
             p.symbol(path,x,y,.83f,id==3?gold:id==6&&hot==6?ColorF(0xff8686):hot==id?gold:p.ink,hot==id||id==3?1:.8f);
         };
         voicePaint(gold);
-        button(1,271,20,"M5 12H19");button(2,304,20,"M5 5L19 19 M5 19L19 5");
+        button(1,(width-55),20,"M5 12H19");button(2,(width-22),20,"M5 5L19 19 M5 19L19 5");
         if(confirm)drawPrompt();else{
-        button(3,25,257,"M3 12H21 M12 3V21");
-        button(6,301,257,"M3 6H21 M9 6V3H15V6 M6 6L7 21H17L18 6 M10 10V17 M14 10V17");
+        button(3,25,(height-23),"M3 12H21 M12 3V21");
+        button(6,(width-25),(height-23),"M3 6H21 M9 6V3H15V6 M6 6L7 21H17L18 6 M10 10V17 M14 10V17");
         }
         if(p.end()==D2DERR_RECREATE_TARGET&&p.recovered)InvalidateRect(h,nullptr,FALSE);
         else BitBlt(dc,0,0,p.side,p.rows,p.dc,0,0,SRCCOPY);
     }
     static LRESULT CALLBACK input(HWND e,UINT msg,WPARAM w,LPARAM l){
         auto a=(Editor*)GetWindowLongPtrW(e,GWLP_USERDATA);
+        if(msg==WM_NCHITTEST){
+            POINT pt{GET_X_LPARAM(l),GET_Y_LPARAM(l)};ScreenToClient(e,&pt);
+            RECT rc{};GetClientRect(e,&rc);
+            if(pt.x<a->px(5)||pt.x>=rc.right-a->px(5))return HTTRANSPARENT;
+        }
+        if(msg==WM_KEYDOWN&&w==VK_F2){a->renameNote();return 0;}
         if(a->leaving&&((msg>=WM_KEYFIRST&&msg<=WM_KEYLAST)||msg==WM_PASTE||msg==WM_CUT||msg==WM_CLEAR))return 0;
         if(msg==WM_KEYUP&&w==VK_RETURN)a->suppressEnter=false;
         if(a->suppressEnter&&(msg==WM_KEYDOWN||msg==WM_CHAR)&&w==VK_RETURN)return 0;
@@ -346,8 +456,30 @@ struct Editor {
             SetWindowLongPtrW(hwnd,GWLP_USERDATA,(LONG_PTR)a);
         }
         if(!a)return DefWindowProcW(hwnd,m,w,l);
+        ShortcutTip::event(hwnd,m);
         int x=GET_X_LPARAM(l),y=GET_Y_LPARAM(l);
         switch(m){
+        case WM_NCCALCSIZE:return 0;
+        case WM_NCACTIVATE:return DefWindowProcW(hwnd,m,w,-1);
+        case WM_NCPAINT:return 0;
+        case WM_GETMINMAXINFO:((MINMAXINFO*)l)->ptMinTrackSize={a->px(326),a->px(236)};return 0;
+        case WM_ENTERSIZEMOVE:a->placement.start(hwnd);break;
+        case WM_SIZING:a->sizing=true;break;
+        case WM_EXITSIZEMOVE:{
+            a->placement.save(hwnd);
+            if(a->sizing){
+                a->sizing=false;RECT r{};GetClientRect(hwnd,&r);
+                if(r.right&&r.bottom)a->resizeSurface(r.right,r.bottom);
+                InvalidateRect(hwnd,nullptr,FALSE);
+            }
+            break;}
+        case WM_SIZE:if(w!=SIZE_MINIMIZED&&LOWORD(l)&&HIWORD(l)){
+            a->width=int(LOWORD(l)/a->scale+.5f);a->height=int(HIWORD(l)/a->scale+.5f);
+            a->resizeSurface(LOWORD(l),HIWORD(l));
+            a->layoutTitle();
+            if(a->edit)a->voiceLayout();
+            InvalidateRect(hwnd,nullptr,FALSE);
+        }return 0;
         case WM_SETTINGCHANGE:case WM_THEMECHANGED:case Protocol::RefreshTheme:
             a->p.theme();a->solidSurface();
             RedrawWindow(hwnd,nullptr,nullptr,RDW_INVALIDATE|RDW_ALLCHILDREN);return 0;
@@ -355,10 +487,16 @@ struct Editor {
         case WM_PAINT:{PAINTSTRUCT ps;auto dc=BeginPaint(hwnd,&ps);a->paint(dc);EndPaint(hwnd,&ps);return 0;}
         case WM_SETFOCUS:if(a->edit)SetFocus(a->edit);return 0;
         case WM_CTLCOLOREDIT:{
-            auto dc=(HDC)w;auto color=a->p.light?RGB(250,251,252):RGB(32,33,38);
+            auto dc=(HDC)w;auto color=(HWND)l==a->titleEdit?(a->p.light?RGB(237,238,241):RGB(25,26,30)):
+                (a->p.light?RGB(250,251,252):RGB(32,33,38));
             SetTextColor(dc,a->p.light?RGB(22,23,27):RGB(247,248,250));
             SetBkColor(dc,color);SetDCBrushColor(dc,color);return (LRESULT)GetStockObject(DC_BRUSH);}
-        case WM_COMMAND:if(!a->loading&&HIWORD(w)==EN_CHANGE){
+        case WM_COMMAND:
+        if((HWND)l==a->titleEdit&&a->titleEdit){
+            if(HIWORD(w)==EN_KILLFOCUS)a->finishName(true);
+            return 0;
+        }
+        if(!a->loading&&HIWORD(w)==EN_CHANGE){
             a->dirty=true;if(!SetTimer(hwnd,1,420,nullptr))a->flush();
         }return 0;
         case MM_WIM_DATA:
@@ -366,21 +504,45 @@ struct Editor {
                 if(!a->voice.packet((WAVEHDR*)l,true))a->stopVoice();
                 InvalidateRect(hwnd,nullptr,FALSE);
             }return 0;
-        case WM_QUERYENDSESSION:a->stopVoice();return a->flush();
+        case WM_QUERYENDSESSION:a->finishName(true);a->stopVoice();return a->flush();
         case WM_TIMER:
+            if(w==4)a->retractTick();
             if(w==3)a->voiceTick();
             if(w==1)a->flush();
             if(w==2)a->step();
             return 0;
         case Protocol::NoteCommand:a->command(int(w));return 0;
+        case WM_CONTEXTMENU:if((HWND)w==hwnd){OrynMenu::pinMenu(hwnd);return 0;}break;
         case WM_CLOSE:a->command(2);return 0;
         case WM_NCHITTEST:{
             POINT pt{x,y};ScreenToClient(hwnd,&pt);
+            int edge=a->px(5);
+            RECT client{};GetClientRect(hwnd,&client);
+            int col=pt.x<edge?0:pt.x>=client.right-edge?2:1,row=pt.y<edge?0:pt.y>=client.bottom-edge?2:1;
+            constexpr int edges[]={HTTOPLEFT,HTTOP,HTTOPRIGHT,HTLEFT,HTCLIENT,HTRIGHT,HTBOTTOMLEFT,HTBOTTOM,HTBOTTOMRIGHT};
+            if(col!=1||row!=1)return edges[row*3+col];
             if(pt.y<a->px(40)&&!a->hit(pt.x,pt.y))return HTCAPTION;
             return HTCLIENT;}
         case WM_MOUSEMOVE:{
+            if(a->pressed==13&&GetCapture()==hwnd&&(w&MK_LBUTTON)&&
+               (abs(x-a->titleDown.x)>=GetSystemMetricsForDpi(SM_CXDRAG,GetDpiForWindow(hwnd))||
+                abs(y-a->titleDown.y)>=GetSystemMetricsForDpi(SM_CYDRAG,GetDpiForWindow(hwnd)))){
+                a->pressed=0;ReleaseCapture();
+                POINT pt{x,y};ClientToScreen(hwnd,&pt);
+                return SendMessageW(hwnd,WM_NCLBUTTONDOWN,HTCAPTION,MAKELPARAM(pt.x,pt.y));
+            }
             int id=a->hit(x,y);
             if(id!=a->hot){
+                ShortcutTip::hover(hwnd,id,[&]()->std::wstring{
+                    if(a->confirm)return id==12?L"Cancel (Esc)":L"";
+                    if(id==1)return L"Minimize (Esc)";
+                    if(id==3)return L"New note (Ctrl+N)";
+                    if(id==4)return L"Previous note (Ctrl+Shift+Tab)";
+                    if(id==5)return L"Next note (Ctrl+Tab)";
+                    if(id==13||id==20+int(a->book.index))return L"Rename note (F2)";
+                    if(id>=20)return L"Switch notes (Ctrl+Tab)";
+                    return {};
+                });
                 a->hot=id;InvalidateRect(hwnd,nullptr,FALSE);
                 TRACKMOUSEEVENT t{sizeof t,TME_LEAVE,hwnd,0};TrackMouseEvent(&t);
             }
@@ -388,33 +550,39 @@ struct Editor {
         case WM_MOUSEWHEEL:if(a->tabWheel(w,l))return 0;break;
         case WM_MOUSELEAVE:a->hot=-1;InvalidateRect(hwnd,nullptr,FALSE);return 0;
         case WM_ACTIVATE:if(LOWORD(w)==WA_INACTIVE&&a->confirm)a->prompt(0);break;
-        case WM_LBUTTONDOWN:a->pressed=a->hit(x,y);return 0;
+        case WM_CAPTURECHANGED:a->pressed=0;break;
+        case WM_LBUTTONDOWN:
+            if(a->renaming)SetFocus(a->edit);
+            a->pressed=a->hit(x,y);
+            if(a->pressed==13){a->titleDown={x,y};SetCapture(hwnd);}
+            return 0;
         case WM_LBUTTONUP:{int id=a->hit(x,y);
             int down=a->pressed;a->pressed=0;
+            if(GetCapture()==hwnd)ReleaseCapture();
             if(!down||down!=id)return 0;
             if(id==10){
             if(a->confirm)a->prompt(0);
-            auto& v=a->voice;v.pos=unsigned(std::clamp((x/a->scale-46)/141.f,0.f,1.f)*(v.bytes/32));
+            auto& v=a->voice;v.pos=unsigned(std::clamp((x/a->scale-46)/(a->width-185.f),0.f,1.f)*(v.bytes/32));
             if(v.playing)v.play();InvalidateRect(hwnd,nullptr,FALSE);
         }else if(id>0)a->command(id);else SetFocus(a->edit);return 0;}
         case WM_DPICHANGED:{
             auto b=*(RECT*)l;a->layout(HIWORD(w));
-            SetWindowPos(hwnd,nullptr,b.left,b.top,a->px(width),a->px(height),SWP_NOZORDER|SWP_NOACTIVATE);return 0;}
+            SetWindowPos(hwnd,nullptr,b.left,b.top,a->px(a->width),a->px(a->height),SWP_NOZORDER|SWP_NOACTIVATE);return 0;}
         case WM_NCDESTROY:
-            DockMotion::end(hwnd,2);
+            DockMotion::end(hwnd,4);DockMotion::end(hwnd,2);
             SetWindowLongPtrW(hwnd,GWLP_USERDATA,0);if(window==hwnd){window=nullptr;PostMessageW(host,Protocol::NotesClosed,0,0);}break;
         }
         return DefWindowProcW(hwnd,m,w,l);
     }
 };
 static std::unique_ptr<Editor> current;
-static void flush(){if(window&&current)current->flush();}
+static void flush(){if(window&&current){current->finishName(true);current->flush();}}
 static void shutdown(){
     if(window)current->stopVoice();flush();if(window)DestroyWindow(window);
     current.reset();if(Countdown::noteTab)DestroyWindow(Countdown::noteTab->h);
 }
 static bool append(Book& book,const wstring& value){
-    if(book.audio.count(book.index)||!book.pages[book.index].empty()){
+    if(book.audio.count(book.index)||book.names.count(book.index)||!book.pages[book.index].empty()){
         if(book.pages.size()>=65535){note(L"Notebook full.");return false;}
         book.index=book.pages.size();book.pages.emplace_back();
     }
@@ -427,6 +595,7 @@ static void open(const wstring& clip={}){
         auto& e=*current;
         if(e.leaving){e.leaving=0;e.finishMotion();}
         if(!clip.empty()){
+            e.finishName(true);
             if(e.voice.job||e.voice.mic||!e.flush())return;
             e.stopVoice();
             auto next=e.book;
@@ -447,10 +616,10 @@ static void open(const wstring& clip={}){
     auto work=mi.rcWork;
     WNDCLASSW cls{};cls.lpfnWndProc=Editor::proc;cls.lpszClassName=L"Oryn.Notes";
     cls.hInstance=GetModuleHandleW(nullptr);cls.hCursor=LoadCursor(nullptr,IDC_ARROW);cls.hIcon=orbitIcon();RegisterClassW(&cls);
-    HWND h=CreateWindowExW(WS_EX_TOPMOST|WS_EX_TOOLWINDOW,cls.lpszClassName,L"Oryn Notes",WS_POPUP|WS_CLIPCHILDREN,
+    HWND h=CreateWindowExW(WS_EX_TOOLWINDOW,cls.lpszClassName,L"Oryn Notes",WS_POPUP|WS_THICKFRAME|WS_CLIPCHILDREN,
         (work.left+work.right-a->p.side)/2,(work.top+work.bottom-a->p.rows)/2,a->p.side,a->p.rows,nullptr,nullptr,cls.hInstance,a.get());
     if(!h)return;
-    a->flow.read();a->flow.place(h);
+    a->flow.read();if(!a->placement.restore(h,monitorDpi,326,236))a->flow.place(h);
     a->edit=CreateWindowExW(0,L"EDIT",L"",WS_CHILD|WS_VISIBLE|ES_LEFT|ES_MULTILINE|ES_AUTOVSCROLL|ES_WANTRETURN|ES_NOHIDESEL,
         0,0,1,1,h,nullptr,cls.hInstance,nullptr);
     if(!a->edit){DestroyWindow(h);return;}

@@ -10,7 +10,7 @@ struct CutoutEditor:ToolView{
     bool extend=false,subtract=false;
     future<vector<BYTE>> task;
     Str toolName(int id)override{
-        static const wchar_t* names[]={L"",L"Keep subject. Shift adds, right-click excludes",L"Erase",L"Restore",L"Feather edges",L"Trim transparent margins",L"Background",L"Undo   Ctrl+Z",L"Keep all subjects",L"Apply",L"Smaller brush",L"Larger brush"};
+        static const wchar_t* names[]={L"",L"Keep subject. Shift adds, right-click excludes",L"Erase",L"Restore",L"Feather edges",L"Trim transparent margins",L"Background",L"Undo (Ctrl+Z)",L"Keep all subjects",L"Apply",L"Smaller brush",L"Larger brush"};
         return id>0&&id<12?names[id]:L"";
     }
     void prepare(Pic original,Pic matte){
@@ -224,7 +224,7 @@ struct CutoutEditor:ToolView{
     }
     Pic edit(Pic original,Pic matte){
         prepare(original,matte);refresh();
-        create(L"Oryn Cutout",800,556,false,0,0,true);loop();
+        create(L"Oryn Cutout",800,556,false,0,0,true,L"Window.Cutout",600,360);loop();
         return accepted?result():Pic{};
     }
 };

@@ -7,13 +7,13 @@ choose **Browse files** to pick files.
 ## Preview a file
 
 Select **Quick Look** or press **Space** on a file ring. In the file shelf,
-double-click an item. Move the pointer over the preview to show the controls.
+hover over a file and click the eye icon, or select the file and press **Space**. Move the pointer over the preview to show the controls.
 
 | Content | What you can do |
 | --- | --- |
 | Image or PDF | Hold **Ctrl** and scroll to zoom. Drag to pan. Select **Fit** to reset. Pin a reference, copy text, or scan a QR code when available. |
 | Multipage PDF | Use the page arrows or press **Left** or **Right**. |
-| Supported audio or video | Select **Play** or **Pause**. |
+| Supported audio or video | Select **Play** or **Pause**, or click the video. |
 | Any preview | Add the file to the shelf or show it in File Explorer. Press **Space** to close. |
 
 ## Save a page or selection
@@ -25,18 +25,21 @@ Open the ring over a web page. If you see your home ring, type **Browser ring** 
 | **Save link** | Add the page title and full URL to the saved shelf. Saving the same URL again moves it to the top. |
 | **Copy clean** | Copy the page URL without known tracking parameters. |
 | **Download** | Choose a [video or audio format](convert.md#download-a-video) and a destination folder. |
-| **Clip note** | Save up to 5,000 characters of selected text in Notes with the page title and URL. |
+| **Clip note** | Save up to 5,000 characters in Notes with the page title and URL. If no text is selected, type or paste a note and press **Ctrl+Enter**. |
 
 If your browser doesn't share the address or selected text, paste it when prompted. You can also drag or paste a link directly into the shelf.
 
 ## Collect or move files between windows
 
 Open **Shelf** on the ring. The shelf holds file references and up to 256 web links.
+Double-click a document or select it and press **Enter** to open it in its default app.
+Right-click a file to preview it, show it in File Explorer, copy it, or remove it from the shelf.
+Oryn shows executable files and shortcuts in File Explorer.
 Hover over a link to preview its domain, title, and path. Double-click to open it,
 drag it into another app, or use its copy button for a clean link.
 
 Type to filter by file name, page title, or URL. Press **Esc** to clear the filter.
-Press **Ctrl+V** to add a link to the current shelf. **Ctrl+C** copies the selected
+Press **Ctrl+V** to add copied files, local file paths or a link to the current shelf. **Ctrl+C** copies the selected
 rows or all visible rows. A mix of links and files copies as one URL or path per line.
 
 Select **Temporary shelf** to switch to a separate list

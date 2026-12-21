@@ -166,9 +166,10 @@ recompresses single-image scans. **Searchable PDF** adds an OCR text layer.
 5. Confirm the position, review the result, and save a copy. Images produce
    PNG files. PDFs and Office documents produce PDFs.
 
-**Clear** resets the drawing without deleting the saved signature. **Undo**
-restores the saved version after edits. The trash icon deletes the saved
-version. **Copy** puts a transparent image on the Windows clipboard.
+Resize the window to enlarge the drawing pad. Press **Ctrl+Z** to undo a stroke
+or **Ctrl+Y** or **Ctrl+Shift+Z** to redo it. You can also undo **Clear**.
+**Restore saved signature** reloads the saved version. The trash icon deletes it.
+**Copy** puts a transparent image on the Windows clipboard.
 
 Oryn embeds your handwritten signature as an image.
 

@@ -10,6 +10,7 @@
 #include <atomic>
 #include <thread>
 
+int benchmarkSheets(HINSTANCE,bool,std::ostream&);
 namespace Bench {
 using namespace std;
 static ostringstream report;
@@ -84,7 +85,7 @@ static void opens(int style,string name,int count){
     frosted=!paint.opaque&&glass.resize(paint.side-2*MulDiv(paint.side,9,360));
     if(style!=Appearance::Liquid)paint.prepare();
     pristine=false;prime(false);
-    vector<double> submit,sync,settle,gaps;
+    vector<double> submit,sync,settle,gaps,firstGap;
     for(int i=0;i<=count;i++){
         pump(quick?45:112);
         auto t=nowMs();openRingAt(TOOLS,{},host,center);auto first=nowMs();
@@ -94,12 +95,15 @@ static void opens(int style,string name,int count){
             report<<name<<" first submit ms: "<<first-t<<(frosted?" (glass)":" (opaque)")<<"\r\n";
             if(!paint.motion)report<<"Animations disabled\r\n";
         }
+        int observed=frameCount;
+        bool initial=true;
         while(queuedFrame){
             pump();
             if(nowMs()-t>4000)throw 4;
-            if(queuedFrame&&WaitForSingleObject(frameTimer,2)==WAIT_OBJECT_0)animate();
-            if(tick>last){
-                auto current=nowMs();if(i)gaps.push_back(current-last);last=current;
+            if(queuedFrame&&frameCount==observed&&WaitForSingleObject(frameTimer,2)==WAIT_OBJECT_0)animate();
+            if(frameCount!=observed){
+                auto current=nowMs();if(i)(initial?firstGap:gaps).push_back(current-last);
+                initial=false;observed=frameCount;last=current;
             }
         }
         if(!visible||reveal!=1)throw 4;
@@ -108,7 +112,7 @@ static void opens(int style,string name,int count){
     }
     stats(name+" submit",submit);
     stats(name+" sync",sync);
-    stats(name+" settle",settle);stats(name+" animation gap",gaps);
+    stats(name+" settle",settle);stats(name+" first interval",firstGap);stats(name+" animation gap",gaps);
 }
 template<class Fn> static void measure(string label,Fn work){
     vector<double> values;
@@ -191,12 +195,16 @@ static void run(HINSTANCE inst,wstring profile){
     RegGetValueA(HKEY_LOCAL_MACHINE,"HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0","ProcessorNameString",RRF_RT_REG_SZ,nullptr,cpu,&size);
     size=sizeof build;RegGetValueA(HKEY_LOCAL_MACHINE,"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion","CurrentBuildNumber",RRF_RT_REG_SZ,nullptr,build,&size);
     report<<"Profile: "<<(profile==L"native"?"Host hardware":"Simulated CPU limits; host RAM and graphics")<<"\r\n";
-    report<<fixed<<setprecision(3)<<"Oryn Benchmark 1.1.1 | "<<string(profile.begin(),profile.end())<<(quick?" quick":" full")
+    DEVMODEW mode{};mode.dmSize=sizeof(mode);
+    EnumDisplaySettingsW(nullptr,ENUM_CURRENT_SETTINGS,&mode);
+    report<<fixed<<setprecision(3)<<"Oryn Benchmark 1.2.0 | "<<string(profile.begin(),profile.end())<<(quick?" quick":" full")
         <<"\r\nWindows build "<<build<<" | "<<cpu<<" | "<<GetActiveProcessorCount(ALL_PROCESSOR_GROUPS)<<" logical CPUs"
         <<"\r\nAllowed CPUs: "<<BenchLimits::threads<<" | machine CPU cap: "<<(BenchLimits::rate?BenchLimits::rate*.01:100)
         <<"%\r\nRAM MiB total/free: "<<(ram.ullTotalPhys>>20)<<"/"<<(ram.ullAvailPhys>>20)
         <<" | "<<(power.ACLineStatus==0?"battery":power.ACLineStatus==1?"AC":"unknown power")
-        <<" | "<<GetSystemMetrics(SM_CXSCREEN)<<"x"<<GetSystemMetrics(SM_CYSCREEN)<<" at "<<GetDpiForWindow(panel)<<" DPI\r\n";
+        <<" | "<<GetSystemMetrics(SM_CXSCREEN)<<"x"<<GetSystemMetrics(SM_CYSCREEN)<<" at "<<GetDpiForWindow(panel)<<" DPI";
+    if(mode.dmDisplayFrequency>1)report<<" | "<<mode.dmDisplayFrequency<<" Hz";
+    report<<"\r\n";
     stage(L"Idle baseline");idle();memory("Baseline");
     report<<"\r\nOperation, samples, median ms, p95 ms, max ms\r\n";
     int i=0;
@@ -223,6 +231,7 @@ int WINAPI runBenchmark(HINSTANCE inst){
     try{run(inst,profile);}catch(int err){code=err;}catch(...){code=4;}
     if(visible)dismiss();
     releaseWindows();if(host)DestroyWindow(host);if(panel)DestroyWindow(panel);
+    if(!code)code=benchmarkSheets(inst,quick,report);
     if(!code){
         std::ofstream out(std::filesystem::path(path),std::ios::binary);
         out<<report.str();out.close();if(!out)code=6;

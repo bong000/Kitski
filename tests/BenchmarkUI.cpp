@@ -5,6 +5,70 @@
 #include <commdlg.h>
 int WINAPI runBenchmark(HINSTANCE);
 
+// Exercise the production frame scheduler with synthetic ink. Do not load a saved signature.
+int benchmarkSheets(HINSTANCE inst,bool quick,ostream& report){
+    instance=inst;
+    GdiplusStartupInput startup;ULONG_PTR token{};
+    if(GdiplusStartup(&token,&startup,nullptr)!=Ok)return 4;
+    int result=0;
+    try{
+        ToolTypography type;
+        vector<double> start,opening,closing,resize;
+        struct Sheet:SignPad{
+            double began=0,last=0;
+            bool previousClose=false,cancel=false;
+            vector<double> open,exit;
+            double activation=0;
+            void exitFrame(BYTE alpha)override{
+                double now=frameTime();
+                if(!closing&&!alpha)return;
+                if(!last)activation=now-began;
+                else if(previousClose==closing)(closing?exit:open).push_back(now-last);
+                last=now;previousClose=closing;
+            }
+            LRESULT message(UINT m,WPARAM w,LPARAM l)override{
+                if(m==WM_CLOSE||(m==WM_KEYDOWN&&w==VK_ESCAPE)){cancel=true;finish();return 0;}
+                if(m==WM_TIMER&&w==97){
+                    if(!animating){KillTimer(h,97);View::close();}
+                    return 0;
+                }
+                return View::message(m,w,l);
+            }
+        };
+        for(int n=0;n<(quick?1:3);++n){
+            Sheet v;v.create(L"Oryn Benchmark",470,268,false,0,0,true);
+            v.flow.linked=false;
+            v.sig=canvas(860,280);v.marked=true;
+            {Graphics g(v.sig.get());Pen pen(Color(255,33,83,132),5);
+             g.DrawBezier(&pen,110,180,360,-110,380,340,730,110);}
+            if(!n)report<<"Tool display: "<<v.refreshHz(v.h)<<" Hz, "<<GetDpiForWindow(v.h)<<" DPI\r\n";
+            v.began=v.frameTime();v.show();
+            require(SetTimer(v.h,97,180,nullptr)!=0,L"Window timer");
+            v.loop();
+            if(v.cancel||!v.finished){result=5;break;}
+            if(v.activation)start.push_back(v.activation);
+            opening.insert(opening.end(),v.open.begin(),v.open.end());
+            closing.insert(closing.end(),v.exit.begin(),v.exit.end());
+            // Replay size changes offscreen, measuring the drawing path only.
+            v.moving=true;
+            auto buffer=canvas(640,420);Graphics g(buffer.get());
+            for(int i=0;i<24;++i){
+                int d=min(i,24-i)*10;v.W=470+d;v.H=268+d;v.hits.clear();
+                double t=v.frameTime();v.draw(g);g.Flush(FlushIntentionSync);
+                resize.push_back(v.frameTime()-t);
+            }
+        }
+        auto record=[&](const char* name,vector<double>& values){
+            if(values.empty())return;
+            sort(values.begin(),values.end());size_t count=values.size();
+            report<<name<<", "<<count<<", "<<values[(count-1)/2]<<", "<<values[size_t(ceil(.95*count))-1]<<", "<<values.back()<<"\r\n";
+        };
+        record("Tool first visible update",start);record("Tool opening gap",opening);
+        record("Tool closing gap",closing);record("Signature resize draw",resize);
+    }catch(...){result=4;}
+    GdiplusShutdown(token);return result;
+}
+
 namespace BenchUI {
 static Path self;
 static string read(const Path& p){
@@ -43,6 +107,7 @@ struct Results {
                 display="RAM: "+line.substr(20,line.find('/',20)-20)+" MiB";
                 if(divider!=string::npos)display+=line.substr(divider);
             }
+            if(line.find("Tool display: ")==0)display+="\n"+line;
             if(line.find("Recovered: ")==0)add("Memory after test",number(stod(line.substr(11)))+" MiB");
             if(line.find("Idle CPU")==0)idleMs=stod(line.substr(line.find(": ")+2));
             auto pos=line.find(", ");if(pos==string::npos)continue;
@@ -51,6 +116,9 @@ struct Results {
             if(data>>count>>median>>p95>>peak){
                 auto key=line.substr(0,pos);
                 add(key,number(median)+" ms");values[key+" p95"]=number(p95)+" ms";
+                if(key=="Tool opening gap"||key=="Tool closing gap"||key=="Signature resize draw"||key=="Bubble animation gap"||key=="Bubble busy animation gap"){
+                    rows.emplace_back(key+" p95",values[key+" p95"]);add(key+" max",number(peak)+" ms");
+                }
             }
         }
         ostringstream idleText;
@@ -77,15 +145,14 @@ struct Results {
         while(getline(missing,line))if(!line.empty())add(line,"Skipped");
     }
     Str summary(bool specs){
-        string s="Oryn Benchmark 1.1.1\n";
-        for(auto key:{"Bubble sync","Bubble sync p95","Bubble settle","Bubble busy animation gap p95","Memory after test","Idle CPU","Capture full paint","Image Cutout","OCR English","Video GIF"})
+        string s="Oryn Benchmark 1.2.0\n";
+        for(auto key:{"Bubble sync","Bubble sync p95","Bubble settle","Bubble busy animation gap p95","Tool opening gap max","Tool closing gap max","Signature resize draw p95","Memory after test","Idle CPU","Capture full paint","Image Cutout","OCR English","Video GIF"})
             if(values.count(key)){
                 string k=key;
                 if(k.size()>4&&k.substr(k.size()-4)==" p95")k=label(k.substr(0,k.size()-4))+" p95";
                 else k=label(k);
                 s+=k+": "+values[key]+"\n";
             }
-        if(tools)s+="Tool tests completed: "+to_string(tools)+"\n";
         if(specs)s+=cpu+"\n"+display+"\n";
         return wide(s);
     }
@@ -172,7 +239,7 @@ struct Window:View {
             case Share:go(Preview);break;
             case Save:save();break;
             case Send:case Issue:
-                status=Feedback::open(h,id==Send,L"Oryn Benchmark 1.1.1",id==Send?results.summary(specs):L"")?
+                status=Feedback::open(h,id==Send,L"Oryn Benchmark 1.2.0",id==Send?results.summary(specs):L"")?
                     L"Draft opened in your browser":L"Could not open GitHub. Save the report instead.";
                 break;
             }
@@ -199,7 +266,7 @@ struct Window:View {
             float phase=Glacier::entranceMark(g,W,light,motion,entrance);
             center(page==Welcome?L"Oryn Benchmark":page==Extended?L"Testing tools":L"Test interrupted",209+int((1-phase)*10),30,ink,true);
             if(page==Welcome){
-                center(L"Test the ring, search, edge tabs and Music.",261,15,muted);
+                center(L"Test the ring, animations, tools and Music.",261,15,muted);
                 toggle(Extra,L"Include file and media tools",315,extra);
                 center(extra?L"Uses sample files and available components.":L"The standard test takes about a minute.",355,13,muted);
                 primary(Start,L"Start benchmark",409);
@@ -252,7 +319,8 @@ struct Window:View {
             text(g,info,{36,134,W-72,68},13,muted,false,false,true);
             Pen rule(Color(52,muted.GetR(),muted.GetG(),muted.GetB()),1);
             g.DrawLine(&rule,36,205,W-36,205);
-            text(g,results.summary(false),{36,212,W-72,205},12,ink,false,false,true);
+            auto body=results.summary(false);
+            text(g,body.substr(body.find(L'\n')+1),{36,212,W-72,207},11,ink,false,false,true);
             primary(Send,L"Open GitHub draft",425);
             link(Back,L"Back",W/2-68,475,136);
         }

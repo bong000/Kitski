@@ -234,6 +234,12 @@ static void text(Graphics& g,const Str& s,Rect r,float size=14,Color c=ink,bool 
     if(s.empty()||r.Width<=0||r.Height<=0)return;
     if(typography&&g.IsVisible(r)){
         auto line=typography->layout(s,size,r.Width,r.Height,bold,center,wrap,Typography::rightToLeft(s));
+        // Avoid rasterizing the unused width of short labels in wide lists.
+        if(line&&!center&&!wrap&&r.Width>320&&line->GetReadingDirection()==DWRITE_READING_DIRECTION_LEFT_TO_RIGHT){
+            DWRITE_TEXT_METRICS m{};
+            if(SUCCEEDED(line->GetMetrics(&m))&&m.width+size<r.Width)
+                r.Width=int(ceil(m.width+size));
+        }
         if(typography->draw(g,line.Get(),r,c))return;
     }else if(typography)return;
     Font font(bold?L"Segoe UI Semibold":L"Segoe UI",size,FontStyleRegular,UnitPixel);SolidBrush b(c);StringFormat fmt;
@@ -242,6 +248,7 @@ static void text(Graphics& g,const Str& s,Rect r,float size=14,Color c=ink,bool 
     g.DrawString(s.c_str(),int(s.size()),&font,RectF(float(r.X),float(r.Y),float(r.Width),float(r.Height)),&fmt,&b);
 }
 #include "Flow.hpp"
+#include "ShortcutTip.hpp"
 #include "OrynMenu.hpp"
 // Colors are scoped to a paint, so media and nested dark overlays keep their contrast.
 static bool nestedMessage(MSG& msg){
@@ -283,9 +290,15 @@ struct View {
     Flow flow;
     int header=0,capHot=0;
     bool light=false,glass=false,sheet=false,sizable=false,dirty=true;
+    bool moving=false;
+    Flow::Placement placement;
+    int minimumWidth=400,minimumHeight=200;
     Appearance look;
     HBITMAP frameBmp=nullptr;
     int frameW=0,frameH=0;
+    int bufferW=0,bufferH=0;
+    void* framePixels=nullptr;
+    int paintTop=0,paintBottom=0;
     int viewDpi=96,corner=0;
     bool scaled=false;
     int px(int dip)const{return MulDiv(dip,viewDpi,96);}
@@ -313,8 +326,12 @@ struct View {
         repaint();
     }
     void discardFrame(){if(frameBmp)DeleteObject(frameBmp);frameBmp=nullptr;}
+    bool opaqueEditor=false;
     void theme(){
-        look=Appearance::read();light=Flow::light(look);glass=Flow::material(h,look);repaint();
+        look=Appearance::read();light=Flow::light(look);
+        // Native GDI edit controls cannot inherit the alpha of the surrounding sheet.
+        if(opaqueEditor)look.reduced=true;
+        glass=Flow::material(h,look,header!=0);repaint();
     }
     Color surface(){
         auto alpha=BYTE(look.surfaceAlpha(light,glass)*255+.5f);
@@ -333,35 +350,117 @@ struct View {
             else g.DrawLine(&pen,x-5,15,x+5,15);
         }
     }
+    // GDI+ bilinear upscaling can switch to a much slower path at 1:1.
+    // Sample just the visible area into the existing premultiplied sheet DIB.
+    bool fastPreview(Graphics& g,Bitmap& src,Rect dest,Rect area,Color background){
+        if(!framePixels||paintBottom<=paintTop||!sheet)return false;
+        int x0=px(dest.X),y0=px(header+dest.Y);
+        int dw=px(dest.Width),dh=px(dest.Height),sw=src.GetWidth(),sh=src.GetHeight();
+        if(dw<=0||dh<=0||sw<=0||sh<=0||int64_t(sw)*sh>2400000)return false;
+        int left=max(0,x0),right=min({bufferW,px(area.Width),x0+dw});
+        int top=max({paintTop,px(header),y0}),bottom=min({paintBottom,px(header+area.Height),y0+dh});
+        if(left>=right||top>=bottom)return true;
+        struct Sample{int a,b;unsigned f;};
+        auto axis=[](int k,int len,int source){
+            double pos=clamp((k+.5)*source/len-.5,0.,double(source-1));
+            int a=int(pos);
+            return Sample{a,min(a+1,source-1),unsigned((pos-a)*256)};
+        };
+        vector<Sample> columns(right-left);
+        for(int x=left;x<right;x++)columns[x-left]=axis(x-x0,dw,sw);
+        BitmapData read{};
+        Rect bounds(0,0,sw,sh);
+        if(src.LockBits(&bounds,ImageLockModeRead,PixelFormat32bppPARGB,&read)!=Ok)return false;
+        g.Flush(FlushIntentionSync);
+        auto mix=[](DWORD a,DWORD b,unsigned t){
+            constexpr DWORD mask=0x00ff00ff;
+            unsigned s=256-t;
+            DWORD rb=((a&mask)*s+(b&mask)*t+0x00800080)>>8;
+            DWORD ga=((a>>8&mask)*s+(b>>8&mask)*t+0x00800080);
+            return (rb&mask)|(ga&0xff00ff00);
+        };
+        DWORD bg=background.GetValue();
+        for(int y=top;y<bottom;++y){
+            auto row=axis(y-y0,dh,sh);
+            auto a=(DWORD*)((BYTE*)read.Scan0+ptrdiff_t(row.a)*read.Stride);
+            auto b=(DWORD*)((BYTE*)read.Scan0+ptrdiff_t(row.b)*read.Stride);
+            auto out=(DWORD*)framePixels+size_t(y-paintTop)*bufferW+left;
+            for(auto col:columns){
+                DWORD c=mix(mix(a[col.a],a[col.b],col.f),mix(b[col.a],b[col.b],col.f),row.f);
+                unsigned alpha=c>>24;
+                if(alpha<255)c=(c+mix(0,bg,256-alpha-(alpha>>7)))|0xff000000;
+                *out++=c;
+            }
+        }
+        src.UnlockBits(&read);return true;
+    }
     void paintSheet(HDC screen){
         int total=px(H+header),wide=px(W);
         RECT invalid{};GetClipBox(screen,&invalid);
-        int start=animating||viewDpi!=96?0:max(0,int(invalid.top));
-        int rows=total-start;
+        bool captionOnly=header&&!animating&&!moving&&invalid.bottom<=px(header);
+        // Partial paints use physical rows; cached move/animation frames stay complete.
+        int start=animating||moving||invalid.top<px(header)?0:clamp(int(invalid.top),0,total);
+        int rows=(animating||moving?total:clamp(int(invalid.bottom),start,total))-start;
+        if(captionOnly)start=0,rows=px(header);
         if(rows<=0)return;
-        if(frameBmp&&(dirty||wide!=frameW||total!=frameH))discardFrame();
+        // Grow in small blocks during the native sizing loop. Keep the last
+        // rendered dimensions separate so an exposed frame can just be blitted.
+        bool redraw=dirty||wide!=frameW||total!=frameH;
+        if(frameBmp&&((!moving&&redraw)||wide>bufferW||rows>bufferH))discardFrame();
         auto dc=CreateCompatibleDC(screen);
         if(!frameBmp){
-            BITMAPINFO info{};info.bmiHeader={sizeof(BITMAPINFOHEADER),wide,-rows,1,32,BI_RGB};
-            void* bits=nullptr;
-            frameBmp=CreateDIBSection(screen,&info,DIB_RGB_COLORS,&bits,nullptr,0);
+            bufferW=moving?(wide+63)&~63:wide;
+            bufferH=moving?(rows+63)&~63:rows;
+            BITMAPINFO info{};info.bmiHeader={sizeof(BITMAPINFOHEADER),bufferW,-bufferH,1,32,BI_RGB};
+            frameBmp=CreateDIBSection(screen,&info,DIB_RGB_COLORS,&framePixels,nullptr,0);
             if(!frameBmp){DeleteDC(dc);return;}
+            redraw=true;
+        }else if(redraw)GdiFlush();
+        if(redraw){
             frameW=wide;frameH=total;dirty=false;
-            Bitmap image(wide,rows,wide*4,PixelFormat32bppPARGB,(BYTE*)bits);
+            paintTop=start;paintBottom=start+rows;
+            Bitmap image(wide,rows,bufferW*4,PixelFormat32bppPARGB,(BYTE*)framePixels);
             Graphics g(&image);g.SetSmoothingMode(SmoothingModeAntiAlias);
             g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);g.Clear(surface());g.ScaleTransform(viewDpi/96.f,viewDpi/96.f);
             PaintPalette palette(light,look);
-            if(!start)caption(g);
-            g.TranslateTransform(0,float(header-start));hits.clear();draw(g);
+            if(start<px(header))caption(g);
+            if(!captionOnly){g.TranslateTransform(0,float(header)-start*96.f/viewDpi);hits.clear();draw(g);}
+            paintBottom=0;
         }
         auto old=SelectObject(dc,frameBmp);BitBlt(screen,0,start,wide,rows,dc,0,0,SRCCOPY);
         SelectObject(dc,old);DeleteDC(dc);
-        if(!animating)discardFrame();
+        if(!animating&&!moving)discardFrame();
     }
     HWND h=nullptr;int W=0,H=0,hover=-1;bool finished=false;
     vector<pair<Rect,int>> hits;
     virtual ~View(){discardFrame();if(h&&IsWindow(h))DestroyWindow(h);if(dpiFont)DeleteObject(dpiFont);}
+    // Trackpads and precision wheels can send many small deltas per notch.
+    int wheelRemainder=0;
+    int wheelSteps(WPARAM w){
+        wheelRemainder+=GET_WHEEL_DELTA_WPARAM(w);
+        int steps=wheelRemainder/WHEEL_DELTA;
+        wheelRemainder%=WHEEL_DELTA;
+        return steps;
+    }
     void repaint(){dirty=true;if(h)InvalidateRect(h,nullptr,FALSE);}
+    virtual void repaintHover(int){repaint();}
+    // Only invalidate the rows containing the old and new hover targets.
+    void repaintRows(int previous){
+        if(!h)return;
+        for(int id:{previous,hover}){
+            if(id<0)continue;
+            bool found=false;
+            for(auto& [box,key]:hits)if(key==id){
+                RECT strip{0,px(header+box.Y-24),px(W),px(header+box.GetBottom()+24)};
+                dirty=true;InvalidateRect(h,&strip,FALSE);found=true;
+            }
+            if(!found){repaint();return;}
+        }
+    }
+    void repaintCaption(){
+        RECT strip{0,0,px(W),px(header)};
+        dirty=true;InvalidateRect(h,&strip,FALSE);
+    }
     virtual int hit(int x,int y){for(auto it=hits.rbegin();it!=hits.rend();++it)if(it->first.Contains(x,y))return it->second;return -1;}
     void btn(Graphics& g,int id,Str title,Rect r,bool primary=false,bool active=false){
         hits.emplace_back(r,id);
@@ -372,7 +471,7 @@ struct View {
     virtual void draw(Graphics& g)=0;
     virtual void click(int id){}
     using Clock=std::chrono::steady_clock;
-    Clock::time_point started;
+    Clock::time_point started,lastFrame{};
     bool motion=false,closing=false,animating=false;
     float visibility=1,initial=0;
     POINT anchor{};
@@ -387,7 +486,8 @@ struct View {
     }
     void frame(){
         if(!animating)return;
-        float ms=std::chrono::duration<float,std::milli>(Clock::now()-started).count();
+        lastFrame=Clock::now();
+        float ms=std::chrono::duration<float,std::milli>(lastFrame-started).count();
         float t=min(1.f,ms/(sheet?(closing?116.f:fadeIn?130.f:162.f):(closing?90.f:140.f)));
         visibility=closing?initial*Flow::exitCurve(t):1-(1-t)*(1-t)*(1-t);
         BYTE opacity=BYTE(visibility*255+.5f);
@@ -434,14 +534,14 @@ struct View {
         if(m==WM_MOUSEMOVE){
             int id=hit(x,y);
             if(id!=hover){
-                hover=id;
+                int previous=hover;hover=id;
                 if(sheet&&id>=0){TRACKMOUSEEVENT e{sizeof e,TME_LEAVE,h,0};TrackMouseEvent(&e);}
-                repaint();
+                repaintHover(previous);
             }
             if(sheet&&id>=0)SetCursor(LoadCursor(nullptr,IDC_HAND));
             return 0;
         }
-        if(sheet&&m==WM_MOUSELEAVE&&hover!=-1){hover=-1;repaint();return 0;}
+        if(sheet&&m==WM_MOUSELEAVE&&hover!=-1){int previous=hover;hover=-1;repaintHover(previous);return 0;}
         if(m==WM_LBUTTONUP){int id=hit(x,y);if(id>=0)click(id);return 0;}
         if(m==WM_CLOSE||(m==WM_KEYDOWN&&w==VK_ESCAPE)){close();return 0;}
         if(m==WM_SIZE){W=LOWORD(l);H=HIWORD(l);repaint();return 0;}
@@ -458,10 +558,12 @@ struct View {
         }
         return DefWindowProcW(h,m,w,l);
     }
+    virtual void leaveTools(){}
     static LRESULT CALLBACK proc(HWND hwnd,UINT m,WPARAM w,LPARAM l){
         auto self=(View*)GetWindowLongPtrW(hwnd,GWLP_USERDATA);
         if(m==WM_NCCREATE){self=(View*)((CREATESTRUCT*)l)->lpCreateParams;self->h=hwnd;SetWindowLongPtrW(hwnd,GWLP_USERDATA,(LONG_PTR)self);}
         if(!self)return DefWindowProcW(hwnd,m,w,l);
+        ShortcutTip::event(hwnd,m);
         if(m==WM_DPICHANGED&&self->scaled){self->changeDpi(HIWORD(w),*(RECT*)l);return 0;}
         if(self->viewDpi!=96){
             if(m==WM_SIZE)l=MAKELPARAM(self->logical(LOWORD(l)),self->logical(HIWORD(l)));
@@ -477,6 +579,10 @@ struct View {
             self->look=Appearance::read();self->light=Flow::light(self->look);self->glass=Flow::canBlur();self->repaint();
         }
         if(self->sheet){
+            if(m==WM_GETMINMAXINFO&&self->placement.key){
+                ((MINMAXINFO*)l)->ptMinTrackSize={self->px(self->minimumWidth),self->px(self->minimumHeight)};
+                return 0;
+            }
             if(m==WM_NCCALCSIZE){
                 if(self->sizable&&IsZoomed(hwnd)){
                     auto rc=reinterpret_cast<RECT*>(l);
@@ -496,7 +602,14 @@ struct View {
                 return DefWindowProcW(hwnd,m,w,l);
             }
             if(m==WM_SIZE&&w==SIZE_MINIMIZED)return 0;
-            if(m==WM_EXITSIZEMOVE)self->flow.linked=false;
+            // Reuse exposed pixels during a move. Size, DPI and content
+            // changes invalidate this surface through the usual paint path.
+            if(m==WM_ENTERSIZEMOVE){self->moving=true;self->placement.start(hwnd);}
+            if(m==WM_EXITSIZEMOVE){
+                self->placement.save(hwnd);
+                self->moving=false;self->flow.linked=false;self->discardFrame();
+                self->repaint();
+            }
             if(m==WM_SETTINGCHANGE||m==WM_THEMECHANGED||m==Protocol::RefreshTheme){
                 self->dirty=true;self->theme();RedrawWindow(hwnd,nullptr,nullptr,RDW_INVALIDATE|RDW_ALLCHILDREN);
             }
@@ -513,13 +626,15 @@ struct View {
                 if(y<k&&x<self->W-(self->sizable?99:67))return HTCAPTION;
                 return HTCLIENT;
             }
-            if(m==WM_MOUSELEAVE&&self->capHot){self->capHot=0;self->repaint();}
+            if(m==WM_MOUSELEAVE&&self->capHot){self->capHot=0;self->repaintCaption();}
             if(k&&m>=WM_MOUSEFIRST&&m<=WM_MOUSELAST&&m!=WM_MOUSEWHEEL&&m!=WM_MOUSEHWHEEL){
                 int x=GET_X_LPARAM(l),y=GET_Y_LPARAM(l)-k;
                 int id=y<0&&GetCapture()!=hwnd?1+(self->W-x-3)/32:0;
                 if(id>(self->sizable?3:2))id=0;
                 if(m==WM_MOUSEMOVE&&id!=self->capHot){
-                    self->capHot=id;self->repaint();
+                    if(id)self->leaveTools();
+                    self->capHot=id;self->repaintCaption();
+                    ShortcutTip::hover(hwnd,id==1?1:-1,[]{return L"Close (Alt+F4)";});
                     if(id){TRACKMOUSEEVENT e{sizeof e,TME_LEAVE,hwnd,0};TrackMouseEvent(&e);}
                 }
                 if(y<0&&GetCapture()!=hwnd){
@@ -535,7 +650,9 @@ struct View {
         }
         LRESULT result=0;safe([&]{result=self->message(m,w,l);});return result;
     }
-    void create(Str title,int width,int height,bool popup=false,int x=0,int y=0,bool resizable=false){
+    void create(Str title,int width,int height,bool popup=false,int x=0,int y=0,bool resizable=false,
+                LPCWSTR placementKey=nullptr,int minW=400,int minH=200){
+        placement.key=placementKey;minimumWidth=minW;minimumHeight=minH;
         W=width;H=height;header=popup?0:30;sizable=resizable;
         sheet=!popup||title==L"Oryn Live Ink"||title==L"Oryn Recording";
         if(sheet)flow.read();
@@ -561,7 +678,7 @@ struct View {
             POINT pt;GetCursorPos(&pt);MONITORINFO mi{sizeof mi};GetMonitorInfoW(MonitorFromPoint(pt,MONITOR_DEFAULTTONEAREST),&mi);
             x=(mi.rcWork.left+mi.rcWork.right-r.right+r.left)/2;y=(mi.rcWork.top+mi.rcWork.bottom-r.bottom+r.top)/2;
         }
-        require(CreateWindowExW(WS_EX_TOPMOST|(popup?0:WS_EX_APPWINDOW),c.lpszClassName,title.c_str(),style,x,y,r.right-r.left,r.bottom-r.top,nullptr,nullptr,instance,this)!=nullptr,L"Window failed.");
+        require(CreateWindowExW(popup?WS_EX_TOPMOST:WS_EX_APPWINDOW,c.lpszClassName,title.c_str(),style,x,y,r.right-r.left,r.bottom-r.top,nullptr,nullptr,instance,this)!=nullptr,L"Window failed.");
         if(!popup){
             int n=GetSystemMetricsForDpi(SM_CXSMICON,GetDpiForWindow(h));
             auto small=LoadImageW(instance,MAKEINTRESOURCEW(101),IMAGE_ICON,n,n,LR_SHARED);
@@ -578,11 +695,21 @@ struct View {
         shown=true;BOOL enabled=FALSE;
         SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION,0,&enabled,0);
         if(sheet){
-            if(header)flow.place(h);
+            if(header&&!placement.restore(h,displayDpi,minimumWidth,minimumHeight))flow.place(h);
             motion=enabled||forceMotion;
+            // A changing window region synchronizes with the desktop compositor
+            // on every frame. Keep the panel's placement, fade its cached pixels.
+            if(header)fadeIn=true;
             if(motion)transition(false);
-            Flow::showPanel(h);SetForegroundWindow(h);UpdateWindow(h);
+            Flow::showPanel(h);UpdateWindow(h);
             if(animating&&!closing)started=Clock::now();
+            if(GetForegroundWindow()!=h)SetForegroundWindow(h);
+            if(animating&&!closing){
+                // Activation can take a refresh. Present immediately, without
+                // skipping most of the opening if the foreground app is busy.
+                started=max(started,Clock::now()-chrono::milliseconds(10));
+                frame();
+            }
             return;
         }
         if(enabled||forceMotion){
@@ -594,26 +721,63 @@ struct View {
         Flow::showPanel(h);SetForegroundWindow(h);UpdateWindow(h);
         if(motion)transition(false);
     }
+    static double frameTime(){
+        return std::chrono::duration<double,std::milli>(Clock::now().time_since_epoch()).count();
+    }
+    virtual UINT animationMessage()const{return 0;}
+    static int refreshHz(HWND window){
+        MONITORINFOEXW info{};info.cbSize=sizeof(info);
+        DEVMODEW mode{};mode.dmSize=sizeof(mode);
+        if(GetMonitorInfoW(MonitorFromWindow(window,MONITOR_DEFAULTTONEAREST),&info)&&
+           EnumDisplaySettingsW(info.szDevice,ENUM_CURRENT_SETTINGS,&mode)&&mode.dmDisplayFrequency>=30)
+            return min(240,int(mode.dmDisplayFrequency));
+        return 60;
+    }
     void loop(){
         show();MSG msg;
         HANDLE clock=nullptr;
+        Clock::time_point next{},lastRateCheck{};
+        Clock::duration period{};
+        bool armed=false,active=false;
         while(!finished&&!quitting){
-            if(!animating&&clock){CloseHandle(clock);clock=nullptr;}
-            if(sheet&&header&&animating){
-                if(!clock){
-                    clock=CreateWaitableTimerExW(nullptr,nullptr,2,TIMER_ALL_ACCESS);
-                    LARGE_INTEGER due;due.QuadPart=-70000;
-                    if(clock&&SetWaitableTimer(clock,&due,7,nullptr,nullptr,FALSE))KillTimer(h,6);
-                    else if(clock){CloseHandle(clock);clock=nullptr;}
-                }
-                if(clock){
-                    // An immediate close can reverse the opening mid-frame.
-                    if(MsgWaitForMultipleObjectsEx(1,&clock,20,QS_ALLINPUT,MWMO_INPUTAVAILABLE)!=WAIT_OBJECT_0+1){
-                        frame();continue;
+            UINT effect=closing||IsIconic(h)?0:animationMessage();
+            if(!animating&&!effect&&active){
+                if(armed)CancelWaitableTimer(clock);
+                armed=active=false;
+            }
+            if(animating||effect){
+                if(!active){
+                    // A pointer can go quiet between any two frames. Reuse the
+                    // handle and the next deadline without waking during idle.
+                    auto now=Clock::now();
+                    if(!period.count())clock=CreateWaitableTimerExW(nullptr,nullptr,2,TIMER_MODIFY_STATE|SYNCHRONIZE);
+                    if(!period.count()||now-lastRateCheck>std::chrono::seconds(1)){
+                        period=std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(1./refreshHz(h)));
+                        lastRateCheck=now;
                     }
-                    if(!PeekMessageW(&msg,nullptr,0,0,PM_REMOVE))continue;
-                    if(msg.message==WM_QUIT){PostQuitMessage(int(msg.wParam));break;}
-                }else if(!nestedMessage(msg))break;
+                    // The first visible frame already ran during activation.
+                    // Pace the next one from that sample rather than the hidden frame.
+                    if(next<=now)next=animating?max(now,lastFrame+period):now;
+                    active=true;
+                }
+                if(clock&&!armed){
+                    LARGE_INTEGER due;
+                    due.QuadPart=-std::max<long long>(1,std::chrono::duration_cast<std::chrono::nanoseconds>(next-Clock::now()).count()/100);
+                    armed=SetWaitableTimer(clock,&due,0,nullptr,nullptr,FALSE)!=FALSE;
+                }
+                // Keep deadlines aligned to the display even if a render misses a frame.
+                DWORD ready=MsgWaitForMultipleObjectsEx(armed?1:0,armed?&clock:nullptr,armed?60:16,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
+                if(ready==WAIT_TIMEOUT||(armed&&ready==WAIT_OBJECT_0)||Clock::now()>=next){
+                    armed=false;
+                    if(effect)SendMessageW(h,WM_TIMER,effect,0);
+                    if(animating&&!finished)frame();
+                    auto now=Clock::now();
+                    next+=period;
+                    if(next<=now)next+=period*((now-next)/period+1);
+                }
+                if(finished||!PeekMessageW(&msg,nullptr,0,0,PM_REMOVE))continue;
+                if(msg.message==WM_QUIT){PostQuitMessage(int(msg.wParam));break;}
+                if(msg.hwnd==h&&msg.message==WM_TIMER&&msg.wParam==6)continue;
             }else if(!nestedMessage(msg))break;
             if(closing||!pre(msg)){TranslateMessage(&msg);DispatchMessageW(&msg);}
         }

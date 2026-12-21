@@ -215,8 +215,15 @@ struct Popup{
         case WM_SYSKEYDOWN:p->done=true;return 0;
         case WM_MOUSEWHEEL:
             p->wheel+=GET_WHEEL_DELTA_WPARAM(w);
-            p->offset=std::clamp(p->offset-p->wheel/120*3*p->row,0,p->limit());p->wheel%=120;
-            p->selected=-1;InvalidateRect(hwnd,nullptr,FALSE);return 0;
+            {
+                int next=std::clamp(p->offset-p->wheel/120*3*p->row,0,p->limit());p->wheel%=120;
+                if(p->offset!=next){
+                    p->offset=next;
+                    POINT pt{GET_X_LPARAM(l),GET_Y_LPARAM(l)};ScreenToClient(hwnd,&pt);
+                    p->selected=p->hit(pt.x,pt.y);InvalidateRect(hwnd,nullptr,FALSE);
+                }
+                return 0;
+            }
         case WM_MOUSEMOVE:case WM_LBUTTONDOWN:case WM_RBUTTONDOWN:case WM_LBUTTONUP:case WM_RBUTTONUP:{
             int x=GET_X_LPARAM(l),y=GET_Y_LPARAM(l),i=p->hit(x,y);
             if(msg==WM_MOUSEMOVE&&p->selected==i)return 0;
@@ -271,6 +278,23 @@ static int show(HMENU menu,HWND owner,POINT pt,int anchorHeight=0,int initial=0)
     }
     if(p.h&&GetCapture()==p.h)ReleaseCapture();
     return p.result;
+}
+static bool onTop(HWND h){return (GetWindowLongPtrW(h,GWL_EXSTYLE)&WS_EX_TOPMOST)!=0;}
+static void setOnTop(HWND h,bool enabled){
+    SetWindowPos(h,enabled?HWND_TOPMOST:HWND_NOTOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
+}
+static void pinMenu(HWND owner){
+    auto menu=CreatePopupMenu();if(!menu)return;
+    bool pinned=onTop(owner);
+    AppendMenuW(menu,MF_STRING|(pinned?MF_CHECKED:0),1,L"Always on top");
+    POINT pt{};GetCursorPos(&pt);
+    SetPropW(owner,L"Oryn.PinMenu",(HANDLE)1);
+    int choice=show(menu,owner,pt);
+    DestroyMenu(menu);
+    if(IsWindow(owner)){
+        RemovePropW(owner,L"Oryn.PinMenu");
+        if(choice==1)setOnTop(owner,!pinned);
+    }
 }
 }
 

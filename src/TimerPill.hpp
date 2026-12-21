@@ -51,7 +51,7 @@ struct Pill {
         refresh();
     }
     bool draw(){
-        auto left=clock.remaining(GetTickCount64());
+        auto left=displayLeft();
         int seconds=int((left+999)/1000);
         wchar_t time[12];
         if(seconds>=3600)swprintf(time,12,L"%d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60);
@@ -351,6 +351,10 @@ static bool dock(HWND panel,const wchar_t* noteTitle=nullptr,void(*hide)()=nullp
     if(tab->p.motion&&DockMotion::begin(h,1))tab->start=DockMotion::now();
     if(!tab->present()){DestroyWindow(h);return false;}
     SetWindowPos(h,HWND_TOPMOST,0,0,0,0,SWP_NOSIZE|SWP_NOMOVE|SWP_NOACTIVATE|SWP_SHOWWINDOW);
+    if(!notes){
+        if(panel)GetWindowRect(panel,&lastPanel);
+        else lastPanel={};
+    }
     if(panel)DestroyWindow(panel);
     if(!notes&&tab->finished())tab->alert();return true;
 }

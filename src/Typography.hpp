@@ -98,7 +98,10 @@ public:
         const float scale=clamp(fabsf(matrix[0]),1.f,5.f);
         const int w=min(int(1024/scale),(visible.Width+63)&~63),h=min(int(192/scale),(visible.Height+15)&~15);
         const int tw=int(ceil(w*scale)),th=int(ceil(h*scale));
-        if(!prepare(tw,th))return false;
+        // Keep adjacent short labels on the same DC binding even when their
+        // text lengths differ. DrawImage still copies only the glyph area.
+        const bool label=tw<=int(320*scale)&&th<=int(32*scale);
+        if(!prepare(label?int(ceil(320*scale)):tw,label?int(ceil(32*scale)):th))return false;
         brush->SetColor(D2D1::ColorF(c.GetR()/255.f,c.GetG()/255.f,c.GetB()/255.f,c.GetA()/255.f));
         auto save=g.Save();
         g.SetInterpolationMode(InterpolationModeNearestNeighbor);

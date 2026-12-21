@@ -20,10 +20,17 @@ struct Clock {
     }
 };
 static Clock clock;
+static RECT lastPanel{};
 static HWND window;
 static constexpr int height=360;
 static Backdrop timerGlass;
 #include "Alarm.hpp"
+static ULONGLONG displayLeft(){
+    auto ms=clock.remaining(GetTickCount64());
+    if(clock.state!=Clock::Running)return ms;
+    ULONGLONG step=alarm.mode&&!window?60000:1000;
+    return std::min(clock.duration,((ms+step-1)/step)*step);
+}
 static unsigned timerSeconds=300;
 #include "TimerPill.hpp"
 static time_t repeatDue=0;
@@ -32,7 +39,7 @@ static void schedule(){
     if(clock.state==Clock::Running){
         auto ms=clock.remaining(GetTickCount64());
         if(ms&&(pill||(window&&!IsIconic(window)))){
-            auto step=alarm.mode?60000:1000;
+            auto step=alarm.mode&&!window?60000:1000;
             ms=(ms-1)%step+1;
         }
         SetTimer(host,2,UINT(ms?ms:1),nullptr);
@@ -97,9 +104,9 @@ static void start(Request req){
 struct Panel {
     bool owned=false;
     Painter p;
-    ULONGLONG opening=0;
+    double opening=0;
     ComPtr<IDWriteTextFormat> digits;
-    int selected=1,hot=-1,first=-1;
+    int selected=1,hot=-1,first=-1,wheelPart=0,wheelField=-1;
     static constexpr int units[]={3600,60,1};
     bool naming=false;
     bool editing()const{return clock.state==Clock::Ready;}
@@ -173,12 +180,12 @@ struct Panel {
         switch(m){
         case WM_SETTINGCHANGE:case WM_THEMECHANGED:case Protocol::RefreshTheme:a->p.theme();a->material();a->place(h);a->display(h);return 0;
         case WM_TIMER:if(w==7){
-            float t=std::min(1.f,(GetTickCount64()-a->opening)/165.f);
+            float t=std::min(1.f,float(DockMotion::now()-a->opening)/165.f);
             float ease=1-(1-t)*(1-t)*(1-t);
             RECT b;GetWindowRect(h,&b);
             if(a->frosted)timerGlass.reveal(.88f+.12f*ease,ease*a->glassOpacity());
             a->p.present(h,{b.left,b.top},BYTE(ease*255));
-            if(t>=1){KillTimer(h,7);a->opening=0;}
+            if(t>=1){DockMotion::end(h,7);a->opening=0;}
             return 0;
         }break;
         case WM_ERASEBKGND:return 1;
@@ -195,12 +202,13 @@ struct Panel {
                 POINT pos;GetCursorPos(&pos);SendMessageW(h,WM_NCLBUTTONDOWN,HTCAPTION,MAKELPARAM(pos.x,pos.y));
             }
             return 0;
+        case WM_CONTEXTMENU:OrynMenu::pinMenu(h);return 0;
         case WM_ACTIVATE:
             if(LOWORD(w)==WA_INACTIVE&&IsWindowVisible(h)&&clock.state==Clock::Running)
                 PostMessageW(h,Protocol::TimerUpdate,0,0);
             break;
         case Protocol::TimerUpdate:
-            if(GetForegroundWindow()!=h&&clock.state==Clock::Running)dock(h);
+            if(GetForegroundWindow()!=h&&clock.state==Clock::Running&&!OrynMenu::onTop(h)&&!GetPropW(h,L"Oryn.PinMenu"))dock(h);
             return 0;
         case WM_DPICHANGED:{
             int dpi=LOWORD(w);auto b=*(RECT*)l;
@@ -221,7 +229,13 @@ struct Panel {
         case WM_LBUTTONUP:a->click(at(GET_X_LPARAM(l),GET_Y_LPARAM(l)));return 0;
         case WM_MOUSEWHEEL:{
             POINT pt{GET_X_LPARAM(l),GET_Y_LPARAM(l)};ScreenToClient(h,&pt);
-            int id=at(pt.x,pt.y);if(id>=11&&id<=16)id=(id-11)%3;if(id>=0&&id<3){a->selected=id;a->change(GET_WHEEL_DELTA_WPARAM(w)>0?1:-1);}return 0;}
+            int id=at(pt.x,pt.y);if(id>=11&&id<=16)id=(id-11)%3;if(id>=0&&id<3&&a->editing()&&!a->options){
+                if(a->wheelField!=id){a->wheelPart=0;a->wheelField=id;}
+                a->wheelPart+=GET_WHEEL_DELTA_WPARAM(w);
+                int steps=a->wheelPart/WHEEL_DELTA;a->wheelPart%=WHEEL_DELTA;
+                if(steps){a->selected=id;a->change(std::clamp(steps,-23,23));}
+            }
+            return 0;}
         case WM_CHAR:
             if(a->naming){
                 if(w==VK_BACK&&!alarm.label.empty())alarm.label.pop_back();
@@ -255,7 +269,7 @@ struct Panel {
                     schedule();
                 }
             }return 0;}
-        case WM_NCDESTROY:timerGlass.hide();SetWindowLongPtrW(h,GWLP_USERDATA,0);window=nullptr;if(a->owned)delete a;schedule();break;
+        case WM_NCDESTROY:DockMotion::end(h,7);timerGlass.hide();SetWindowLongPtrW(h,GWLP_USERDATA,0);window=nullptr;if(a->owned)delete a;schedule();break;
         }
         return DefWindowProcW(h,m,w,l);
     }
@@ -270,15 +284,18 @@ static void open(){
     DWORD style=WS_POPUP;
     RECT b{0,0,a->p.side,a->p.rows};AdjustWindowRectExForDpi(&b,style,FALSE,0,dpi);
     int w=b.right-b.left,h=b.bottom-b.top;
-    HWND hwnd=CreateWindowExW(WS_EX_LAYERED|WS_EX_TOOLWINDOW|WS_EX_TOPMOST,wc.lpszClassName,L"Oryn Timer",style,(work.left+work.right-w)/2,(work.top+work.bottom-h)/2,w,h,nullptr,nullptr,wc.hInstance,a);
+    bool restorePanel=pill&&!IsRectEmpty(&lastPanel)&&MonitorFromRect(&lastPanel,MONITOR_DEFAULTTONULL)==mon;
+    LONG x=restorePanel?std::clamp(lastPanel.left,work.left,std::max(work.left,work.right-w)):(work.left+work.right-w)/2;
+    LONG y=restorePanel?std::clamp(lastPanel.top,work.top,std::max(work.top,work.bottom-h)):(work.top+work.bottom-h)/2;
+    HWND hwnd=CreateWindowExW(WS_EX_LAYERED|WS_EX_TOOLWINDOW,wc.lpszClassName,L"Oryn Timer",style,x,y,w,h,nullptr,nullptr,wc.hInstance,a);
     if(!hwnd){delete a;return;}
     a->owned=true;if(alarm.mode)a->selected=0;
     BOOL dark=TRUE;DwmSetWindowAttribute(hwnd,20,&dark,sizeof dark);
     if(pill)DestroyWindow(pill->h);
-    Flow flow;flow.read();flow.place(hwnd);
+    Flow flow;flow.read();if(restorePanel)flow.linked=true;else flow.place(hwnd);
     a->material(hwnd);
-    if(a->p.motion&&flow.linked&&SetTimer(hwnd,7,10,nullptr)){
-        a->opening=GetTickCount64();
+    if(a->p.motion&&flow.linked&&DockMotion::begin(hwnd,7)){
+        a->opening=DockMotion::now();
         if(a->frosted)timerGlass.reveal(.88f,0);
     }
     a->display(hwnd);Flow::showPanel(hwnd);a->place(hwnd);SetForegroundWindow(hwnd);schedule();

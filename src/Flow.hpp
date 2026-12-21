@@ -3,6 +3,67 @@
 #include <chrono>
 // Share only screen coordinates and a short-lived timestamp, never process pointers.
 struct Flow {
+    // Only explicit moves/resizes are persisted. Window titles can contain
+    // file names, so use a fixed, per-tool registry value instead.
+    struct Placement {
+        LPCWSTR key=nullptr;
+        bool fixedHeight=false,autoHeight=false;
+        UINT startDpi=96;
+        RECT before{};
+        struct Record{WCHAR device[CCHDEVICENAME];LONG x,y,w,h;};
+        void start(HWND window){GetWindowRect(window,&before);startDpi=GetDpiForWindow(window);}
+        void save(HWND window){
+            if(!key||IsIconic(window)||IsZoomed(window)||IsRectEmpty(&before))return;
+            RECT r;GetWindowRect(window,&r);
+            bool resized=std::abs((r.bottom-r.top)-MulDiv(before.bottom-before.top,GetDpiForWindow(window),startDpi))>1;
+            bool changed=!EqualRect(&r,&before);before={};
+            if(!changed)return;
+            MONITORINFOEXW mi{};mi.cbSize=sizeof mi;
+            if(!GetMonitorInfoW(MonitorFromWindow(window,MONITOR_DEFAULTTONEAREST),&mi))return;
+            auto dpi=GetDpiForWindow(window);
+            if(!dpi)return;
+            fixedHeight|=!autoHeight||resized;
+            Record record{};lstrcpynW(record.device,mi.szDevice,CCHDEVICENAME);
+            record.x=MulDiv(r.left-mi.rcWork.left,96,dpi);
+            record.y=MulDiv(r.top-mi.rcWork.top,96,dpi);
+            record.w=MulDiv(r.right-r.left,96,dpi);
+            record.h=fixedHeight?MulDiv(r.bottom-r.top,96,dpi):0;
+            RegSetKeyValueW(HKEY_CURRENT_USER,Appearance::key,key,REG_BINARY,&record,sizeof record);
+        }
+        static BOOL CALLBACK find(HMONITOR mon,HDC,LPRECT,LPARAM arg){
+            auto& match=*reinterpret_cast<RecordMatch*>(arg);
+            MONITORINFOEXW mi{};mi.cbSize=sizeof mi;
+            if(GetMonitorInfoW(mon,&mi)&&!lstrcmpiW(mi.szDevice,match.device)){match.mon=mon;return FALSE;}
+            return TRUE;
+        }
+        struct RecordMatch{LPCWSTR device;HMONITOR mon;};
+        template<class Dpi>bool restore(HWND window,Dpi dpiOf,int minW,int minH){
+            if(!key)return false;
+            Record r{};DWORD n=sizeof r;
+            if(RegGetValueW(HKEY_CURRENT_USER,Appearance::key,key,RRF_RT_REG_BINARY,nullptr,&r,&n)||
+               n!=sizeof r||r.device[CCHDEVICENAME-1]||r.w<=0||r.w>32768||r.h<0||r.h>32768)return false;
+            RecordMatch match{r.device,nullptr};
+            EnumDisplayMonitors(nullptr,nullptr,find,(LPARAM)&match);
+            bool found=match.mon!=nullptr;
+            if(!found)match.mon=MonitorFromWindow(window,MONITOR_DEFAULTTONEAREST);
+            MONITORINFO mi{sizeof mi};if(!GetMonitorInfoW(match.mon,&mi))return false;
+            auto work=mi.rcWork;auto dpi=dpiOf(match.mon);
+            auto px=[dpi](int v){return MulDiv(v,dpi,96);};
+            RECT current;GetWindowRect(window,&current);
+            int width=work.right-work.left,height=work.bottom-work.top;
+            fixedHeight=r.h!=0;
+            int w=std::min(width,px(std::max<int>(minW,r.w)));
+            int h=std::min(height,fixedHeight?px(std::max<int>(minH,r.h)):
+                MulDiv(current.bottom-current.top,dpi,GetDpiForWindow(window)));
+            int x=found?std::clamp(px(r.x),0,width-w):(width-w)/2;
+            int y=found?std::clamp(px(r.y),0,height-h):(height-h)/2;
+            // Crossing monitors can trigger WM_DPICHANGED with the previous logical size.
+            auto place=[&]{return SetWindowPos(window,nullptr,work.left+x,work.top+y,w,h,SWP_NOZORDER|SWP_NOACTIVATE)!=FALSE;};
+            auto prior=GetDpiForWindow(window);
+            if(!place())return false;
+            return prior==GetDpiForWindow(window)||place();
+        }
+    };
     // Retain shell minimize/restore without asking DWM to composite a caption.
     static constexpr DWORD frameStyle=WS_THICKFRAME|WS_MINIMIZEBOX;
     // User-opened panels must not inherit SW_HIDE from a background tray launch.
@@ -73,7 +134,7 @@ struct Flow {
         RegGetValueW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",L"EnableTransparency",RRF_RT_REG_DWORD,nullptr,&trans,&n);
         return trans&&!(hc.dwFlags&HCF_HIGHCONTRASTON);
     }
-    static bool material(HWND h,const Appearance& look){
+    static bool material(HWND h,const Appearance& look,bool customFrame=false){
         int dark=!light(look),corners=2;DWORD border=0xfffffffe;
         DwmSetWindowAttribute(h,20,&dark,4);DwmSetWindowAttribute(h,33,&corners,4);
         DwmSetWindowAttribute(h,34,&border,4);
@@ -90,7 +151,10 @@ struct Flow {
             Attribute attr{19,&policy,sizeof policy};
             ok=apply(h,&attr)&&type==3;
         }
+        // Extending the native frame over a custom GDI title bar masks the
+        // compositor blur with the system's solid frame colour.
+        bool extend=!customFrame||!ok;
         if(!ok)ok=SUCCEEDED(DwmSetWindowAttribute(h,38,&type,sizeof type))&&type==3;
-        MARGINS m{ok?-1:0};return SUCCEEDED(DwmExtendFrameIntoClientArea(h,&m))&&ok;
+        MARGINS m{ok&&extend?-1:0};return SUCCEEDED(DwmExtendFrameIntoClientArea(h,&m))&&ok;
     }
 };

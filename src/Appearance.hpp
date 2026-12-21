@@ -49,7 +49,12 @@ struct AppearancePanel {
     std::vector<DWORD> wave;
     float dpi=1;
     int hot=-1,focusId=-1;
-    bool drag=false,disabled=false;
+    bool drag=false,disabled=false,previewDirty=false;
+    int wheelCarry=0;
+    void requestPreview(){
+        // Coalesce pointer samples. Store the value immediately, render it at paint time.
+        previewDirty=true;invalidate();
+    }
     #include "AccentEditor.hpp"
     #include "HomeEditor.hpp"
     #include "Settings.hpp"
@@ -112,6 +117,7 @@ struct AppearancePanel {
         return update(true);
     }
     bool update(bool samples){
+        previewDirty=false;
         // Solid is drawn directly. Defer the glass samples until Appearance opens.
         if(samples&&editing)for(auto& sample:examples)sample.Reset();
         if(!editing&&(samples||!examples[Appearance::Solid-1]))for(int i=0;i<Appearance::Solid;i++){
@@ -288,7 +294,7 @@ struct AppearancePanel {
     void slide(int value){
         value=std::clamp(value,0,100);
         if(prefs.transparency!=value){
-            prefs.transparency=value;update(false);invalidate();
+            prefs.transparency=value;requestPreview();
         }
     }
 
@@ -299,6 +305,7 @@ struct AppearancePanel {
             p->window=hwnd;SetWindowLongPtrW(hwnd,GWLP_USERDATA,(LONG_PTR)p);
         }
         if(!p)return DefWindowProcW(hwnd,msg,wParam,l);
+        ShortcutTip::event(hwnd,msg);
         if(p->exiting&&(msg==WM_KEYDOWN||(msg>=WM_MOUSEFIRST&&msg<=WM_MOUSELAST)))return 0;
         if(msg==WM_DPICHANGED){
             RECT bounds=*(RECT*)l;
@@ -348,6 +355,7 @@ struct AppearancePanel {
         case WM_ERASEBKGND:return 1;
         case WM_PAINT:{
             PAINTSTRUCT ps;HDC dc=BeginPaint(hwnd,&ps);
+            if(p->previewDirty)p->update(false);
             if(!p->cached){p->draw();p->cached=true;}
             auto r=ps.rcPaint;BitBlt(dc,r.left,r.top,r.right-r.left,r.bottom-r.top,p->canvas.dc,r.left,r.top,SRCCOPY);
             EndPaint(hwnd,&ps);return 0;
@@ -356,6 +364,27 @@ struct AppearancePanel {
             if(p->colorDrag){p->sampleColor(x,y);return 0;}
             if(p->drag)p->slide(int(roundf((x-35)/3.54f)));
             if(p->hot!=id){
+                ShortcutTip::hover(hwnd,id,[&]()->std::wstring{
+                    if(id==1010)return L"Toggle sidebar (Ctrl+B)";
+                    if(id>=1000&&id<1007)return std::wstring(names[id-1000])+L" (Ctrl+Tab to cycle)";
+                    if(p->picking){
+                        if(id==72)return L"Paste hex (Ctrl+V)";
+                        if(id==74)return L"Cancel (Esc)";
+                        if(id==75)return L"Apply (Enter)";
+                        return {};
+                    }
+                    if(p->editing){
+                        if(id==9)return L"Back (Esc)";
+                        if(id==53||id==54)return L"Switch groups (Tab)";
+                        return {};
+                    }
+                    if(id==90)return L"Close (Esc)";
+                    if(!p->hasPreview())return {};
+                    if(id==5&&!p->disabled)return L"Transparency (Left/Right)";
+                    if(id>=0&&id<5)return L"Appearance (Left/Right)";
+                    if(id>=10&&id<=18)return L"Accent (Left/Right)";
+                    return {};
+                });
                 bool refresh=p->editing&&((id>=10&&id<18)||(p->hot>=10&&p->hot<18));
                 p->hot=id;if(refresh)p->drawRing();p->invalidate();
                 TRACKMOUSEEVENT e{sizeof(e),TME_LEAVE,hwnd,0};TrackMouseEvent(&e);
@@ -377,17 +406,21 @@ struct AppearancePanel {
             else p->activate(id);
             return 0;
         case WM_MOUSEWHEEL:
-            if(p->editing){p->focusId=-1;p->editAction(GET_WHEEL_DELTA_WPARAM(wParam)>0?53:54);}
+            if(p->editing){
+                p->wheelCarry+=GET_WHEEL_DELTA_WPARAM(wParam);
+                int steps=p->wheelCarry/WHEEL_DELTA;p->wheelCarry%=WHEEL_DELTA;
+                if(steps&&p->section!=(steps>0?0:1)){p->focusId=-1;p->editAction(steps>0?53:54);}
+            }
             return 0;
         case WM_LBUTTONUP:
-            if(p->colorDrag){ReleaseCapture();return 0;}
+            if(p->colorDrag){p->sampleColor(x,y);ReleaseCapture();return 0;}
             if(p->grab>=10){
                 int from=p->grab-10;ReleaseCapture();
                 if(id>=10&&id<18&&id-10!=from){
                     auto next=p->layout;std::swap(next[from],next[id-10]);
                     p->change(next);p->editAction(id);
                 }
-            }else if(p->drag)ReleaseCapture();
+            }else if(p->drag){p->slide(int(roundf((x-35)/3.54f)));ReleaseCapture();}
             return 0;
         case WM_CAPTURECHANGED:p->colorDrag=0;p->grab=-1;if(p->drag){p->drag=false;p->commit();}return 0;
         case WM_SYSKEYDOWN:case WM_KEYDOWN:{

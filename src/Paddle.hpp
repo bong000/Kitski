@@ -1,11 +1,12 @@
 #pragma once
-static HANDLE startOCR(const fs::path& exe,vector<HANDLE> handles){
+static HANDLE startOCR(const fs::path& exe,vector<HANDLE> handles,bool gpu=false){
     STARTUPINFOEXW si={};si.StartupInfo.cb=sizeof si;PROCESS_INFORMATION pi={};
     SIZE_T size=0;InitializeProcThreadAttributeList(nullptr,1,0,&size);vector<BYTE> buf(size);
     si.lpAttributeList=(LPPROC_THREAD_ATTRIBUTE_LIST)buf.data();
     if(!InitializeProcThreadAttributeList(si.lpAttributeList,1,0,&size))return {};
     auto cmd=L"\""+exe.wstring()+L"\" ";
     for(auto h:handles)cmd+=to_wstring((uintptr_t)h)+L" ";
+    if(gpu)cmd+=L"--gpu";
     BOOL ok=UpdateProcThreadAttribute(si.lpAttributeList,0,PROC_THREAD_ATTRIBUTE_HANDLE_LIST,handles.data(),handles.size()*sizeof(HANDLE),nullptr,nullptr)&&
         CreateProcessW(exe.c_str(),cmd.data(),nullptr,nullptr,TRUE,EXTENDED_STARTUPINFO_PRESENT|CREATE_NO_WINDOW,nullptr,nullptr,&si.StartupInfo,&pi);
     DeleteProcThreadAttributeList(si.lpAttributeList);
@@ -20,9 +21,12 @@ static void ocrPeak(HANDLE process,size_t* peak){
 // Keep only the sessions hot. Each request transfers a fresh section;
 // both sides drop the mapping before the next capture.
 struct OCRWorker {
+    bool gpu=false;
+    unsigned requests=0;
     HANDLE process=nullptr,channel=nullptr,request=nullptr,done=nullptr;
     HANDLE* slot=nullptr;
     void reset(){
+        requests=0;
         if(slot){*slot=nullptr;if(request)SetEvent(request);UnmapViewOfFile(slot);slot=nullptr;}
         for(auto ptr:{&process,&channel,&request,&done})if(*ptr){CloseHandle(*ptr);*ptr=nullptr;}
     }
@@ -35,7 +39,7 @@ struct OCRWorker {
             request=CreateEventW(&sa,FALSE,FALSE,nullptr);
             done=CreateEventW(&sa,FALSE,FALSE,nullptr);
             if(channel)slot=(HANDLE*)MapViewOfFile(channel,FILE_MAP_WRITE,0,0,sizeof(HANDLE));
-            if(!slot||!request||!done||!(process=startOCR(exe,{channel,request,done}))){
+            if(!slot||!request||!done||!(process=startOCR(exe,{channel,request,done},gpu))){
                 reset();return false;
             }
         }
@@ -46,7 +50,11 @@ struct OCRWorker {
         *slot=remote;
         HANDLE waits[]={done,process};
         DWORD state=SetEvent(request)?WaitForMultipleObjects(2,waits,FALSE,20000):WAIT_FAILED;
-        if(state==WAIT_OBJECT_0){ocrPeak(process,peak);return true;}
+        if(state==WAIT_OBJECT_0){
+            ocrPeak(process,peak);
+            if(++requests==16)reset(); // The helper retires after 16 mappings.
+            return true;
+        }
         if(state!=WAIT_OBJECT_0+1){TerminateProcess(process,9);failed=true;}
         else{
             DWORD exitCode=1;
@@ -57,7 +65,20 @@ struct OCRWorker {
         return false; // Includes expiry racing a new request.
     }
 };
-static Readout paddle(Pic source,DWORD* status=nullptr,size_t* peak=nullptr,vector<BYTE>* mask=nullptr,bool cache=true,const SubjectPoints* subject=nullptr){
+struct Batch {
+    OCRWorker worker;
+    explicit Batch(size_t count,bool cutout=false){
+        consider(count,cutout);
+    }
+    bool started=false;
+    void consider(size_t count,bool cutout=false){
+        if(!started&&!worker.gpu)
+            worker.gpu=Acceleration::use(Acceleration::mode(),count>=(cutout?6u:8u))&&Acceleration::available(home,L"onnxruntime.dll");
+    }
+    Batch(const Batch&)=delete;
+    Batch& operator=(const Batch&)=delete;
+};
+static Readout paddle(Pic source,DWORD* status=nullptr,size_t* peak=nullptr,vector<BYTE>* mask=nullptr,bool cache=true,const SubjectPoints* subject=nullptr,Batch* batch=nullptr){
     auto exe=home/L"Oryn.OCR.exe";
     if(!fs::exists(exe))return {};
     double scale=min(1.,3000./max(source->GetWidth(),source->GetHeight()));
@@ -73,17 +94,30 @@ static Readout paddle(Pic source,DWORD* status=nullptr,size_t* peak=nullptr,vect
     if(!shared.section)return {};
     auto d=shared.data=(OCRData*)MapViewOfFile(shared.section,FILE_MAP_WRITE,0,0,0);
     if(!d)return {};
-    d->width=w;d->height=h;d->count=mask?-1:0;
-    {
+    auto prepare=[&]{
+        d->width=w;d->height=h;d->count=mask?-1:0;
         Bitmap pic(w,h,4*w,PixelFormat32bppARGB,d->pixels());Graphics g(&pic);g.Clear(Color::White);
         g.SetInterpolationMode(InterpolationModeHighQualityBilinear);
-        if(g.DrawImage(source.get(),0,0,w,h)!=Ok)return {};
-    }
+        return g.DrawImage(source.get(),0,0,w,h)==Ok;
+    };
+    if(!prepare())return {};
     DWORD code=1;
     static OCRWorker worker;
     static mutex gate;
     bool served=false,failed=false;
-    if(!mask&&cache){
+    OCRWorker single;
+    if(!batch&&!subject)single.gpu=Acceleration::mode()==Acceleration::PreferGpu&&Acceleration::available(home,L"onnxruntime.dll");
+    if((batch||single.gpu)&&!subject){
+        if(batch)batch->started=true;
+        auto& active=batch?batch->worker:single;
+        served=active.run(exe,shared.section,peak,failed);
+        if(!served&&active.gpu){
+            // A failed GPU operation can leave a partial mask in the mapping.
+            active.reset();active.gpu=false;failed=false;
+            if(!prepare())return {};
+            served=active.run(exe,shared.section,peak,failed);
+        }
+    }else if(!mask&&cache){
         unique_lock<mutex> lock(gate,try_to_lock);
         if(lock)served=worker.run(exe,shared.section,peak,failed);
     }

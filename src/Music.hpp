@@ -410,6 +410,7 @@ struct Player{
     }
 
     LRESULT message(UINT m,WPARAM w,LPARAM l){
+        ShortcutTip::event(h,m);
         float x=GET_X_LPARAM(l)/scale,y=GET_Y_LPARAM(l)/scale;
         if(!right&&(mode==Card||mode==Pill))x+=width*.93f*(1-slide);
         int id=hit(x,y);
@@ -486,6 +487,15 @@ struct Player{
             }
             if((landing||dropped)&&mode==Tab)return 0;
             if(id!=hot){
+                ShortcutTip::hover(h,id,[&]()->wstring{
+                    if(mode!=Card||!enabled(id))return {};
+                    if(id==1)return L"Previous track (Left)";
+                    if(id==2)return track.playing?L"Pause (Space)":L"Play (Space)";
+                    if(id==3)return L"Next track (Right)";
+                    if(id==10)return L"Collapse (Esc)";
+                    if(id==5){auto key=Keys::hint(Protocol::Mixer);return key.empty()?L"Audio mixer":L"Audio mixer ("+key+L")";}
+                    return {};
+                });
                 if(mode==Tab)lastTick=nowMs();
                 hot=id;if(!p.motion)lift=liftTarget();repaint();schedule();TRACKMOUSEEVENT e{sizeof e,TME_LEAVE,h,0};TrackMouseEvent(&e);
             }

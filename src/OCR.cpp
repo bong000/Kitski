@@ -250,14 +250,18 @@ static void process(OCRData& d,Models& models){
 }
 #include "CutoutModel.hpp"
 int wmain(int argc,wchar_t** argv){
-    if(argc!=2&&argc!=4)return 1;
+    bool gpu=argc==5&&!wcscmp(argv[4],L"--gpu");
+    if(argc!=2&&argc!=4&&!gpu)return 1;
+    SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
     try{
         auto handle=[&](int i){return (HANDLE)(uintptr_t)wcstoull(argv[i],nullptr,10);};
         HANDLE section=handle(1);
-        auto channel=argc==4?(HANDLE*)MapViewOfFile(section,FILE_MAP_READ,0,0,sizeof(HANDLE)):nullptr;
-        if(argc==4&&!channel)return 1;
+        auto channel=argc>=4?(HANDLE*)MapViewOfFile(section,FILE_MAP_READ,0,0,sizeof(HANDLE)):nullptr;
+        if(argc>=4&&!channel)return 1;
         wchar_t path[32768];GetModuleFileNameW(nullptr,path,32768);base=Path(path).parent_path()/L"ocr";
-        auto lib=LoadLibraryExW((base/L"onnxruntime.dll").c_str(),nullptr,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_SYSTEM32);
+        auto runtime=gpu?base.parent_path()/L"accel":base;
+        if(gpu&&!LoadLibraryExW(L"DirectML.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32))return 2;
+        auto lib=LoadLibraryExW((runtime/L"onnxruntime.dll").c_str(),nullptr,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_SYSTEM32);
         auto get=(decltype(&OrtGetApiBase))GetProcAddress(lib,"OrtGetApiBase");if(!lib||!get)return 1;
         api=get()->GetApi(ORT_API_VERSION);if(!api)return 1;
         check(api->CreateEnv(ORT_LOGGING_LEVEL_ERROR,"Oryn",&env));check(api->DisableTelemetryEvents(env));
@@ -265,9 +269,16 @@ int wmain(int argc,wchar_t** argv){
         // Avoid retaining scratch arenas across captures of different sizes.
         check(api->DisableCpuMemArena(opts));
         check(api->DisableMemPattern(opts));
+        if(gpu){
+            using EnableDml=OrtStatus*(ORT_API_CALL*)(OrtSessionOptions*,int);
+            auto append=reinterpret_cast<EnableDml>(GetProcAddress(lib,"OrtSessionOptionsAppendExecutionProvider_DML"));
+            if(!append)return 2;
+            check(append(opts,0));
+        }
         check(api->SetSessionGraphOptimizationLevel(opts,ORT_ENABLE_EXTENDED));
         check(api->CreateCpuMemoryInfo(OrtArenaAllocator,OrtMemTypeDefault,&memory));check(api->GetAllocatorWithDefaultOptions(&alloc));
         unique_ptr<Models> models;
+        CutoutSessions nets;
         for(int n=0;n<16;n++){
             if(channel){
                 if(WaitForSingleObject(handle(2),2000)!=WAIT_OBJECT_0||!*channel)break;
@@ -278,7 +289,7 @@ int wmain(int argc,wchar_t** argv){
             if(!d||d->width<1||d->height<1||max(d->width,d->height)>3200)return 1;
             MEMORY_BASIC_INFORMATION region{};
             if(!VirtualQuery(d,&region,sizeof region)||region.RegionSize<sizeof(*d)+4*d->width*d->height)return 1;
-            if(!channel&&(d->count==-1||d->count==-3))segment(*d);
+            if(d->count==-1||d->count==-3)segment(*d,nets,channel!=nullptr);
             else{
                 if(!models){
                     // Mobile OCR loads many small graphs. Keep setup cheap on the first call.
@@ -291,7 +302,7 @@ int wmain(int argc,wchar_t** argv){
             UnmapViewOfFile(d);
             if(!channel||!SetEvent(handle(3)))break;
         }
-        models.reset();
+        models.reset();nets={};
         api->ReleaseMemoryInfo(memory);api->ReleaseSessionOptions(opts);api->ReleaseEnv(env);
         return 0;
     }catch(int e){return e;}catch(...){return 5;}

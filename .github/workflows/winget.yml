@@ -1,0 +1,56 @@
+name: Update WinGet
+on:
+  release:
+    types: [published]
+  schedule:
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: Check status without submitting
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+concurrency:
+  group: oryn-winget
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: >-
+      github.repository == 'bong000/Oryn' &&
+      ((github.event_name == 'release' && !github.event.release.prerelease) ||
+       github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Check the latest stable release and WinGet queue
+        id: status
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/winget-status.py
+      - name: Check publishing credentials
+        if: steps.status.outputs.tag && !inputs.preview
+        env:
+          TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          if [[ -z "$TOKEN" ]]; then
+            echo "::error::Set the WINGET_TOKEN Actions secret to submit updates."
+            exit 1
+          fi
+      - name: Submit Oryn to microsoft/winget-pkgs
+        if: steps.status.outputs.tag && !inputs.preview
+        uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54
+        with:
+          identifier: bong000.Oryn
+          version: ${{ steps.status.outputs.version }}
+          release-tag: ${{ steps.status.outputs.tag }}
+          release-notes-url: https://github.com/bong000/Oryn/releases/tag/${{ steps.status.outputs.tag }}
+          installers-regex: '^Oryn-Setup\.exe$'
+          token: ${{ secrets.WINGET_TOKEN }}

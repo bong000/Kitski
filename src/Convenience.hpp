@@ -1,12 +1,17 @@
 #pragma once
-struct Choices:View{
+struct Choices:ToolView{
+    Str toolName(int id)override{
+        if(id<0||id>=int(rows.size()))return {};
+        auto& title=rows[id].first;auto split=title.find(L"    Ctrl+");
+        return title.substr(0,split)+L" ("+(split==Str::npos?L"Enter":title.substr(split+4))+L")";
+    }
     vector<pair<Str,int>> rows;int selected=-1,cursor=0;Str caption;optional<Color> swatch;
     void draw(Graphics& g)override{
         if(swatch)roundBox(g,{15,12,26,26},4,*swatch);
         text(g,caption,{swatch?50:16,4,W-(swatch?64:30),42},14,muted);
         for(int i=0;i<int(rows.size());i++){
             Rect r(8,46+i*39,W-16,38);
-            if(cursor==i){
+            if(look.highlight&&cursor==i){
                 SolidBrush wash(Color(20,tint.GetR(),tint.GetG(),tint.GetB()));
                 g.FillRectangle(&wash,r);
                 Pen mark(tint,2);mark.SetStartCap(LineCapRound);mark.SetEndCap(LineCapRound);
@@ -16,12 +21,13 @@ struct Choices:View{
             hits.emplace_back(r,i);
             auto& title=rows[i].first;
             auto split=title.find(L"    Ctrl+");
-            text(g,title.substr(0,split),{54,r.Y,W-(split==Str::npos?68:138),38},15,ink,i==cursor);
+            text(g,title.substr(0,split),{54,r.Y,W-(split==Str::npos?68:138),38},15,i==cursor?tint:ink,i==cursor);
             if(split!=Str::npos)text(g,title.substr(split+4),{W-82,r.Y,66,38},13,muted,false,true);
         }
     }
     void click(int id)override{selected=id;close();}
     LRESULT message(UINT m,WPARAM w,LPARAM l)override{
+        track(m,l,w);
         if(m==WM_MOUSEMOVE){int i=hit(GET_X_LPARAM(l),GET_Y_LPARAM(l));if(i>=0&&i!=cursor){cursor=i;repaint();}}
         if(m==WM_KEYDOWN&&(w==VK_UP||w==VK_DOWN)){cursor=(cursor+rows.size()+(w==VK_UP?-1:1))%rows.size();repaint();return 0;}
         if(m==WM_KEYDOWN&&w==VK_RETURN){click(cursor);return 0;}
@@ -85,7 +91,7 @@ struct Compare:View{
     }
     void start(const Items& paths){
         require(paths.size()==2,L"Select two images.");left=load(paths[0]);right=load(paths[1]);
-        a=paths[0].filename().wstring();b=paths[1].filename().wstring();create(L"Oryn Compare",880,558,false,0,0,true);loop();
+        a=paths[0].filename().wstring();b=paths[1].filename().wstring();create(L"Oryn Compare",880,558,false,0,0,true,L"Window.Compare",470,300);loop();
     }
 };
 static Str replaceAll(Str s,const Str& from,const Str& to){
@@ -142,7 +148,7 @@ struct Batch:ToolView{
     bool syncing=false;
     int rowY(int j)const{return (src.size()==1?8:88)+j*40;}
     Items src,dest;HWND edits[10]{};int casing=0,top=0;bool applied=false,ready=false;Str error;
-    Str toolName(int id)override{return id>=10?L"Use pattern again":id==1?(applied?L"Undo rename":L"Apply rename"):id==2?L"Close":L"Change case";}
+    Str toolName(int id)override{return id>=10?L"Use pattern again":id==1?(applied?L"Undo rename":L"Apply rename (Enter)"):id==2?L"Close (Esc)":L"Change case";}
     Str field(int i){wchar_t buf[512]{};GetWindowTextW(edits[i],buf,512);return buf;}
     void syncRows(){
         syncing=true;
@@ -162,7 +168,9 @@ struct Batch:ToolView{
         else overrides[i]=value;
     }
     void scrollTo(int offset){
-        top=clamp(offset,0,int(src.size())-rows);
+        int next=clamp(offset,0,int(src.size())-rows);
+        if(top==next)return;
+        top=next;
         syncRows();repaint();
     }
     void update(){
@@ -217,7 +225,7 @@ struct Batch:ToolView{
     LRESULT message(UINT m,WPARAM w,LPARAM l)override{
         track(m,l,w);
         if(m==WM_CTLCOLOREDIT||m==WM_CTLCOLORSTATIC){
-            COLORREF field=light?RGB(247,249,252):RGB(30,32,37);
+            COLORREF field=Color(0xff000000u|look.surfaceRGB(light)).ToCOLORREF();
             SetTextColor((HDC)w,light?RGB(18,23,30):RGB(248,248,250));SetBkColor((HDC)w,field);
             SetDCBrushColor((HDC)w,field);return (LRESULT)GetStockObject(DC_BRUSH);
         }
@@ -226,7 +234,7 @@ struct Batch:ToolView{
             for(int j=0;j<rows;j++)if((HWND)l==edits[j+3])changeRow(j);
             update();return 0;
         }
-        if(m==WM_MOUSEWHEEL){scrollTo(top+(GET_WHEEL_DELTA_WPARAM(w)>0?-1:1));return 0;}
+        if(m==WM_MOUSEWHEEL){scrollTo(top-wheelSteps(w));return 0;}
         return View::message(m,w,l);
     }
     bool pre(MSG& m)override{
@@ -250,7 +258,7 @@ struct Batch:ToolView{
     }
     void prepare(Items files){
         src=std::move(files);require(!src.empty(),L"Choose files first.");
-        rows=min(7,int(src.size()));create(L"Oryn Rename",660,rowY(rows)+70);
+        opaqueEditor=true;rows=min(7,int(src.size()));create(L"Oryn Rename",660,rowY(rows)+70);
         editFont=CreateFontW(-px(16),0,0,0,FW_NORMAL,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
         for(int i=0;i<3+rows;i++){
             int x=i>=3?300:i?149*i+151:18;

@@ -332,13 +332,16 @@ struct Setup:View{
     }
     int focusId=-1,lastPack=-2;
     float entrance=1,fill=0;
-    ULONGLONG entered=0,lastTick=0;
+    double entered=0,lastTick=0;
+    UINT animationMessage()const override{
+        if(!setup||!motion)return 0;
+        if(working)return current.load()<0&&progress.load()<97?1:0;
+        return entrance<1?2:0;
+    }
     void enter(){
         focusId=hover=-1;
-        entered=lastTick=GetTickCount64();
-        entrance=1;
-        if(h&&motion&&(!customizing||done||!failure.empty())&&SetTimer(h,2,15,nullptr))entrance=0;
-        else if(h)KillTimer(h,2);
+        entered=lastTick=frameTime();
+        entrance=h&&motion&&(!customizing||done||!failure.empty())?0.f:1.f;
         repaint();
     }
     vector<bool> selected=vector<bool>(catalog.size()),prior=selected;bool start=false,working=false,done=false;
@@ -366,7 +369,19 @@ struct Setup:View{
         checkEntry(dest,L"oryn.files");fs::create_directories(dest);Temp temp(dest);auto stage=temp.root/L"new";fs::create_directory(stage);
         if(setup){
             unpack(stage,temp.root/L"core.zip");
-            Str paths;for(auto f:listing(stage))paths+=f.generic_wstring()+L"\n";writeText(stage/L"oryn.files",paths);
+            Str paths;for(auto f:listing(stage))paths+=f.generic_wstring()+L"\n";
+            // A standard update can follow a build with optional accelerators.
+            // Preserve ownership of previously installed helpers for uninstall.
+            if(!fs::exists(stage/L"accel")&&fs::is_regular_file(manifest())){
+                checkEntry(dest,manifest().filename());
+                require(fs::file_size(manifest())<=1024*1024,L"Invalid installation manifest.");
+                wistringstream priorFiles(readText(manifest()));
+                for(Str s;getline(priorFiles,s);){
+                    if(!s.empty()&&s.back()==L'\r')s.pop_back();
+                    if(s.rfind(L"accel/",0)==0){checkEntry(dest,s);paths+=s+L"\n";}
+                }
+            }
+            writeText(stage/L"oryn.files",paths);
         }
         vector<Path> remove;
         // Retire the previous bundled segmenter on upgrade, leaving custom files alone.
@@ -448,7 +463,7 @@ struct Setup:View{
             Rect bar(mid-146,346,292,6);
             roundBox(g,bar,3,panel);
             if(i<0&&progress<97){
-                float phase=motion?float((GetTickCount64()-entered)%1400)/1400.f:0.5f;
+                float phase=motion?float(fmod(frameTime()-entered,1400.)/1400.):0.5f;
                 roundBox(g,{bar.X+int(107*(1-cosf(phase*6.283185f))),bar.Y,78,6},3,tint);
             }else{
                 int width=int(fill*bar.Width/100);
@@ -474,7 +489,7 @@ struct Setup:View{
                 if(selected[i]&&!prior[i])for(auto& file:catalog[i].files)bytes+=file.bytes;
                 if(!selected[i]&&prior[i])++removed;
             }
-            Str summary=bytes?sizeText(bytes)+L" download":L"";
+            Str summary=bytes?sizeText(bytes)+L" extra download":removed?L"":L"Core app included. Language packs are optional.";
             if(removed)summary+=(bytes?Str(L"   "):Str())+L"Remove "+to_wstring(removed)+(removed==1?L" pack":L" packs");
             center(summary,337,24,13,muted);
             action(24,L"Continue",376,true);
@@ -602,8 +617,12 @@ struct Setup:View{
             if(page==tab)roundBox(g,{r.X+15,124,cell-32,2},1,tint);
         }
         int y=141;
+        if(page==1){
+            text(g,L"Each direction uses a separate offline model.",{25,134,W-50,24},13,muted);
+            y=163;
+        }
         auto row=[&](int i,Str title,Str detail,bool on){
-            int step=page==1?38:44;Rect r(14,y,W-28,step-1);if(i>=0)hits.emplace_back(r,100+i);
+            int step=page==1?36:44;Rect r(14,y,W-28,step-1);if(i>=0)hits.emplace_back(r,100+i);
 
             text(g,title,{25,y,248,step},15,i>=0&&hover==100+i?tint:ink);
             text(g,detail,{W-161,y,91,step},13,muted,false,true);
@@ -631,7 +650,7 @@ struct Setup:View{
         }
         if(page==2){row(90,L"Launch at sign-in",L"",start);text(g,dest.wstring(),{22,y+18,W-44,70},13,muted,false,false,true);}
         g.DrawLine(&edge,22,H-72,W-22,H-72);
-        Str label=add?sizeText(total)+L" download":setup?L"Core included":L"No downloads";
+        Str label=add?L"Total download: "+sizeText(total):L"No extra downloads";
         if(del)label+=L"    Remove "+to_wstring(del);
         text(g,label,{22,H-61,W-164,44},13,muted);
         btn(g,24,setup?L"Continue":L"Apply",{W-132,H-55,110,36},true);
@@ -652,13 +671,13 @@ struct Setup:View{
                 }
                 close();return;
             }
-            if(setup&&!extras){extras=true;focusId=hover=-1;KillTimer(h,2);repaint();return;}
+            if(setup&&!extras){extras=true;focusId=hover=-1;entrance=1;repaint();return;}
             if(setup&&!searchStep){searchStep=true;focusId=hover=-1;repaint();return;}
-            KillTimer(h,2);entrance=1;hover=-1;
+            entrance=1;hover=-1;
             cancelled=false;progress=0;current=-1;working=true;fill=0;focusId=-1;
-            entered=lastTick=GetTickCount64();
+            entered=lastTick=frameTime();
             lastPack=-2;
-            SetTimer(h,1,setup&&motion?15:120,nullptr);
+            SetTimer(h,1,setup&&motion?50:120,nullptr);
             job=thread([this]{
                 CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
                 try{apply();}catch(const Str& e){failure=e;}catch(...){failure=L"Could not change files. Close Oryn and check disk space.";}
@@ -673,12 +692,11 @@ struct Setup:View{
     }
     LRESULT message(UINT m,WPARAM w,LPARAM l)override{
         if(m==WM_TIMER&&w==2){
-            entrance=min(1.f,(GetTickCount64()-entered)/650.f);
-            if(entrance>=1)KillTimer(h,2);
+            entrance=min(1.f,float(frameTime()-entered)/650.f);
             repaint();return 0;
         }
         if(m==WM_TIMER&&w==1){
-            auto now=GetTickCount64();
+            auto now=frameTime();
             int pack=current.load();
             float target=float(progress.load()),previous=fill;
             if(setup&&pack>=0)target=min(100.f,target*100.f/95);
@@ -689,6 +707,14 @@ struct Setup:View{
             lastPack=pack;
             if(!IsIconic(h))repaint();
             return 0;
+        }
+        if(m==WM_MOUSEMOVE&&(setup||offer>=0)&&!working){
+            int id=hit(GET_X_LPARAM(l),GET_Y_LPARAM(l));
+            ShortcutTip::hover(h,id+100,[&]()->Str{
+                if(id==27&&(extras||customizing)&&!done&&failure.empty())return L"Back (Esc)";
+                if(id==(focusId<0?24:focusId))return L"Activate (Enter)";
+                return {};
+            });
         }
         if(m==WM_KEYDOWN&&(setup||offer>=0)){
             if(w==VK_ESCAPE&&(extras||customizing)&&!working&&!done&&failure.empty()){click(27);return 0;}

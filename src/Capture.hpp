@@ -30,6 +30,7 @@ struct Pin:View{
     }
     void draw(Graphics& g)override{fit(g,pic,{0,0,W,H});}
     LRESULT message(UINT m,WPARAM w,LPARAM l)override{
+        if(m==WM_MOUSEMOVE)ShortcutTip::hover(h,0,[]{return L"Copy (C)   Save (S)   Capture privacy (H)";});
         if(m==WM_LBUTTONDOWN){ReleaseCapture();SendMessageW(h,WM_NCLBUTTONDOWN,HTCAPTION,l);return 0;}
         if(m==WM_RBUTTONUP||m==WM_LBUTTONDBLCLK){close();return 0;}
         if(m==WM_KEYDOWN&&w=='S'){exportPNG(h,pic);return 0;}
@@ -63,13 +64,19 @@ static void pinHere(Pic pic){
 enum Tool {Arrow=1,Box,PenTool,Marker,Step,Type,CircleTool=15};
 struct Mark {
     int tool;Point a,b;Color color;int width;vector<Point> points;Str label;
-    void paint(Graphics& g)const{
+    void paint(Graphics& g,bool dashed=false,bool both=false)const{
         Pen pen(color,float(width));pen.SetLineJoin(LineJoinRound);pen.SetStartCap(LineCapRound);pen.SetEndCap(LineCapRound);
+        if(dashed){pen.SetDashStyle(DashStyleDash);pen.SetDashCap(DashCapRound);}
         Rect r=bounds(a,b);SolidBrush solid(color);
         if(tool==Arrow){
             double angle=atan2(b.Y-a.Y,b.X-a.X);double k=min(hypot(b.Y-a.Y,b.X-a.X)*.5,11.+width*2.);
             PointF corners[3]={{float(b.X),float(b.Y)},{float(b.X-k*cos(angle-.46)),float(b.Y-k*sin(angle-.46))},{float(b.X-k*cos(angle+.46)),float(b.Y-k*sin(angle+.46))}};
-            g.DrawLine(&pen,float(a.X),float(a.Y),float(b.X-k*.6*cos(angle)),float(b.Y-k*.6*sin(angle)));g.FillPolygon(&solid,corners,3);
+            double start=both?k*.6:0;
+            g.DrawLine(&pen,float(a.X+start*cos(angle)),float(a.Y+start*sin(angle)),float(b.X-k*.6*cos(angle)),float(b.Y-k*.6*sin(angle)));g.FillPolygon(&solid,corners,3);
+            if(both){
+                for(auto& p:corners)p=PointF(a.X+b.X-p.X,a.Y+b.Y-p.Y);
+                g.FillPolygon(&solid,corners,3);
+            }
         }else if(tool==CircleTool)g.DrawEllipse(&pen,r);
         else if(tool==Box)g.DrawRectangle(&pen,r);
         else if(tool==Marker){SolidBrush b(Color(96,color.GetR(),color.GetG(),color.GetB()));g.FillRectangle(&b,r);}
@@ -118,6 +125,17 @@ static void toolChip(View& view,Graphics& g,int action,int id,Rect r,bool active
     if(id==0){Point pts[]={{-6,-9},{8,2},{1,2},{-3,9}};softGlyph(g,pen,pts,true);}
     auto line=[&](int a,int b,int x,int y){g.DrawLine(&pen,a,b,x,y);};
     switch(id){
+        case 184:
+            for(int x:{-1,1})for(int y:{-1,1})
+                softGlyph(g,pen,{{x*3,y*8},{x*8,y*8},{x*8,y*3}});
+            g.DrawEllipse(&pen,-2,-2,4,4);break;
+        case 181:for(int x:{-9,-2,5})line(x,0,x+4,0);break;
+        case 182:
+            line(-9,0,9,0);softGlyph(g,pen,{{-4,-5},{-9,0},{-4,5}});
+            softGlyph(g,pen,{{4,-5},{9,0},{4,5}});break;
+        case 183:
+            softGlyph(g,pen,{{-9,2},{2,-9},{9,-2},{-2,9}},true);
+            line(-5,-2,2,5);line(4,9,9,9);break;
         case 175:
             for(int y:{-6,0,6}){
                 int x=y?-3:4;
@@ -193,6 +211,12 @@ static void toolChip(View& view,Graphics& g,int action,int id,Rect r,bool active
         case 101:softGlyph(g,pen,{{-8,-4},{8,-4},{4,-8}});softGlyph(g,pen,{{8,4},{-8,4},{-4,8}});break;
         case 102:softGlyph(g,pen,{{-6,-6},{-9,-6},{-9,8},{4,8},{4,5}});glyphBox(g,pen,-5,-9,8,5);line(-1,0,8,0);softGlyph(g,pen,{{5,-4},{9,0},{5,4}});break;
         case 99:g.DrawEllipse(&pen,-9,-9,18,18);g.DrawEllipse(&pen,-4,-9,8,18);line(-8,-3,8,-3);line(-8,3,8,3);break;
+        case 123:g.DrawArc(&pen,-8,-8,16,16,-150,292);softGlyph(g,pen,{{-8,-9},{-8,-3},{-2,-3}});break;
+        case 124:{
+            g.DrawArc(&pen,-9,-6,15,15,0,264);
+            softGlyph(g,pen,{{5,-10},{6,-7},{10,-5},{6,-4},{5,0},{4,-4},{0,-5},{4,-7}},true);
+            break;
+        }
         case 98:g.DrawEllipse(&pen,-8,-8,16,16);line(0,-4,0,4);line(-4,0,4,0);break;
         case 87:softGlyph(g,pen,{{-8,0},{-2,6},{8,-6}});break;
         case 86:line(-6,0,6,0);line(0,-6,0,6);break;
@@ -223,7 +247,7 @@ static void toolChip(View& view,Graphics& g,int action,int id,Rect r,bool active
         case 112:softGlyph(g,pen,{{-9,-3},{-6,-3},{-1,-7},{-1,7},{-6,3},{-9,3}},true);g.DrawArc(&pen,-3,-5,9,10,-55,110);g.DrawArc(&pen,-5,-8,15,16,-55,110);break;
         case 114:{SolidBrush b(Color(255,255,85,95));g.FillEllipse(&b,-6,-6,12,12);pen.SetColor(Color(255,255,100,106));g.DrawEllipse(&pen,-9,-9,18,18);break;}
         case 115:roundBox(g,{-6,-6,12,12},2,Color(255,255,91,99));break;
-        case 116:line(-7,0,-7,5);line(-3,-5,-3,8);line(1,-9,1,4);line(5,-4,5,8);line(9,0,9,3);break;
+        case 116:line(-10,-2,-10,2);line(-7,-7,-7,7);line(-4,-3,-4,3);line(0,-4,0,-6);line(0,-6,10,-6);line(10,-6,10,-4);line(5,-6,5,6);line(3,6,7,6);break;
         case 117:line(-9,-9,-3,-3);softGlyph(g,pen,{{-2,-8},{-2,-2},{-8,-2}});line(9,9,3,3);softGlyph(g,pen,{{8,2},{2,2},{2,8}});break;
         case 51:for(int i=0;i<4;i++){softGlyph(g,pen,{{-8,-3},{-8,-8},{-3,-8}});g.RotateTransform(90);}break;
         case 52:glyphBox(g,pen,-9,-7,18,14);line(-9,-3,9,-3);break;
@@ -234,8 +258,9 @@ static void toolChip(View& view,Graphics& g,int action,int id,Rect r,bool active
 }
 struct Strip{
     View& v;Graphics& g;int x,y;
+    int pitch=34;
     void icon(int action,bool on=false,int symbol=-1,int weight=3){
-        toolChip(v,g,action,symbol<0?action:symbol,{x,y,32,34},on,weight);x+=34;
+        toolChip(v,g,action,symbol<0?action:symbol,{x,y,32,34},on,weight);x+=pitch;
     }
     void divider(){Pen p(Color(58,220,230,255));g.DrawLine(&p,x+5,y+7,x+5,y+27);x+=12;}
     void palette(Color* colors,int selected,int base){
@@ -280,6 +305,10 @@ struct ToolView:View{
         if(tip&&!name.empty()){ShowWindow(tip,SW_HIDE);name.clear();}
     }
     void close()override{hideTip();View::close();}
+    void leaveTools()override{
+        hideTip();
+        if(hover>=0){int previous=hover;hover=-1;repaintHover(previous);}
+    }
     Str name;
     virtual Str toolName(int id)=0;
     static Str symbolName(int id){
@@ -288,9 +317,9 @@ struct ToolView:View{
             case PenTool:return L"Pen";case Marker:return L"Highlighter";case Step:return L"Number";
             case Type:return L"Text";case CircleTool:return L"Ellipse";
             case 8:return L"Laser";case 9:return L"Eraser";case 12:return L"Spotlight";
-            case 20:return L"Pin   P";case 21:return L"Save   Ctrl+S";case 22:return L"Copy   Ctrl+C";
-            case 41:return L"Undo   Ctrl+Z";case 42:return L"Redo   Ctrl+Y";case 43:return L"Reselect";case 44:return L"Close   Esc";
-            case 51:return L"Region   R";case 52:return L"Window   W";case 53:return L"Display   F";case 54:return L"All displays   A";
+            case 20:return L"Pin (P)";case 21:return L"Save (Ctrl+S)";case 22:return L"Copy (Ctrl+C)";
+            case 41:return L"Undo (Ctrl+Z)";case 42:return L"Redo (Ctrl+Y)";case 43:return L"Reselect";case 44:return L"Close (Esc)";
+            case 51:return L"Region (R)";case 52:return L"Window (W)";case 53:return L"Display (F)";case 54:return L"All displays (A)";
         }
         return {};
     }
@@ -338,17 +367,18 @@ struct ToolView:View{
             InvalidateRect(tip,nullptr,FALSE);UpdateWindow(tip);
         }else if(m==WM_MOUSELEAVE||m==WM_LBUTTONDOWN||m==WM_KEYDOWN||m==WM_MOUSEMOVE){
             int id=m==WM_MOUSEMOVE?hit(GET_X_LPARAM(l),GET_Y_LPARAM(l)):-1;
-            if(id>=0&&id==hover)return;
+            if(m==WM_MOUSEMOVE&&id==hover)return;
             hideTip();
             if(id>=0){SetTimer(h,17,310,nullptr);TRACKMOUSEEVENT e{sizeof e,TME_LEAVE,h,0};TrackMouseEvent(&e);}
-            if(m==WM_MOUSELEAVE){hover=-1;repaint();}
+            if(m==WM_MOUSELEAVE&&hover!=-1){int previous=hover;hover=-1;repaintHover(previous);}
         }
     }
 };
 struct Prompt:ToolView{
+    bool multiline=false;
     HFONT editFont=nullptr;
     ~Prompt(){if(edit&&IsWindow(edit))DestroyWindow(edit);if(editFont)DeleteObject(editFont);}
-    Str toolName(int id)override{return id==1?L"Cancel   Esc":L"Apply   Enter";}
+    Str toolName(int id)override{return id==1?L"Cancel (Esc)":multiline?L"Save to Notes (Ctrl+Enter)":L"Apply (Enter)";}
     Color field()const{return Color(0xff000000u|look.surfaceRGB(light));}
     LRESULT message(UINT m,WPARAM w,LPARAM l)override{
         if(m==WM_CTLCOLOREDIT){
@@ -361,10 +391,11 @@ struct Prompt:ToolView{
     }
     Str label,value;HWND edit=nullptr;bool ok=false;
     void draw(Graphics& g)override{
-        text(g,label,{18,0,W-36,32},15,ink,true);
-        SolidBrush fill(field());g.FillRectangle(&fill,18,42,W-92,38);
-        Pen rule(tint,2);g.DrawLine(&rule,18,80,W-74,80);
-        toolChip(*this,g,2,87,{W-56,42,38,38},true,3);
+        text(g,label,{18,0,W-76,32},15,ink,true);
+        Pen rule(Color(45,ink.GetR(),ink.GetG(),ink.GetB()),1);
+        if(multiline)g.DrawLine(&rule,18,37,W-18,37);
+        else g.DrawLine(&rule,18,68,W-66,68);
+        toolChip(*this,g,2,87,{W-52,multiline?0:32,34,32},true,3,false,true);
     }
     void click(int id)override{
         if(id==2){value.resize(GetWindowTextLengthW(edit)+1);GetWindowTextW(edit,value.data(),int(value.size()));value.resize(wcslen(value.c_str()));ok=true;}
@@ -373,17 +404,21 @@ struct Prompt:ToolView{
     bool pre(MSG& m)override{
         if(m.message!=WM_KEYDOWN)return false;
         if(m.wParam=='A'&&GetKeyState(VK_CONTROL)<0){SendMessageW(edit,EM_SETSEL,0,-1);return true;}
+        if(multiline&&m.wParam==VK_RETURN&&GetKeyState(VK_CONTROL)>=0)return false;
         if(m.wParam==VK_RETURN||m.wParam==VK_ESCAPE){click(m.wParam==VK_RETURN?2:1);return true;}
         return false;
     }
-    Str ask(Str title,Str initial){
-        label=title;create(L"Oryn",440,102);
-        edit=CreateWindowW(L"EDIT",initial.c_str(),WS_CHILD|WS_VISIBLE|ES_AUTOHSCROLL,px(20),px(header+51),px(W-96),px(24),h,nullptr,instance,nullptr);
+    Str ask(Str title,Str initial,bool lines=false){
+        label=title;multiline=lines;opaqueEditor=true;
+        create(L"Oryn",440,lines?174:84);
+        DWORD style=WS_CHILD|WS_VISIBLE|(lines?ES_MULTILINE|ES_AUTOVSCROLL|ES_WANTRETURN:ES_AUTOHSCROLL);
+        edit=CreateWindowW(L"EDIT",initial.c_str(),style,px(18),px(header+(lines?49:38)),
+            px(W-(lines?36:84)),px(lines?108:22),h,nullptr,instance,nullptr);
         require(edit!=nullptr,L"Could not open the input field.");
         SetWindowTextW(h,(L"Oryn "+label).c_str());
         editFont=CreateFontW(-px(16),0,0,0,FW_NORMAL,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
         if(editFont)SendMessageW(edit,WM_SETFONT,(WPARAM)editFont,TRUE);
-        SendMessageW(edit,EM_SETMARGINS,EC_LEFTMARGIN|EC_RIGHTMARGIN,MAKELPARAM(7,7));
+        SendMessageW(edit,EM_SETMARGINS,EC_LEFTMARGIN|EC_RIGHTMARGIN,0);
         show();SetFocus(edit);SendMessageW(edit,EM_SETSEL,0,-1);loop();require(ok,L"");return value;
     }
 };
@@ -475,6 +510,7 @@ struct Picker:DesktopView{
     }
 };
 struct Capture:DesktopView{
+    inline static constexpr int numberTools[]={Arrow,Box,CircleTool,PenTool,Marker,Step,Type};
     bool video=false,record=false,voice=false,sound=false,fast=false;
     bool measuring=false,extended=false,translateOnSelect=false;int afterSelection=0;
     Str dimensions(){return to_wstring(region.Width)+L" × "+to_wstring(region.Height)+L" px";}
@@ -489,20 +525,22 @@ struct Capture:DesktopView{
         text(g,dimensions()+L"     ↗ "+to_wstring(int(round(hypot(region.Width,region.Height))))+L" px",tag,13,ink,true,true);
     }
     Str toolName(int id)override{
-        if(id==110)return video?L"Switch to screenshot   V":L"Quick Record   V";
+        if(id==110)return video?L"Switch to screenshot (V)":L"Quick Record (V)";
         if(id==111)return voice?L"Microphone on":L"Microphone off";
         if(id==112)return sound?L"System audio on":L"System audio off";
         if(id==113)return fast?L"60 fps":L"30 fps";
         if(id==114)return L"Start recording";
-        if(id==99)return L"Translate   T";
-        if(id==122)return L"Smart Capture   S";
+        if(id==99)return L"Translate (T)";
+        if(id==122)return L"Smart Capture (S)";
         if(id==118)return L"Copy table";
-        if(id==90)return L"Copy text   O";
-        if(id==91)return L"Read QR   Q";
-        if(id==93)return L"Pixel ruler   M";
+        if(id==90)return L"Copy text (O)";
+        if(id==91)return L"Read QR (Q)";
+        if(id==93)return L"Pixel ruler (M)";
         if(id==61)return L"More tools";
         if(id==60)return L"Back";
-        if(id==22&&measuring)return L"Copy dimensions";
+        if(id==22&&measuring)return L"Copy dimensions (Ctrl+C)";
+        if(!selecting&&!video)for(int i=0;i<7;++i)
+            if(id==numberTools[i])return symbolName(id)+L" ("+to_wstring(i+1)+L")";
         if(id==40)return L"Stroke width   "+to_wstring(width)+L" px";
         if(id>=30&&id<36)return hexColor(colors[id-30]);
         return symbolName(id);
@@ -697,7 +735,7 @@ struct Capture:DesktopView{
                 if(w==VK_TAB){hideBar=!hideBar;repaint();return 0;}
                 if(w==VK_RETURN||(ctrl&&w=='C'))click(22);if(ctrl&&w=='S')click(21);
                 if(ctrl&&w=='Z')click(41);if(ctrl&&w=='Y')click(42);if(w=='P')click(20);
-                if(w>='1'&&w<='7'){int keys[]={Arrow,Box,CircleTool,PenTool,Marker,Step,Type};click(keys[w-'1']);}
+                if(w>='1'&&w<='7')click(numberTools[w-'1']);
                 int dx=(w==VK_RIGHT)-(w==VK_LEFT),dy=(w==VK_DOWN)-(w==VK_UP);
                 if(dx||dy){
                     if(GetKeyState(VK_SHIFT)<0){region.Width=clamp(region.Width+dx,2,W-region.X);region.Height=clamp(region.Height+dy,2,H-region.Y);}

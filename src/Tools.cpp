@@ -236,7 +236,7 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR cmd,int){
     else if(strstr(cmd,"--record-check"))status=Record::check();
     else if(strstr(cmd,"--edit-check"))status=editChecks();
     else if(strstr(cmd,"--motion-check"))status=motionChecks();
-    else if(strstr(cmd,"--overlay-test")){try{Lecture().start(true);}catch(...){status=1;}}
+    else if(strstr(cmd,"--overlay-test")){try{Lecture().start(true);}catch(const Str& reason){OutputDebugStringW(reason.c_str());std::wofstream("checks/overlay-error.txt")<<reason;status=1;}catch(...){status=1;}}
     else if(strstr(cmd,"--test"))status=checks(strstr(cmd,"office")!=nullptr);
     else
 #endif

@@ -39,9 +39,11 @@ static vector<float> chooseSubject(OCRData& d){
     for(auto& v:prob)v=smooth(v,.26f,.7f);
     return prob;
 }
-static vector<float> cutoutLight(OCRData& d){
-    vector<float> core;
-    {Model net(L"cutout12");core=net.run(d,{0,0,1024,1024},640,640);}
+struct CutoutSessions{unique_ptr<Model> core,detail;};
+static vector<float> cutoutLight(OCRData& d,CutoutSessions& nets,bool batch){
+    if(!nets.core)nets.core=make_unique<Model>(L"cutout12");
+    auto core=nets.core->run(d,{0,0,1024,1024},640,640);
+    if(!batch)nets.core.reset();
     if(core.size()!=640*640)throw 7;
     constexpr int n=1024,t=320,area=t*t;
     vector<float> baseMask(n*n);
@@ -54,7 +56,7 @@ static vector<float> cutoutLight(OCRData& d){
         }
     }
     vector<float> result=baseMask,input(4*area);
-    std::unique_ptr<Model> detail;
+    auto& detail=nets.detail;
     for(int y=0;y<n;y+=256)for(int x=0;x<n;x+=256){
         float lo=1,hi=0;
         for(int j=0;j<256;j++)for(int i=0;i<256;i++){
@@ -74,13 +76,13 @@ static vector<float> cutoutLight(OCRData& d){
     }
     return result;
 }
-static void segment(OCRData& d){
+static void segment(OCRData& d,CutoutSessions& nets,bool batch){
     int n=d.count==-3?320:1024;
     if(d.width!=n||d.height!=n)throw 6;
     auto px=d.pixels();
     for(int i=0;i<n*n;i++)swap(px[i*4],px[i*4+2]);
     vector<float> mask;
-    try{mask=n==320?chooseSubject(d):cutoutLight(d);}
+    try{mask=n==320?chooseSubject(d):cutoutLight(d,nets,batch);}
     catch(...){for(int i=0;i<n*n;i++)swap(px[i*4],px[i*4+2]);throw;}
     for(int i=0;i<n*n;i++)px[i]=std::isfinite(mask[i])?uint8_t(255*clamp(mask[i],0.f,1.f)+.5f):0;
     d.count=-2;

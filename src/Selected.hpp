@@ -89,7 +89,7 @@ struct TranslateHint:ToolView{
     }
 };
 static void translateSelection(HWND target,bool suggest=false){
-    if(!target||!IsWindow(target))return;
+    if(!target||!IsWindow(target)){if(!suggest)Translation().start({},nullptr);return;}
     POINT cursor;GetCursorPos(&cursor);
     if(!suggest&&GetForegroundWindow()!=target)SetForegroundWindow(target);
     auto secret=std::make_shared<bool>(false);
@@ -100,7 +100,10 @@ static void translateSelection(HWND target,bool suggest=false){
     });
     auto task=readSelection.get_future();
     std::thread(std::move(readSelection)).detach();
-    if(task.wait_for(std::chrono::milliseconds(850))!=std::future_status::ready)return;
+    if(task.wait_for(std::chrono::milliseconds(suggest?850:300))!=std::future_status::ready){
+        if(!suggest&&GetForegroundWindow()==target)Translation().start({},nullptr);
+        return;
+    }
     auto selected=task.get();
     if(*secret||GetForegroundWindow()!=target)return;
     if(suggest){
@@ -109,5 +112,5 @@ static void translateSelection(HWND target,bool suggest=false){
     }
     require(selected.size()<=5000,L"Select a shorter passage.");
     if(!selected.empty()){Translation().start({selected},target);return;}
-    Capture capture;capture.translateOnSelect=true;capture.start();
+    Translation().start({},target);
 }

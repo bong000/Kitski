@@ -22,13 +22,20 @@ rotated text, decorative fonts, or lines with more than one script.
 
 1. [Install a translation direction](setup.md#add-or-remove-components).
    For screenshots, also install recognition for the source script.
-2. Highlight text in another app and open **Translate**. Oryn reads the selection through Windows accessibility. If the text box
-   stays empty, drag across the text to capture it.
-3. Select either language to change the pair. Select the arrows to reverse
+2. Open **Translate** with text selected, or type or paste into the upper pane.
+   To read text from an image, paste a screenshot or select **Capture text**
+   and drag across the screen.
+3. Oryn suggests a direction for Arabic and familiar English, Spanish,
+   French, and German phrases. Select either language to override the
+   suggestion for this window. Select the arrows to reverse
    the direction. Install the reverse direction if it's missing.
-4. Compare the translation with the original. Press **Ctrl+C** to copy it.
+4. Pause typing to translate. Press **Ctrl+C** to copy the result when no
+   source text is selected.
    Select the pin to overlay the translation on the screen. Right-click the
    overlay to dismiss it.
+
+Drag the divider to resize the panes. Double-click the divider to reset it.
+Drag a window edge or corner to resize the whole translator.
 
 You can also press **T** in Capture or use **Smart Paste > Translate** with
 copied text or a screenshot. Smart Paste can paste the result back into the
@@ -49,9 +56,10 @@ The worker exits after each request.
 
 ### Use Google Translate instead
 
-Select the globe in the translation window and choose a target language. Oryn
-sends the selected text to Google Translate in your browser. Your browser may
-save the text in its history.
+Select **Google Translate** at the bottom of the window or in the target language menu.
+Search by language name or code and select a result. Enter or paste text, then
+select **Open in Google Translate** to send it to Google in your browser.
+Select **Use offline** to return to local translation.
 
 ## Scan or create a QR code
 

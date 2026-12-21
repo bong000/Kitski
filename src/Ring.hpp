@@ -635,7 +635,16 @@ static void invokeResult(int index){
     if(palette.rows[index].op==L"Calculation"){copyAnswer(true);return;}
     execute(palette.rows[index].op);
 }
+static wstring actionKeys(const wstring& op){
+    int id=op==L"Capture"?Protocol::Capture:op==L"Annotate"?Protocol::LiveInk:
+        op==L"Shelf"?Protocol::Shelf:op==L"Translate"?Protocol::Translate:
+        op==L"Mixer"?Protocol::Mixer:op==L"Smart"?Protocol::Smart:op==L"Peek"?Protocol::Peek:
+        op==L"Preview"||op==L"PreviewFile"?Protocol::Look:
+        op==L"Compress"||op==L"Pick:Compress"?Protocol::Compress:0;
+    return id?Keys::hint(id):L"";
+}
 static LRESULT CALLBACK ringProc(HWND h,UINT msg,WPARAM w,LPARAM l){
+    ShortcutTip::event(h,msg);
     if(msg==WM_TIMER&&w==LocalSearch::warmTimer){
         KillTimer(h,w);bool loading=false;LocalSearch::loadApps(loading);
         if(!testing&&!SearchUsage::source&&SearchUsage::enabled(SearchUsage::files))LocalSearch::Index::start(h);
@@ -756,6 +765,14 @@ static LRESULT CALLBACK ringProc(HWND h,UINT msg,WPARAM w,LPARAM l){
                 palette.pointer=pt;palette.underPointer=-1;
                 int i=palette.hit({GET_X_LPARAM(l),GET_Y_LPARAM(l)});
                 if(i>=0&&palette.selected!=i){palette.selected=i;redraw();}
+                if(!testing)ShortcutTip::hover(h,i<0?-1:100+i,[&]()->wstring{
+                    auto key=actionKeys(palette.rows[i].op);
+                    if(!key.empty())return palette.rows[i].title+L" ("+key+L")";
+                    if(palette.document(i))return L"Open (Enter)   Actions (Tab)   Show in Explorer (Ctrl+Enter)";
+                    if(palette.rows[i].op.rfind(L"Local:",0)==0)return L"Open (Enter)   Show in Explorer (Ctrl+Enter)";
+                    if(palette.actionsOpen())return L"Choose action (Enter)   Back (Esc)";
+                    return L"";
+                });
                 SetCursor(LoadCursor(nullptr,i>=0?IDC_HAND:IDC_ARROW));return 0;
             }
             case WM_MOUSELEAVE:palette.underPointer=-1;return 0;
@@ -777,6 +794,14 @@ static LRESULT CALLBACK ringProc(HWND h,UINT msg,WPARAM w,LPARAM l){
         POINT pt={GET_X_LPARAM(l),GET_Y_LPARAM(l)};ScreenToClient(h,&pt);return hit(pt)==-2?HTTRANSPARENT:HTCLIENT;}
     case WM_MOUSEMOVE:if(!dragging){
         int index=hit({GET_X_LPARAM(l),GET_Y_LPARAM(l)});selectItem(index==-1&&page==kind?searchHot:index<0?-1:index);
+        if(!testing)ShortcutTip::hover(h,index+1,[&]()->wstring{
+            if(index==-1)return page==kind?L"Search (Ctrl+K)":L"Back (Esc)";
+            if(index<0||index>=slots||waiting)return {};
+            auto& op=actions[index];auto key=actionKeys(op);
+            if(op==L"Preview"&&!files.empty())key=L"Space";
+            if(key.empty())key=L"Ctrl+"+std::to_wstring(index+1);
+            return wstring(caption(op))+L" ("+key+L")";
+        });
         TRACKMOUSEEVENT track={sizeof(track),TME_LEAVE,h,0};if(!testing)TrackMouseEvent(&track);
         SetCursor(LoadCursor(nullptr,index>=-1?IDC_HAND:IDC_ARROW));}return 0;
     case WM_MOUSELEAVE:selectItem(-1);return 0;
