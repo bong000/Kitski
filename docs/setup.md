@@ -50,7 +50,7 @@ Kitski checks GitHub once a day and sends a silent Windows notification for each
 | --- | --- |
 | General | Launch at sign-in, base currency, document converter, browser ring, Arabic translation prompts and file dragging. |
 | Appearance | Ring material, accent color, transparency and contrast. |
-| Home ring | Choose and reorder your eight tools. |
+| Rings | Choose and reorder tools on the Main and Tools rings. |
 | Shortcuts | Select a key combination to change it, or use the switch to enable it. |
 | Features | Manage clipboard history, Music, Notes, alert sounds, Peek, search and the desktop fox. |
 | Languages | Add recognition models, language pairs, media tools and offline transcription. |
@@ -117,6 +117,7 @@ Click the tray icon or use the ring shortcut. The default home ring starts with
   use the arrow keys and press **Enter**.
 - Start typing to search. To browse all commands, select the center
   magnifying glass, scroll over it, or press **Ctrl+K**.
+- Type `Bluetooth`, `refresh rate`, or `Control Panel` to open a Windows setting.
 - Try `grab words`, `png to jpg`, or `extract audio`. Kitski ranks actions
   for the current selection.
 - Use **Up**, **Down**, **Tab**, **Shift+Tab**, or the scroll wheel to
@@ -313,17 +314,19 @@ region. Type a price such as `GBP 25` in Search or select it with
 
 ## Customize the home ring
 
-1. In the tray menu, select **Settings > Home ring**.
-2. Select a slot, then select a tool under **Everyday** or **More tools**.
-3. To swap two tools, drag one onto the other. Selecting an already assigned
-   tool also swaps the slots. Select **Reset** to restore the eight defaults.
+1. Go to **Settings > Rings** and select **Main** or **Tools**.
+2. Select a slot on the preview. Scroll through the list or type a phrase such
+   as `make a video smaller` or `remove the background`.
+3. Select a tool or press **Enter** to assign the highlighted result.
+   Drag one slot onto another to swap them.
 
-Kitski saves changes to your home ring immediately. File actions
-depend on your selection. Search stays in the center.
+Kitski saves each change immediately. **Reset** restores the selected ring.
+Tools already on Main are hidden from the Tools list. To open the second ring
+without a shortcut on Main, search for `Tools ring`.
 
-In the editor, press **1** through **8** to select a slot, **Tab** to switch
-groups, the arrow keys to highlight a tool, and **Enter** to assign it.
-Press **Esc** to return to appearance settings.
+Press **1** through **8** to select a slot before typing. Press **Tab** to
+switch rings. Use the arrow keys to highlight a result. Press **Esc** to
+clear the search, then **Esc** again to return to Appearance.
 
 ## Configure global shortcuts
 

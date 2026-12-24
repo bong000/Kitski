@@ -23,6 +23,23 @@ int main(int argc,char** argv){
        ActionCatalog::parse(L"compress these to 10 MB each").op!=L"Limit:10")return 304;
     OleInitialize(nullptr);
     if(argc==1){
+        for(auto [term,target]:std::initializer_list<std::pair<wstring,wstring>>{
+            {L"control panel",L"control.exe"},{L"windows settings",L"ms-settings:"},
+            {L"bluetooth",L"ms-settings:bluetooth"},{L"refresh rate",L"ms-settings:display-advanced"},
+            {L"settings",L"Settings"},{L"wifi",L"ms-settings:network-wifi"},
+            {L"bluetooth settings",L"ms-settings:bluetooth"},{L"customize tools",L"CustomizeTools"}}){
+            palette.query=term;palette.collect();
+            if(palette.rows.empty()||palette.rows.front().op!=target){
+                std::wcerr<<L"Settings search failed: "<<term<<std::endl;return 305;
+            }
+        }
+        palette.reset();
+        kind=L"Quick tools";menu(kind);menu(L"Tools");
+        if(slots!=8||actions.front()!=L"Smart"||actions.back()!=L"Pick:Sign")return 306;
+        auto custom=Home::defaults;custom[1]=8;
+        auto resolved=Home::resolve(Home::toolDefaults,custom);
+        if(!Home::valid(resolved)||resolved[0]!=14||resolved[5]==8)return 307;
+        menu(kind);
         {
             if(Companion::hwnd||Companion::fox)return 221;
             Companion::Fox f;
@@ -36,6 +53,38 @@ int main(int argc,char** argv){
             Companion::Traits restored;restored.unpack(traits.pack());
             if(restored.stamina||restored.curiosity!=100||restored.bond!=100||restored.boredom)return 297;
             if(!f.p.init()||!f.p.surface(92,92)||!f.rig.init())return 222;
+            {
+                Companion::Fox sim;
+                sim.p.side=100;
+                for(int hz:{60,120,144,240}){
+                    sim.grab={};sim.lastDrag=0;sim.throwSpeed=sim.verticalSpeed=0;
+                    for(int i=1;i<=hz/4;++i)sim.pull({lround(800.*i/hz),lround(-400.*i/hz)},1000.*i/hz);
+                    auto flight=sim.coast(250);
+                    if(flight.x<95||flight.x>105||abs(flight.x+2*flight.y)>3)return 308;
+                    sim.landing={};sim.rest=flight;
+                    if(sim.settling(0).x||sim.settling(20).x<=0||sim.settling(520).y!=flight.y)return 309;
+                    if(sim.coast(500).x||sim.impact)return 310;
+                    sim.stretchLag=.075f;sim.stretchSpeed=0;sim.tailLag=18;
+                    for(int j=0;j<hz;++j)sim.flex(1.f/hz);
+                    if(fabsf(sim.stretchLag)>.0001f||fabsf(sim.tailLag)>.001f)return 311;
+                }
+            }
+            for(int hz:{60,120,144,240}){
+                float previous=-1;
+                for(float amplitude:{.03f,.17f,.55f}){
+                    Companion::Fox sim;sim.p.side=100;
+                    float peak=0;
+                    for(int j=1;j<=hz;++j){
+                        sim.pull({lroundf(100*amplitude*sinf(31.416f*j/hz)),0},1000.*j/hz);
+                        sim.stepCarry(1.f/hz);
+                        peak=std::max(peak,fabsf(sim.whip));
+                    }
+                    if(peak<=previous||peak>3)return 312;
+                    previous=peak;
+                    for(int j=0;j<2*hz;j++)sim.stepCarry(1.f/hz);
+                    if(sim.whip||sim.whipSpeed||sim.shakeEnergy)return 313;
+                }
+            }
             for(int i=Companion::choices[Companion::Coat].count-1;i>=0;--i)
                 if(!f.rig.init(i)||!f.render({}))return 298;
             {
@@ -109,6 +158,10 @@ int main(int argc,char** argv){
                 int last=f.previous;
                 f.chooseRitual();
                 if(last==f.ritual)return 236;
+                if(f.ritual==Companion::Fox::Circle){
+                    for(int t=1;t<=2050;t++)if(f.nestTime(t)<=f.nestTime(t-1))return 314;
+                    if(f.nestTime(2050)!=2050||f.nestTime(950)-f.nestTime(900)>=50)return 315;
+                }
                 f.mood=Companion::Land;f.span=f.nestMs;
                 f.draw(.36f);f.draw(1);
                 if(f.pose.stand||f.pose.stretch||f.pose.ear||f.pose.tuckIn||f.pose.rub||f.position().x!=300)return 237;

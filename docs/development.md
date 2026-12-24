@@ -59,7 +59,7 @@ The build script verifies the whisper.cpp source archive. Packaging checks the s
 [`acceleration.sha256`](../scripts/acceleration.sha256). A different Vulkan
 toolchain or PE timestamp can change the executable hash. Review the build
 and update the lock separately before packaging a new build.
-Keep `Oryn-GPU-x64.zip` on the release named in `src/Catalog.hpp`. Version 0.7.0 uses the pack from 0.5.1.
+Keep `Oryn-GPU-x64.zip` on the release named in `src/Catalog.hpp`. Version 0.7.1 uses the pack from 0.5.1.
 The installer verifies the archive size and SHA-256 digest before extracting it.
 The core includes one ONNX runtime for CPU and DirectML.
 

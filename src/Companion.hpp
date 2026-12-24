@@ -256,6 +256,71 @@ struct Fox {
         return false;
     }
     float swing=0,speed=0,cycles=4,facing=1;
+    // Velocities in fox widths per second, independent of monitor scaling.
+    float verticalSpeed=0,stretchSpeed=0,stretchLag=0,tailLag=0,impact=0;
+    float shakeEnergy=0,whip=0,whipSpeed=0;
+    void pull(POINT pt,double now){
+        float ms=std::clamp(float(now-lastDrag),1.f,140.f);
+        float a=1-expf(-ms/36.f);
+        float dx=float(pt.x-grab.x)/p.side,dy=float(pt.y-grab.y)/p.side;
+        if(ms>115)throwSpeed=verticalSpeed=0;
+        // Only changes against the previous velocity pump the extra spring.
+        // Integrate displacement so a high polling rate doesn't amplify it.
+        float reversal=std::max(0.f,-(dx*throwSpeed+dy*verticalSpeed));
+        shakeEnergy=std::min(1.f,shakeEnergy+reversal*.27f);
+        whipSpeed=std::clamp(whipSpeed+dx*shakeEnergy*46.f,-42.f,42.f);
+        throwSpeed+=(1000*dx/ms-throwSpeed)*a;
+        verticalSpeed+=(1000*dy/ms-verticalSpeed)*a;
+        speed=std::clamp(speed+dx*(480+260*shakeEnergy),-360.f,360.f);
+        stretchSpeed=std::clamp(stretchSpeed-dy*(2.8f+4*shakeEnergy),-4.f,4.f);
+        lastDrag=now;grab=pt;
+    }
+    void flex(float dt){
+        // Damped vertical spring at the scruff, slower follow-through at the tail.
+        float decay=expf(-10*dt),c=cosf(17*dt),sn=sinf(17*dt)/17;
+        float x=decay*(stretchLag*c+(stretchSpeed+10*stretchLag)*sn);
+        stretchSpeed=decay*(stretchSpeed*c-(389*stretchLag+10*stretchSpeed)*sn);
+        float limit=.082f+.03f*shakeEnergy;
+        stretchLag=std::clamp(x,-limit,limit);
+        if(whipSpeed||whip||shakeEnergy){
+            shakeEnergy*=expf(-4.4f*dt);
+            float d=expf(-8*dt),b=cosf(24*dt),k=sinf(24*dt)/24;
+            float next=d*(whip*b+(whipSpeed+8*whip)*k);
+            whipSpeed=d*(whipSpeed*b-(640*whip+8*whipSpeed)*k);
+            whip=next;
+            if(fabsf(whip)<.001f&&fabsf(whipSpeed)<.02f)whip=whipSpeed=0;
+            if(shakeEnergy<.001f)shakeEnergy=0;
+        }
+        tailLag+=(swing-tailLag)*(1-expf(-dt*15));
+    }
+    void stepCarry(float dt){
+        // Exact damped spring step; same pendulum response at different refresh rates.
+        constexpr float omega=10.677078f; // sqrt(150 - 6^2)
+        float decay=expf(-6*dt),c=cosf(omega*dt),sn=sinf(omega*dt)/omega;
+        float angle=decay*(swing*c+(speed+6*swing)*sn);
+        speed=decay*(speed*c-(150*swing+6*speed)*sn);
+        swing=std::clamp(angle,-18.f,18.f);
+        flex(dt);
+    }
+    POINT coast(double now){
+        float age=std::max(0.f,float(now-lastDrag)-12);
+        float freshness=expf(-age/33.f);
+        float velocity=hypotf(throwSpeed,verticalSpeed)*freshness;
+        // Preserve deliberate placement. Beyond the dead zone, friction sets
+        // the travel distance, with diminishing returns for a very fast flick.
+        float drive=std::max(0.f,velocity-1.45f);
+        float distance=3.6f*tanhf(.043f*drive)*p.side;
+        impact=std::min(1.f,drive*.09f);
+        float factor=distance*freshness/std::max(.001f,velocity);
+        return {lroundf(throwSpeed*factor),lroundf(verticalSpeed*factor)};
+    }
+    POINT settling(float ms)const{
+        float u=std::clamp(ms/520.f,0.f,1.f);
+        float glide=impact>0?1-powf(1-u,3.6f):ramp(ms,0,260);
+        float roll=tumble?rollTravel*(ramp(ms,205,890)-glide):0;
+        return {landing.x+lroundf((rest.x-landing.x)*glide+roll),
+                landing.y+lroundf((rest.y-landing.y)*glide)};
+    }
     double lastTick=0;
     POINT grab{},landing{},rest{};
     POINT toss{};
@@ -270,11 +335,25 @@ struct Fox {
         seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;
         return low+int(seed%unsigned(high-low+1));
     }
+    float turnDelay=0,bedDelay=0,stepBias=0,shuffleWidth=.53f;
+    float nestTime(float t)const{
+        if(ritual!=Circle||t<=0||t>=2050)return t;
+        // One continuous clock for paw phase, pivots, travel and settling.
+        // Sample the rhythm once per ritual, never once per frame.
+        auto ease=[](float a){a=std::clamp(a,0.f,1.f);return a*a*(3-2*a);};
+        return t+stepBias*(ease((t-340)/390)-ease((t-1090)/350))
+            -turnDelay*(ease((t-790)/320)-ease((t-1110)/800))
+            -bedDelay*(ease((t-1370)/290)-ease((t-1660)/390));
+    }
     void chooseRitual(){
         int pick=vary(0,previous<0?2:1);
         if(previous>=0&&pick>=previous)++pick;
         previous=pick;ritual=Ritual(pick);
-        nestMs=ritual==Circle?vary(2700,3150):ritual==Bow?vary(2410,2890):vary(1880,2370);
+        nestMs=ritual==Circle?vary(2980,3490):ritual==Bow?vary(2410,2890):vary(1880,2370);
+        if(ritual==Circle){
+            turnDelay=vary(55,125);bedDelay=vary(25,85);
+            stepBias=vary(-30,34);shuffleWidth=vary(45,60)*.01f;
+        }
     }
     POINT outerEdge(int margin)const{
         auto outside=[](POINT pt){return !MonitorFromPoint(pt,MONITOR_DEFAULTTONULL);};
@@ -314,7 +393,7 @@ struct Fox {
         if(p.motion&&ritual==Circle&&(mood==Walk||mood==Land)){
             auto end=mood==Walk?to.x-p.side/2:rest.x;
             float room=facing>0?end-work.left:work.right-p.side-end;
-            pos.x-=lroundf(facing*std::clamp(room,0.f,p.side*.53f)*excursion(nesting));
+            pos.x-=lroundf(facing*std::clamp(room,0.f,p.side*shuffleWidth)*excursion(nesting));
         }
         return pos;
     }
@@ -503,7 +582,7 @@ struct Fox {
         }
         default:break;
         }
-        float nest=nesting=(t-float(span)+nestMs)*(2050.f/nestMs);
+        float nest=nesting=nestTime((t-float(span)+nestMs)*(2050.f/nestMs));
         if((mood==Land||mood==Walk)&&nest>=0){
             float settle=ramp(nest,ritual==Circle?1340:ritual==Bow?1170:700,2030);
             float step=ritual==Circle?ramp(nest,405,555)-ramp(nest,750,880)+ramp(nest,985,1120)-ramp(nest,1290,1430):0;
@@ -564,6 +643,28 @@ struct Fox {
         if(!v.heart&&initial.heart>0&&initial.heart<1)v.heart=initial.heart+(1-initial.heart)*blend;
         if(!v.snow&&initial.snow>0&&initial.snow<1)v.snow=initial.snow+(1-initial.snow)*blend;
         if(!v.spin&&initial.spin)v.spin=std::remainder(initial.spin,360.f)*(1-blend);
+        if(mood==Carry||mood==Land){
+            float weight=mood==Carry?ramp(t,0,100):1-ramp(t,0,400);
+            float flick=weight*facing*tanhf(whip);
+            v.swing+=9*flick;
+            v.shoulders-=.55f*flick;
+            v.hips+=.8f*flick;
+            v.jiggle-=.62f*flick;
+            v.ear+=14*flick;
+            v.swish+=.74f*flick;
+            v.squash+=stretchLag*weight;
+            v.swish+=.036f*(tailLag-swing)*weight*facing;
+            v.ear+=weight*(stretchLag*75-speed*.029f*facing);
+            if(mood==Land&&impact>0&&!toss.x&&!toss.y){
+                float flight=std::min(1.f,t/(tumble?205.f:320.f));
+                v.lift+=impact*22*4*flight*(1-flight);
+                float after=t-(tumble?205.f:320.f);
+                if(after>0&&after<450){
+                    float response=impact*expf(-.012f*after)*sinf(.034f*after);
+                    v.squash-=.12f*response;v.nod+=11*response;v.swish-=.42f*response;
+                }
+            }
+        }
         if(!p.motion)v={};
         bool dirty=p.side!=paintSize||!(pose==v);
         pose=v;
@@ -644,7 +745,7 @@ struct Fox {
             POINT goal{};perchCheck=t+(t<rideUntil?8:32);
             if(!ledgePoint(ledge,goal,nullptr,true)||abs(goal.x-perchAt.x)>p.side*4||abs(goal.y-perchAt.y)>p.side*4){
                 // Return from the current point instead of jumping to a vanished window.
-                landing=position();rest=at;at=landing;toss={};shake=tumble=false;swing=speed=0;
+                impact=0;landing=position();rest=at;at=landing;toss={};shake=tumble=false;swing=speed=0;
                 ritual=Doze;nestMs=2010;play(Land,nestMs+350);return;
             }
             if(goal.x!=ledgeGoal.x||goal.y!=ledgeGoal.y)rideUntil=t+400;
@@ -671,13 +772,8 @@ struct Fox {
             at={center.x-p.side/2,center.y-p.side/2};
         }
         if(mood==Carry||mood==Land){
-            float dt=std::clamp(float(t-lastTick)*.001f,0.f,.035f);
-            // Exact damped spring step; same pendulum response at different refresh rates.
-            constexpr float omega=10.677078f; // sqrt(150 - 6^2)
-            float decay=expf(-6*dt),c=cosf(omega*dt),sn=sinf(omega*dt)/omega;
-            float angle=decay*(swing*c+(speed+6*swing)*sn);
-            speed=decay*(speed*c-(150*swing+6*speed)*sn);
-            swing=std::clamp(angle,-18.f,18.f);
+            float dt=std::clamp(float(t-lastTick)*.001f,0.f,.15f);
+            stepCarry(dt);
             if(drag){
                 float f=ramp(u,0,.73f);
                 at={grab.x-offset.x+lroundf((offset.x-p.side/2)*f),grab.y-offset.y+lroundf((offset.y-p.side*.19f)*f)};
@@ -696,11 +792,7 @@ struct Fox {
                 at.y+=glide(driftY,edge.y*p.side*.17f*ramp(grab.y-bounds.bottom+1+zone,0,zone));
             }
         }
-        if(mood==Land){
-            float ease=ramp(u*float(span),0,260);
-            float roll=tumble?rollTravel*(ramp(u*float(span),205,890)-ease):0;
-            at={landing.x+lroundf((rest.x-landing.x)*ease+roll),landing.y+lroundf((rest.y-landing.y)*ease)};
-        }
+        if(mood==Land)at=settling(u*float(span));
         lastTick=t;draw(u);
         if(u>=1&&!drag){
             if(mood==Hunt)at=position();
@@ -709,7 +801,7 @@ struct Fox {
                 pendingHappy=false;play(Happy,720);
             }else if(watching!=wantsEyes()||fabsf(pose.awake-float(wantsEyes()))>.01f)play(Sleep,720);
         }
-        else if(drag&&!gliding&&u>=1&&fabsf(speed)<.3f&&fabsf(swing)<.06f){
+        else if(drag&&!gliding&&u>=1&&fabsf(speed)<.3f&&fabsf(swing)<.06f&&fabsf(tailLag)<.1f&&fabsf(stretchLag)<.0007f&&fabsf(stretchSpeed)<.01f&&!whip&&!whipSpeed){
             DockMotion::end(h,frame);active=false;
         }
     }
@@ -881,23 +973,27 @@ struct Fox {
     }
     void land(bool save){
         drag=down=false;landing=at;clamp();rest=at;
-        toss={};
+        toss={};impact=0;
         if(save&&p.motion){
             auto edge=outerEdge(std::max(2,p.side/12));
             if(edge.y)toss.y=bounds.bottom-rest.y;
             if(edge.x)toss.x=(edge.x<0?bounds.left-p.side:bounds.right)-rest.x;
+            if(!toss.x&&!toss.y){
+                auto delta=coast(DockMotion::now());
+                at.x+=delta.x;at.y+=delta.y;clamp();rest=at;
+            }
             if(rest.x-work.left<p.side*.53f)facing=-1;
             else if(work.right-p.side-rest.x<p.side*.53f)facing=1;
         }
         tumble=enabled[Rolls]&&save&&p.motion&&!toss.x&&!toss.y&&DockMotion::now()-lastDrag<95&&
-            fabsf(throwSpeed)>6&&vary(0,2)==0;
+            impact>.55f&&fabsf(throwSpeed)>fabsf(verticalSpeed)*1.6f&&vary(0,2)==0;
         if(tumble){
-            int dest=std::clamp<LONG>(at.x+lroundf(copysignf(p.side*1.32f,throwSpeed)),work.left,std::max(work.left,work.right-p.side));
+            int dest=std::clamp<LONG>(at.x+lroundf(copysignf(p.side*impact*1.32f,throwSpeed)),work.left,std::max(work.left,work.right-p.side));
             rollTravel=dest-at.x;
             tumble=abs(rollTravel)>p.side/2;
             if(tumble){facing=throwSpeed>0?1:-1;rest.x=dest;}
         }
-        if(save)remember();
+        if(save){at=rest;remember();}
         if(p.motion)at=landing;
         travel=DockMotion::now()+vary(75000,122000);
         chooseRitual();
@@ -984,7 +1080,7 @@ struct Fox {
             if(!paperPress&&mailUntil&&paper.contains(float(GET_X_LPARAM(l)),float(GET_Y_LPARAM(l)))){
                 revealDelivery();return 0;
             }
-            lastDrag=DockMotion::now();throwSpeed=0;
+            lastDrag=DockMotion::now();throwSpeed=verticalSpeed=0;
             at=position();halt();GetCursorPos(&press);offset={press.x-at.x,press.y-at.y};
             down=true;SetCapture(h);return 0;
         case WM_MOUSEMOVE:
@@ -1004,14 +1100,9 @@ struct Fox {
                 auto m=MonitorFromPoint(pt,MONITOR_DEFAULTTONEAREST);
                 int old=p.side;
                 if(m!=mon&&display(m))offset={MulDiv(offset.x,p.side,old),MulDiv(offset.y,p.side,old)};
-                if(!drag){drag=true;driftX=driftY=0;grab=press;swing=0;speed=90;play(Carry,260);}
+                if(!drag){drag=true;driftX=driftY=0;grab=press;swing=pose.swing*facing;tailLag=swing;speed=0;stretchLag=stretchSpeed=shakeEnergy=whip=whipSpeed=0;play(Carry,260);}
                 if(p.motion){
-                    double now=DockMotion::now();
-                    float dt=std::clamp(float(now-lastDrag),1.f,120.f);
-                    throwSpeed+=(1000.f*(pt.x-grab.x)/(dt*p.side)-throwSpeed)*(1-expf(-dt/39));
-                    lastDrag=now;
-                    speed=std::clamp(speed+float(pt.x-grab.x)*480.f/p.side,-230.f,230.f);
-                    grab=pt;
+                    pull(pt,DockMotion::now());
                     if(!active){lastTick=DockMotion::now();active=DockMotion::begin(h,frame);}
                 }else{at={pt.x-offset.x,pt.y-offset.y};draw(0);}
             }else{
@@ -1036,7 +1127,12 @@ struct Fox {
         case WM_LBUTTONUP:
             if(!down)return 0;
             down=false;ReleaseCapture();
-            if(drag){if(active)tick();land(true);}
+            if(drag){
+                GetCursorPos(&pt);
+                if(p.motion&&(pt.x!=grab.x||pt.y!=grab.y))pull(pt,DockMotion::now());
+                if(active)tick();
+                land(true);
+            }
             else {if(paperPress)pending=held;paperPress=false;PostMessageW(h,launch,0,0);}
             return 0;
         case launch:{

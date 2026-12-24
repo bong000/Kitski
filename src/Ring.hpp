@@ -9,7 +9,9 @@ static std::array<wstring,8> actions,rootActions;
 static int slots=8;
 static float level[8],searchHover=0;
 static constexpr int searchHot=-3;
-static int hot=-1;
+static int hot=-1,pressedSlot=-1;
+static double pressedAt=0,switchedAt=0;
+static constexpr double pressMs=58,switchMs=96;
 static bool dragging,visible,frosted,waiting,testing;
 static double actionsReady=0;
 static constexpr double actionFadeMs=65;
@@ -117,6 +119,7 @@ static wstring classify(const Files& group){
     return result;
 }
 static void menu(const wstring& name){
+    pressedSlot=-1;switchedAt=0;
     page=name;hot=-1;searchHover=0;std::fill_n(level,8,0.f);
     // Keep search available while Explorer resolves the selection.
     if(waiting){slots=0;actions.fill(L"");rootActions=actions;return;}
@@ -127,6 +130,16 @@ static void menu(const wstring& name){
             actions[i]=awake&&!wcscmp(op,L"Awake")?L"Rest":op;
         }
         rootActions=actions;return;
+    }
+    if(page==L"Tools"){
+        auto layout=Home::resolve(Home::tools,Home::current);
+        actions.fill(L"");slots=0;
+        for(auto id:layout){
+            wstring op=Home::catalog[id].op;
+            if(awake&&op==L"Awake")op=L"Rest";
+            if(std::find(rootActions.begin(),rootActions.end(),op)==rootActions.end())actions[slots++]=op;
+        }
+        return;
     }
     bool multi=files.size()>1;
     const wchar_t* keys=
@@ -146,7 +159,6 @@ static void menu(const wstring& name){
            L"Universal Preview Shelf Stats Contents Path SHA256 Files":L"Preview Shelf Terminal Stats Contents Path SHA256 Files"):
         page==L"Office"?L"Universal Sign Preview Shelf ZIP Files":
         page==L"More"?L"Duplicate Name SHA256 Collect Info":
-        page==L"Tools"?L"Smart Storage Universal Timer Colour Compress Pick:Crop Pick:Sign":
         L"Notes Capture Annotate Shelf Clipboard Music Translate Tools";
     std::wistringstream stream(keys);
     actions.fill(L"");slots=0;
@@ -173,7 +185,17 @@ static void renderOnce(){
         float remaining=std::clamp(1.f-float((nowMs()-actionsReady)/actionFadeMs),0.f,1.f);
         paint.opacity*=1-remaining*remaining*remaining;
     }
-    for(int i=0;i<slots;i++)paint.item(i,slots,Home::icon(actions[i]),caption(actions[i]),level[i]);
+    float press=0,spread=1;
+    if(pressedSlot>=0){
+        float t=std::clamp(float((nowMs()-pressedAt)/pressMs),0.f,1.f);
+        press=1-.72f*(1-t)*(1-t);
+    }
+    if(switchedAt){
+        float t=std::clamp(float((nowMs()-switchedAt)/switchMs),0.f,1.f);
+        float remaining=(1-t)*(1-t)*(1-t);
+        spread-=.075f*remaining;paint.opacity*=1-.8f*remaining;
+    }
+    for(int i=0;i<slots;i++)paint.item(i,slots,Home::icon(actions[i]),caption(actions[i]),level[i],i==pressedSlot?press:0,spread);
     paint.opacity=centerOpacity;
     if(page!=kind)paint.center(L"Back",L"Back");
     else if(dragging&&!files.empty())paint.center(L"Shelf",L"File shelf");
@@ -203,6 +225,11 @@ static bool present(){
     return paint.present(ring,pos,BYTE(255*alpha+.5f));
 }
 static void redraw(){render();if(visible)present();}
+static void switchPage(const wstring& name){
+    menu(name);
+    if(visible&&paint.motion&&!testing){switchedAt=nowMs();requestFrame();}
+    redraw();
+}
 static void animate(){
     queuedFrame=false;KillTimer(ring,1);
     if(departing){depart();return;}
@@ -212,7 +239,8 @@ static void animate(){
     float u=std::clamp(float((now-started)/130),0.f,1.f);
     // Keep movement visible in the second half even on a 60 Hz panel.
     reveal=u*(2-u);
-    bool more=reveal<1;
+    bool more=reveal<1||(pressedSlot>=0&&now-pressedAt<pressMs);
+    if(switchedAt){if(now-switchedAt<switchMs)more=true;else switchedAt=0;}
     if(actionsReady){if(now-actionsReady<actionFadeMs)more=true;else actionsReady=0;}
     if((palette.active||palette.mix)&&palette.step(now))more=true;
     for(int i=0;i<8;i++){
@@ -330,11 +358,11 @@ static void execute(wstring op){
     if(waiting&&op==L"Universal"){convertOnSelection=true;return;}
     if(op==L"Browser"){
         palette.reset();dragging=false;files.clear();
-        menu(kind=L"Browser");SetForegroundWindow(ring);redraw();return;
+        SetForegroundWindow(ring);switchPage(kind=L"Browser");return;
     }
     if(op==L"Files"||op==L"Extract"||op==L"Edit"||op==L"Tools"||op==L"More"){
-        dragging=false;menu(op);
-        SetForegroundWindow(ring);redraw();return;
+        if(palette.active)palette.reset();
+        dragging=false;SetForegroundWindow(ring);switchPage(op);return;
     }
     if(visible&&!testing&&!dragging){
         SearchUsage::used(op);
@@ -363,6 +391,7 @@ static void execute(wstring op){
     }
     if(op==L"Settings"){dismiss();action(Protocol::Settings);return;}
     if(op==L"Companion"){dismiss();settingsWindow(4,6);return;}
+    if(op==L"CustomizeTools"){dismiss();settingsWindow(2,1);return;}
     if(op==L"Customize"){dismiss();action(Protocol::Customize);return;}
     if(op==L"Appearance"){dismiss();action(Protocol::Appearance);return;}
     if(op==L"Packs"){dismiss();action(Protocol::Packs);return;}
@@ -388,7 +417,7 @@ static void execute(wstring op){
 }
 static void choose(int index){
     if(index<0){
-        if(page!=kind){menu(page==L"More"?L"Files":kind);redraw();}
+        if(page!=kind){switchPage(page==L"More"?L"Files":kind);}
         else dismissSmooth();
     }else if(index<slots&&(!waiting||actions[index]==L"Universal"))execute(actions[index]);
 }
@@ -669,6 +698,12 @@ static void invokeResult(int index){
         else if(target.kind==LocalSearch::App)SearchUsage::used(L"App:"+LocalSearch::lower(target.title));
         return;
     }
+    for(auto& page:WindowsSettings::pages)if(palette.rows[index].op==page.target){
+        dismiss();
+        if(WindowsSettings::open(page))SearchUsage::used(page.target);
+        else note(L"Windows could not open this page.");
+        return;
+    }
     if(palette.rows[index].op==L"Schedule"){
         auto request=Countdown::parse(palette.query+palette.completion);
         if(request){dismiss();Countdown::start(request);}return;
@@ -853,7 +888,7 @@ static LRESULT CALLBACK ringProc(HWND h,UINT msg,WPARAM w,LPARAM l){
     case WM_NCHITTEST:{
         POINT pt={GET_X_LPARAM(l),GET_Y_LPARAM(l)};ScreenToClient(h,&pt);return hit(pt)==-2?HTTRANSPARENT:HTCLIENT;}
     case WM_MOUSEMOVE:if(visible&&!dragging){
-        int index=hit({GET_X_LPARAM(l),GET_Y_LPARAM(l)});selectItem(index==-1&&page==kind?searchHot:index<0?-1:index);
+        int index=hit({GET_X_LPARAM(l),GET_Y_LPARAM(l)});if(pressedSlot!=index)pressedSlot=-1;selectItem(index==-1&&page==kind?searchHot:index<0?-1:index);
         if(!testing)ShortcutTip::hover(h,index+1,[&]()->wstring{
             if(index==-1)return page==kind?L"Search (Ctrl+K)":L"Back (Esc)";
             if(index<0||index>=slots||waiting)return {};
@@ -864,8 +899,15 @@ static LRESULT CALLBACK ringProc(HWND h,UINT msg,WPARAM w,LPARAM l){
         });
         TRACKMOUSEEVENT track={sizeof(track),TME_LEAVE,h,0};if(!testing)TrackMouseEvent(&track);
         SetCursor(LoadCursor(nullptr,index>=-1?IDC_HAND:IDC_ARROW));}return 0;
-    case WM_MOUSELEAVE:selectItem(-1);return 0;
+    case WM_LBUTTONDOWN:
+        if(visible&&paint.motion&&!dragging&&!waiting){
+            int i=hit({GET_X_LPARAM(l),GET_Y_LPARAM(l)});
+            if(i>=0&&i<slots){pressedSlot=i;pressedAt=nowMs();requestFrame();redraw();}
+        }
+        return 0;
+    case WM_MOUSELEAVE:pressedSlot=-1;selectItem(-1);return 0;
     case WM_LBUTTONUP:
+        pressedSlot=-1;
         if(visible&&!dragging){
             int index=hit({GET_X_LPARAM(l),GET_Y_LPARAM(l)});
             if(index==-1&&page==kind)editPalette();

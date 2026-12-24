@@ -225,8 +225,9 @@ struct Painter {
             rt->DrawEllipse(circle,color(ColorF(0xffffff),.18f),.85f);
         }else rt->DrawEllipse(circle,color(ink,contrast?1:.16f),1);
     }
-    void item(int i,int count,const wstring& key,const wstring& title,float v){
-        float angle=i*6.2831853f/count,r=count<6?110:116;
+    void item(int i,int count,const wstring& key,const wstring& title,float v,float press=0,float spread=1){
+        float angle=i*6.2831853f/count,r=(count<6?110:116)*spread;
+        v=std::max(v,press);
         float x=180+r*sinf(angle),y=180-r*cosf(angle);
         if(v>0&&(look.highlight||contrast)){
             auto box=RoundedRect(RectF(x-43,y-33,x+43,y+33),18,18);
@@ -245,7 +246,7 @@ struct Painter {
             rt->DrawEllipse(Ellipse(Point2F(180,180),168.f,168.f),glint.Get(),4.f);
             rt->PopAxisAlignedClip();
         }
-        symbol(outline(key),x,y-10,.92f,c);
+        symbol(outline(key),x,y-10,.92f*(1-.19f*press),c);
         ringLabel(i,title,x,y+15,c,key==L"SmartCapture"?104.f:90.f);
     }
     void center(const wstring& key,const wstring& title,float hover=0){

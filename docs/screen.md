@@ -32,7 +32,7 @@ Open **Smart Paste > Compress and paste** in the destination app.
 In **Capture**, select a region and press **S**. Choose a result to copy it.
 To go straight to recognition, search for **Smart Capture** and drag over text.
 To add Smart Capture to your [home ring](setup.md#customize-the-home-ring),
-select a slot and choose **Everyday > Smart Capture**.
+select a slot and choose **Smart Capture**.
 
 - Select an expression such as `18 * 4` or a measurement such as `6 ft 2 in`.
 - Select a price and choose **Convert** to see the amount in your
@@ -97,7 +97,7 @@ Select **Annotate** on the ring or search for **Live Ink**. You can
 also search for an individual mode, such as **Laser pointer** or **Whiteboard**.
 Hover over a tool to see its name and keyboard shortcut, if available.
 Drag the toolbar by its margins. Open **Tools** for additional drawing modes
-or **Colour and stroke** to change the appearance of your marks.
+or **Colour and stroke** to change the appearance of your marks. Select **Pen smoothing** to choose **Off**, **Light**, or **Strong**.
 
 | Tool or action | How to use it |
 | --- | --- |

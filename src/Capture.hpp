@@ -125,6 +125,9 @@ static void toolChip(View& view,Graphics& g,int action,int id,Rect r,bool active
     if(id==0){Point pts[]={{-6,-9},{8,2},{1,2},{-3,9}};softGlyph(g,pen,pts,true);}
     auto line=[&](int a,int b,int x,int y){g.DrawLine(&pen,a,b,x,y);};
     switch(id){
+        case 185:
+            g.DrawBezier(&pen,-10,5,-4,5,-5,-7,0,-7);
+            g.DrawBezier(&pen,0,-7,5,-7,3,6,10,6);break;
         case 184:
             for(int x:{-1,1})for(int y:{-1,1})
                 softGlyph(g,pen,{{x*3,y*8},{x*8,y*8},{x*8,y*3}});

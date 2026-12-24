@@ -2,55 +2,96 @@
 bool editing=false;
 int chosen=0,section=0,grab=-1;
 Home::Layout layout=Home::current;
+Home::Layout secondary=Home::tools;
+const Home::Layout& ringLayout()const{return editing&&section?secondary:layout;}
+wstring toolQuery;
+bool selectText=false;
+int scrollRow=0;
+float thumbOffset=0;
+static constexpr int visibleRows=9;
+std::vector<BYTE> choices;
+int choiceCount()const{return int(choices.size());}
+int maxScroll()const{return std::max(0,(choiceCount()+1)/2-visibleRows);}
+float thumbHeight()const{return 342.f*visibleRows/(visibleRows+maxScroll());}
+float thumbTop()const{return 154+(342-thumbHeight())*scrollRow/std::max(1,maxScroll());}
+int choiceId(int i)const{
+    int k=choices[i];return k<32?k+20:k+23;
+}
+void filterTools(){
+    choices.clear();scrollRow=0;hot=focusId=-1;
+    auto q=Palette::terms(toolQuery);
+    auto prefix=L" "+q,whole=prefix+L" ";
+    int scores[_countof(Home::catalog)]{};
+    for(int i=0;i<int(_countof(Home::catalog));i++){
+        if(section&&!Home::allowed(BYTE(i),layout))continue;
+        auto& t=Home::catalog[i];
+        if(!q.empty()){
+            auto label=Palette::fold(t.title);
+            auto all=label+L" "+Palette::fold(t.op)+L" "+t.keywords+L" ";
+            scores[i]=Palette::rank(q,label,all,prefix,whole);
+            if(scores[i]<0)continue;
+        }
+        choices.push_back(BYTE(i));
+    }
+    std::sort(choices.begin(),choices.end(),[&](BYTE a,BYTE b){
+        if(scores[a]!=scores[b])return scores[a]<scores[b];
+        return lstrcmpiW(Home::catalog[a].title,Home::catalog[b].title)<0;
+    });
+    if(!q.empty()&&!choices.empty())focusId=choiceId(0);
+    invalidate();
+}
 void editor(bool enable){
     if(picking)endColor(false);
     page=enable?HomePage:Look;editing=enable;hot=focusId=grab=-1;
+    section=0;toolQuery.clear();selectText=false;
+    if(enable)filterTools();
     update(false);
-    if(window){
-        SetWindowTextW(window,L"Kitski Settings");
-        invalidate();
-    }
+    if(window){SetWindowTextW(window,L"Kitski Settings");invalidate();}
 }
 void change(Home::Layout next){
-    if(next==layout)return;
-    if(window&&!Home::save(next)){note(L"Could not save home ring.");return;}
-    layout=next;
-    if(window){
-        dismiss();pristine=false;prime(false);
-    }
+    if(next==ringLayout())return;
+    if(window&&!Home::save(next,section!=0)){note(L"Could not save ring.");return;}
+    (section?secondary:layout)=next;
+    if(window){dismiss();pristine=false;prime(false);}
 }
-// Keep persisted catalog indices stable as the editor gains new tools.
-static constexpr int choices[2][24]={
-    {1,40,2,3,4,5,6,7,8,9,10,11,12,13,14,15,32,33,37,38,0,42},
-    {16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,34,35,36,39,41,43,44,45}
-};
-int choiceCount()const{return section?24:22;}
-float rowHeight()const{return section?31.f:34.f;}
-int choiceId(int i)const{
-    int k=choices[section][i];
-    return k<32?k+20:k+23;
+void scrollTools(int row){
+    int next=std::clamp(row,0,maxScroll());
+    if(next!=scrollRow){scrollRow=next;hot=focusId=-1;invalidate();}
+}
+void dragScroll(float y){
+    scrollTools(int(roundf((y-154-thumbOffset)*maxScroll()/std::max(1.f,342-thumbHeight()))));
 }
 int editorHit(float x,float y){
     float a=x-652,b=y-257,r=a*a+b*b;
     if(r>=69*69&&r<=172*172)return 10+(int(roundf(atan2f(a,-b)*8/6.2831853f))+8)%8;
-    if(x<20||x>=404)return -1;
+    if(x<20||x>=414)return -1;
     if(y<63)return x<60?9:x>=328?52:-1;
     if(y>=68&&y<108)return x<212?53:54;
-    if(y>=118&&y<498){
-        int i=int((y-118)/rowHeight())*2+int(x>=212);
+    if(y>=110&&y<151)return x>=365&&!toolQuery.empty()?19:18;
+    if(y>=154&&y<496){
+        if(x>=398&&maxScroll())return 8;
+        int i=(scrollRow+int((y-154)/38))*2+int(x>=210);
         return i<choiceCount()?choiceId(i):-1;
     }
     return -1;
 }
 void editAction(int id){
     if(id==9){editor(false);return;}
+    if(id==19){toolQuery.clear();selectText=false;filterTools();return;}
+    if(id==18){selectText=!toolQuery.empty();if(selectText&&!choices.empty())focusId=choiceId(scrollRow*2);invalidate();return;}
     if(id>=10&&id<18)chosen=id-10;
     else if((id>=20&&id<52)||(id>=55&&id<int(_countof(Home::catalog))+23)){
-        auto next=layout;Home::assign(next,chosen,BYTE(id>=55?id-23:id-20));change(next);
-    }else if(id==52)change(Home::defaults);
-    else if(id==53||id==54)section=id-53;
-    else return;
-    update(false);if(window)invalidate();
+        BYTE k=BYTE(id>=55?id-23:id-20);
+        if(section&&!Home::allowed(k,layout))return;
+        auto next=ringLayout();Home::assign(next,chosen,k);change(next);
+    }else if(id==52)change(section?Home::resolve(Home::toolDefaults,layout):Home::defaults);
+    else if(id==53||id==54){
+        section=id-53;
+        if(section)secondary=Home::resolve(window?Home::tools:secondary,layout);
+        filterTools();
+    }else return;
+    if(preview.rt)drawRing();
+    invalidate();
 }
 void drawEditor(){
     auto rt=canvas.rt.Get();
@@ -62,15 +103,29 @@ void drawEditor(){
     auto over=[&](int id){return hot==id||focusId==id;};
     accent=preview.accent;
     canvas.symbol(outline(L"Back"),37,40,.82f,over(9)?accent:fg);
-    text(L"Home ring",62,39,fg,true);
+    text(L"Customize rings",62,39,fg,true);
     text(L"Reset",350,40,over(52)?fg:accent);
-    for(int i=0;i<choiceCount();i++){
-        int k=choices[section][i];
+    auto& layout=ringLayout();
+    canvas.symbol(outline(L"Reveal"),39,130,.72f,selectText?accent:muted);
+    auto display=toolQuery.empty()?wstring(L"Search tools"):toolQuery;
+    if(display.size()>37)display=L"\u2026"+display.substr(display.size()-34);
+    rt->PushAxisAlignedClip(RectF(57,111,366,150),D2D1_ANTIALIAS_MODE_ALIASED);
+    text(display,59,130,selectText?accent:toolQuery.empty()?muted:fg);
+    rt->PopAxisAlignedClip();
+    if(!toolQuery.empty())canvas.label(L"\u00d7",385,130,over(19)?accent:muted,26);
+    if(choices.empty())text(section?L"No matches outside Main":L"No matching tools",30,179,muted);
+    if(maxScroll()){
+        float y=thumbTop();
+        rt->FillRoundedRectangle(RoundedRect(RectF(402,y,405,y+thumbHeight()),1.5f,1.5f),canvas.color(over(8)||grab==8?accent:muted,.65f));
+    }
+    constexpr float row=38;
+    for(int i=scrollRow*2;i<std::min(choiceCount(),(scrollRow+visibleRows)*2);i++){
+        int k=choices[i];
         auto& t=Home::catalog[k];
-        float x=21+(i%2)*192,y=118+(i/2+.5f)*rowHeight();
+        float x=21+(i%2)*188,y=154+(i/2-scrollRow+.5f)*row;
         auto found=std::find(layout.begin(),layout.end(),k);
         bool active=layout[chosen]==k;
-        if(prefs.highlight&&(active||over(choiceId(i))))rt->FillRoundedRectangle(RoundedRect(RectF(x,y-rowHeight()/2,x+188,y+rowHeight()/2),5,5),canvas.color(accent,active?.18f:.08f));
+        if(prefs.highlight&&(active||over(choiceId(i))))rt->FillRoundedRectangle(RoundedRect(RectF(x,y-row/2,x+188,y+row/2),5,5),canvas.color(accent,active?.18f:.08f));
         active=active||over(choiceId(i));
         canvas.symbol(outline(t.icon),x+19,y,.79f,active?accent:fg);
         text(t.title,x+39,y,active?accent:fg);
@@ -78,7 +133,7 @@ void drawEditor(){
     }
     for(int i=0;i<2;i++){
         float x=i*192+20;
-        canvas.label(i?L"More tools":L"Everyday",x+96,87,i==section||over(i+53)?accent:muted,170);
+        canvas.label(i?L"Tools":L"Main",x+96,87,i==section||over(i+53)?accent:muted,170);
         float size=i==section?2.f:1.f;
         rt->FillRectangle(RectF(x,107-size,x+192,107),canvas.color(i==section?accent:muted,i==section?1.f:.2f));
     }
@@ -91,20 +146,34 @@ void drawEditor(){
     }
 }
 bool editKey(WPARAM key){
-    if(key==VK_ESCAPE){editor(false);return true;}
-    if(key>='1'&&key<='8'){editAction(10+key-'1');return true;}
-    if(key==VK_TAB||key==VK_NEXT||key==VK_PRIOR){focusId=-1;editAction(54-section);return true;}
-    if(key==VK_RETURN||key==VK_SPACE){editAction(focusId);return true;}
-    if(key<VK_LEFT||key>VK_DOWN)return false;
-
+    if(key==VK_ESCAPE){if(!toolQuery.empty())editAction(19);else editor(false);return true;}
+    if(key==VK_TAB){editAction(54-section);return true;}
+    if(key==VK_NEXT||key==VK_PRIOR){scrollTools(scrollRow+(key==VK_NEXT?1:-1)*visibleRows);return true;}
+    if(key==VK_BACK){if(selectText)toolQuery.clear();else if(!toolQuery.empty())toolQuery.pop_back();selectText=false;filterTools();return true;}
+    if(GetKeyState(VK_CONTROL)<0){
+        if(key=='A'){selectText=!toolQuery.empty();invalidate();}
+        if(key=='V'&&OpenClipboard(window)){
+            auto mem=GetClipboardData(CF_UNICODETEXT);
+            if(auto data=static_cast<const wchar_t*>(GlobalLock(mem))){
+                if(selectText)toolQuery.clear();
+                auto n=wcsnlen(data,std::min<size_t>(96-toolQuery.size(),GlobalSize(mem)/sizeof(wchar_t)));
+                toolQuery.append(data,n);GlobalUnlock(mem);selectText=false;filterTools();
+            }
+            CloseClipboard();
+        }
+        return true;
+    }
+    if(key==VK_RETURN){editAction(focusId);return true;}
+    if(key<VK_LEFT||key>VK_DOWN||choices.empty())return false;
     int step=key==VK_LEFT?-1:key==VK_RIGHT?1:key==VK_UP?-2:2;
     int count=choiceCount(),i=0;
     while(i<count&&choiceId(i)!=focusId)++i;
-    if(i==count)i=0;
+    if(i==count)i=scrollRow*2;
     else if(abs(step)==2){
         int column=i%2,n=(count+1-column)/2;
         i=2*((i/2+step/2+n)%n)+column;
     }else i=(i+step+count)%count;
+    scrollTools(std::clamp(scrollRow,i/2-visibleRows+1,i/2));
     focusId=choiceId(i);
     invalidate();return true;
 }

@@ -209,7 +209,10 @@ struct FoxRig {
         float yaw=fabsf(v.turn),front=1-yaw,side=v.turn<0?-1.f:1.f;
         float scale=(sizeDip>0?sizeDip:p.side)/320.f;
         float fullness=.85f+.15f*smooth(w/.78f);
-        auto base=Mat::Rotation(d*v.swing*.78f,{171,62})*Mat::Rotation(v.spin,{160,171})*Mat::Scale(side*(1-v.squash*.4f)*fullness,(1+v.squash)*fullness,{160,301})*
+        // A dangling fox stretches from the scruff. Leave room for the
+        // swinging brush on either side of the small layered window.
+        auto carry=Mat::Scale(1-.15f*d,1-.15f*d,{160,160});
+        auto base=Mat::Rotation(d*v.swing*.78f,{171,62})*Mat::Rotation(v.spin,{160,171})*Mat::Scale(side*(1-v.squash*.4f)*fullness,(1+v.squash)*fullness,{160,301-239*d})*carry*
             Mat::Translation(0,-v.lift)*Mat::Scale(scale,scale)*parent;
         p.rt->SetTransform(base);
         float seated=smooth(w/.61f),rise=smooth((w-.51f)/.49f);

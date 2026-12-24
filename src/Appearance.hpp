@@ -88,7 +88,7 @@ struct AppearancePanel {
         b.Reset();return SUCCEEDED(canvas.rt->CreateBitmap(SizeU(width,height),data,width*4,props,&b));
     }
     bool init(UINT resolution,int requested=Look){
-        page=requested; editing=page==HomePage;
+        page=requested; editing=page==HomePage;if(editing)filterTools();
         dpi=resolution/96.f;
         if(!canvas.init()||!canvas.surface(MulDiv(total,resolution,96),MulDiv(h,resolution,96)))return false;
         auto font=[&](ComPtr<IDWriteTextFormat>& f,float size,DWRITE_FONT_WEIGHT weight){
@@ -143,11 +143,11 @@ struct AppearancePanel {
     bool drawRing(){
         preview.begin(true);
         for(int i=0;i<8;i++){
-            auto& tool=Home::catalog[layout[i]];
+            auto& tool=Home::catalog[ringLayout()[i]];
             // Show the hover accent on the top slot in the material preview.
             preview.item(i,8,tool.icon,tool.title,i==(editing?chosen:0)||(editing&&hot==10+i)?1.f:0.f);
         }
-        preview.center(L"",L"");GdiFlush();
+        if(editing&&section)preview.center(L"Back",L"Back");else preview.center(L"",L"");GdiFlush();
         return bitmap(overlay,preview.bits,preview.side,preview.side);
     }
     void draw(){
@@ -177,7 +177,7 @@ struct AppearancePanel {
             canvas.symbol(i?"M5 12L19 12":"M5 5L19 19M19 5L5 19",x,21,.72f,hot==90+i?accent:ColorF(0xffffff));
         }
         if(editing){drawEditor();canvas.end();return;}
-        text(L"Home ring",302,40,hot==9||focusId==9?fg:accent);
+        text(L"Rings",326,40,hot==9||focusId==9?fg:accent);
         canvas.symbol("M9 5L16 12L9 19",388,40,.63f,accent);
         text(L"Appearance",30,39,fg,true);
         for(int i=0;i<5;i++){
@@ -360,7 +360,17 @@ struct AppearancePanel {
             auto r=ps.rcPaint;BitBlt(dc,r.left,r.top,r.right-r.left,r.bottom-r.top,p->canvas.dc,r.left,r.top,SRCCOPY);
             EndPaint(hwnd,&ps);return 0;
         }
+        case WM_CHAR:
+            if(p->editing&&wParam>=32&&wParam!=127&&GetKeyState(VK_CONTROL)>=0){
+                if(p->toolQuery.empty()&&wParam>='1'&&wParam<='8'){p->editAction(10+int(wParam-'1'));return 0;}
+                if(p->selectText)p->toolQuery.clear();
+                p->selectText=false;
+                if(p->toolQuery.size()<96)p->toolQuery+=wchar_t(wParam);
+                p->filterTools();return 0;
+            }
+            break;
         case WM_MOUSEMOVE:
+            if(p->grab==8){p->dragScroll(y);return 0;}
             if(p->colorDrag){p->sampleColor(x,y);return 0;}
             if(p->drag)p->slide(int(roundf((x-35)/3.54f)));
             if(p->hot!=id){
@@ -375,7 +385,8 @@ struct AppearancePanel {
                     }
                     if(p->editing){
                         if(id==9)return L"Back (Esc)";
-                        if(id==53||id==54)return L"Switch groups (Tab)";
+                        if(id==53||id==54)return L"Switch rings (Tab)";
+                        if(id==19)return L"Clear search (Esc)";
                         return {};
                     }
                     if(id==90)return L"Close (Esc)";
@@ -398,6 +409,11 @@ struct AppearancePanel {
             p->focusId=-1;
             if(id>=1000||!p->hasPreview()){p->settingsAction(id);return 0;}
             if(p->editing){
+                if(id==8){
+                    float offset=y-p->thumbTop();
+                    p->thumbOffset=offset>=0&&offset<p->thumbHeight()?offset:p->thumbHeight()/2;
+                    p->grab=8;SetCapture(hwnd);p->dragScroll(y);return 0;
+                }
                 if(id>=10&&id<18){p->grab=id;SetCapture(hwnd);}
                 p->editAction(id);return 0;
             }
@@ -409,15 +425,16 @@ struct AppearancePanel {
             if(p->editing){
                 p->wheelCarry+=GET_WHEEL_DELTA_WPARAM(wParam);
                 int steps=p->wheelCarry/WHEEL_DELTA;p->wheelCarry%=WHEEL_DELTA;
-                if(steps&&p->section!=(steps>0?0:1)){p->focusId=-1;p->editAction(steps>0?53:54);}
+                if(steps)p->scrollTools(p->scrollRow-steps*3);
             }
             return 0;
         case WM_LBUTTONUP:
             if(p->colorDrag){p->sampleColor(x,y);ReleaseCapture();return 0;}
+            if(p->grab==8){ReleaseCapture();return 0;}
             if(p->grab>=10){
                 int from=p->grab-10;ReleaseCapture();
                 if(id>=10&&id<18&&id-10!=from){
-                    auto next=p->layout;std::swap(next[from],next[id-10]);
+                    auto next=p->ringLayout();std::swap(next[from],next[id-10]);
                     p->change(next);p->editAction(id);
                 }
             }else if(p->drag){p->slide(int(roundf((x-35)/3.54f)));ReleaseCapture();}
@@ -484,8 +501,9 @@ static void settingsWindow(int section,int feature){
         if(panel&&panel->exiting)DestroyWindow(current);
         else{
             if(panel){
-                if(feature>=0)panel->group=feature;
+                if(feature>=0&&section==4)panel->group=feature;
                 panel->navigate(section);
+                if(section==2&&panel->editing)panel->editAction(feature==1?54:53);
             }
             ShowWindow(current,SW_RESTORE);SetForegroundWindow(current);return;
         }
@@ -500,11 +518,12 @@ static void settingsWindow(int section,int feature){
     MONITORINFO mi{sizeof(mi)};GetMonitorInfoW(monitor,&mi);auto work=mi.rcWork;
     UINT dpi=std::min<UINT>(monitorDpi(monitor),std::max(72L,std::min((work.right-work.left-18)*96/AppearancePanel::total,(work.bottom-work.top-18)*96/514)));
     auto p=new AppearancePanel();
-    if(feature>=0)p->group=feature;
+    if(feature>=0&&section==4)p->group=feature;
     DWORD compact=0,n=sizeof compact;
     if(!RegGetValueW(HKEY_CURRENT_USER,Appearance::key,L"SettingsCompact",RRF_RT_REG_DWORD,nullptr,&compact,&n)&&compact)
         p->rail=p->targetRail=p->narrow;
     if(!p->init(dpi,section)){delete p;note(L"Appearance preview unavailable.");return;}
+    if(section==2&&feature==1)p->editAction(54);
     DWORD style=AppearancePanel::style;
     RECT r{0,0,MulDiv(p->w+p->rail,dpi,96),MulDiv(p->h,dpi,96)};
     int width=r.right-r.left,height=r.bottom-r.top;
@@ -598,13 +617,26 @@ static int testAppearance(){
     p.layout=Home::defaults;
     p.editAction(21);if(p.layout[0]!=1||p.layout[1]!=Home::defaults[0])return 12;
     p.editAction(28);if(p.layout[0]!=8||!Home::valid(p.layout))return 13;
-    p.editAction(55);if(p.layout[0]!=32||p.hit(50,407)!=55)return 15;
-    if(p.hit(260,135)!=63)return 16;
+    p.editAction(55);if(p.layout[0]!=32||p.hit(50,173)!=p.choiceId(0))return 15;
+    if(p.hit(260,173)!=p.choiceId(1))return 16;
     p.editAction(63);if(p.layout[0]!=40||!Home::valid(p.layout))return 17;
     p.editAction(52);if(p.layout!=Home::defaults)return 14;
     p.draw();GdiFlush();
     {std::ofstream f("checks/home.bgra",std::ios::binary);
     for(int y=0;y<p.h;y++)f.write((char*)p.canvas.bits+(y*p.canvas.side+p.rail)*4,p.w*4);}
+    p.editAction(54);if(p.section!=1||p.ringLayout()!=Home::toolDefaults)return 61;
+    p.toolQuery=L"make my video smaller";p.filterTools();
+    if(p.choices.empty()||p.choices.front()!=8)return 62;
+    p.toolQuery=L"remove the background";p.filterTools();
+    if(p.choices.empty()||p.choices.front()!=33)return 63;
+    p.editKey(VK_RETURN);if(p.secondary[0]!=33||p.layout!=Home::defaults)return 64;
+    p.editAction(27);if(p.secondary[0]!=33)return 65;
+    p.editAction(19);p.scrollTools(99);
+    if(!p.maxScroll()||p.scrollRow!=p.maxScroll())return 66;
+    p.scrollTools(0);p.draw();GdiFlush();
+    {std::ofstream f("checks/tools.bgra",std::ios::binary);
+    for(int y=0;y<p.h;y++)f.write((char*)p.canvas.bits+(y*p.canvas.side+p.rail)*4,p.w*4);}
+    p.editAction(52);if(p.secondary!=Home::toolDefaults)return 67;
     p.editor(false);
     for(int hue=0;hue<8;hue++){
         p.prefs.hue=hue;

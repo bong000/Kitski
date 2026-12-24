@@ -415,6 +415,18 @@ static int checksHidden(){
         require(placement.stamp.X==left&&placement.stamp.Y==top,L"Signature grab anchor");
         placement.message(WM_LBUTTONUP,0,MAKELPARAM(left-18,top-17));
         require(!placement.moving&&abs(placement.stamp.X-left+20)<=1&&abs(placement.stamp.Y-top+20)<=1,L"Signature drag release");
+        require(pad.output()->GetWidth()==2580,L"Vector signature export");
+        for(int dpi:{96,120,144,168,192}){
+            placement.viewDpi=dpi;placement.spot.width=.12;placement.position();
+            placement.message(WM_LBUTTONDOWN,MK_LBUTTON,placement.logicalMouse(MAKELPARAM(150,150)));
+            auto start=placement.deviceStamp();
+            for(int i=1;i<=90;i++){
+                placement.message(WM_MOUSEMOVE,MK_LBUTTON,placement.logicalMouse(MAKELPARAM(150+i,150-i)));
+                auto pos=placement.deviceStamp();
+                require(pos.X==start.X+i&&pos.Y==start.Y-i,L"One physical pixel per drag step: DPI "+to_wstring(dpi)+L" step "+to_wstring(i));
+            }
+            placement.message(WM_LBUTTONUP,0,placement.logicalMouse(MAKELPARAM(240,60)));
+        }
         OnlineTarget picker;
         picker.filter();
         require(picker.matches.size()==249,L"Online translation targets");

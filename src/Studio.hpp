@@ -300,6 +300,16 @@ struct View {
     void* framePixels=nullptr;
     int paintTop=0,paintBottom=0;
     int viewDpi=96,corner=0;
+    PointF remainder{};
+    PointF precise(Point p)const{
+        return {p.X+remainder.X,p.Y+remainder.Y};
+    }
+    LPARAM logicalMouse(LPARAM l){
+        int x=GET_X_LPARAM(l),y=GET_Y_LPARAM(l);
+        int a=logical(x),b=logical(y);
+        remainder={x*96.f/viewDpi-a,y*96.f/viewDpi-b};
+        return MAKELPARAM(a,b);
+    }
     bool scaled=false;
     int px(int dip)const{return MulDiv(dip,viewDpi,96);}
     int logical(int device)const{return MulDiv(device,96,viewDpi);}
@@ -311,7 +321,7 @@ struct View {
     void changeDpi(int dpi,RECT suggested){
         int prior=viewDpi;
         if(prior==dpi)return;
-        viewDpi=dpi;discardFrame();dirty=true;
+        viewDpi=dpi;remainder={};discardFrame();dirty=true;
         HFONT next=nullptr;
         for(HWND child=GetWindow(h,GW_CHILD);child;child=GetWindow(child,GW_HWNDNEXT)){
             wchar_t name[32]{};GetClassNameW(child,name,32);if(_wcsicmp(name,L"EDIT"))continue;
@@ -577,7 +587,7 @@ struct View {
         if(self->viewDpi!=96){
             if(m==WM_SIZE)l=MAKELPARAM(self->logical(LOWORD(l)),self->logical(HIWORD(l)));
             if(m>=WM_MOUSEFIRST&&m<=WM_MOUSELAST&&m!=WM_MOUSEWHEEL&&m!=WM_MOUSEHWHEEL)
-                l=MAKELPARAM(self->logical(GET_X_LPARAM(l)),self->logical(GET_Y_LPARAM(l)));
+                l=self->logicalMouse(l);
         }
         if(m==WM_TIMER&&w==6){self->frame();return 0;}
         if(self->closing&&(m==WM_CLOSE||m==WM_KEYDOWN||(m>=WM_MOUSEFIRST&&m<=WM_MOUSELAST)))return 0;

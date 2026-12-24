@@ -2,6 +2,14 @@
 
 [Download the latest installer](https://github.com/bong000/Kitski/releases/latest/download/Kitski-Setup.exe)
 
+## 0.7.1
+
+- Customize the Main and Tools rings separately in **Settings > Rings**. Search for a task like `make a video smaller`, then drag shortcuts into place.
+- Search for Windows settings directly from the ring. Try `Bluetooth`, `refresh rate`, or `Control Panel`.
+- Adjust pen smoothing in Sign and Annotate. Signatures stay sharp and move in single-pixel steps on scaled displays.
+- Ring shortcuts respond visually as you press them, and submenus open faster.
+- The desktop fox sways as you shake it, carries momentum when thrown, and varies its steps before curling up.
+
 ## 0.7.0
 
 - Save [image workflows, text snippets, and quicklinks](docs/workflows.md) and run them by name from Search.

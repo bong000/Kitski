@@ -96,6 +96,7 @@ void navigate(int next){
     hot=focusId=listening=grab=-1;warning.clear();
     int old=page;
     page=next;editing=page==HomePage;
+    if(editing&&old!=page){section=0;toolQuery.clear();selectText=false;filterTools();}
     if(hasPreview()){
         if(!scene){
             if(!loadPreview()){page=General;editing=false;note(L"Could not open the ring preview.");}
@@ -257,7 +258,7 @@ void settingsAction(int id){
     invalidate();
 }
 
-inline static constexpr LPCWSTR names[]={L"General",L"Appearance",L"Home ring",L"Shortcuts",L"Features",L"Languages",L"About"};
+inline static constexpr LPCWSTR names[]={L"General",L"Appearance",L"Rings",L"Shortcuts",L"Features",L"Languages",L"About"};
 void drawSettings(ColorF fg,ColorF muted,ColorF accent){
     auto rt=canvas.rt.Get();controls.clear();
     auto text=[&](const wstring& s,float x,float y,float width,ColorF color,IDWriteTextFormat* font=nullptr){

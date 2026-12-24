@@ -166,6 +166,7 @@ recompresses single-image scans. **Searchable PDF** adds an OCR text layer.
 5. Confirm the position, review the result, and save a copy. Images produce
    PNG files. PDFs and Office documents produce PDFs.
 
+Use **Pen width** and **Smoothing** above the pad to adjust new strokes.
 Resize the window to enlarge the drawing pad. Press **Ctrl+Z** to undo a stroke
 or **Ctrl+Y** or **Ctrl+Shift+Z** to redo it. You can also undo **Clear**.
 **Restore saved signature** reloads the saved version. The trash icon deletes it.

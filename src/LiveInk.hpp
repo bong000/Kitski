@@ -1,6 +1,7 @@
 #pragma once
 #include "Capture.hpp"
 #include "InkFit.hpp"
+#include "PenCurve.hpp"
 #include <deque>
 #include <chrono>
 struct Lecture:ToolView {
@@ -42,6 +43,7 @@ struct Lecture:ToolView {
         if(id>=20&&id<26)return hexColor(swatches[id-20]);
         if(id>=70&&id<74)return to_wstring(widths[id-70])+L" px";
         switch(id){
+            case 46:return L"Pen smoothing: "+PenCurve::name(smoothing);
             case 63:return L"Presentation and export";
             case 41:return dashed?L"Dashed strokes: On":L"Dashed strokes: Off";
             case 42:return both?L"Double arrows: On":L"Double arrows: Off";
@@ -56,7 +58,7 @@ struct Lecture:ToolView {
     }
     HWND overlay=nullptr;int ox,oy,sw,sh;
     HDC layer=nullptr;HBITMAP bitmap=nullptr,old=nullptr;void* pixels=nullptr;
-    int mode=PenTool,weight=4,hue=0;
+    int mode=PenTool,weight=4,hue=0,smoothing=1;
     bool paper=false,pass=false,drawing=false,invalid=true;
     Color swatches[6]={Color(255,251,68,82),Color(255,30,135,255),Color(255,81,221,164),Color(255,254,202,42),Color::White,Color(255,28,32,42)};
     // Geometry is kept in stroke space. Dragging only changes four numbers.
@@ -81,6 +83,7 @@ struct Lecture:ToolView {
         bool dashed=false,both=false;
         float angle=0;
         vector<float> pressure;
+        int smooth=1;
         Ink(Mark m={}):Mark(std::move(m)){}
     };
     static constexpr int Cut=127;
@@ -415,14 +418,8 @@ struct Lecture:ToolView {
         Pen pen(c,thick);pen.SetStartCap(LineCapRound);pen.SetEndCap(LineCapRound);pen.SetLineJoin(LineJoinRound);
         style(pen);
         if(&item==&current&&straight)g.DrawLine(&pen,item.a,item.b);
-        else if(!item.dashed&&pts.size()>1&&item.pressure.size()==pts.size()){
-            for(size_t i=1;i<pts.size();){
-                float width=thick*(item.pressure[i-1]+item.pressure[i])*.5f;
-                size_t first=i-1;
-                while(++i<pts.size()&&abs(thick*item.pressure[i]-width)<.22f){}
-                pen.SetWidth(width);g.DrawLines(&pen,pts.data()+first,int(i-first));
-            }
-        }
+        else if(item.tool==PenTool&&!item.dashed)
+            PenCurve::draw(g,pts,item.pressure,c,thick,item.smooth);
         else if(pts.size()>2)g.DrawCurve(&pen,pts.data(),int(pts.size()),.35f);
         else if(pts.size()==2)g.DrawLine(&pen,pts[0],pts[1]);
         else{SolidBrush b(c);g.FillEllipse(&b,item.a.X-thick/2,item.a.Y-thick/2,thick,thick);}
@@ -516,9 +513,10 @@ struct Lecture:ToolView {
     void draw(Graphics& g)override{
         Strip row{*this,g,12,6};
         if(section==62){
+            row.x=12;row.pitch=32;
             row.icon(60);row.divider();row.palette(swatches,hue,20);row.divider();
             for(int i=0;i<4;i++)row.icon(70+i,widths[i]==weight,62,min(widths[i],10));
-            row.divider();row.icon(36,temporary);row.icon(38,presenter,97);
+            row.divider();row.icon(46,smoothing!=0,185);row.icon(36,temporary);row.icon(38,presenter,97);
             return;
         }
         if(section==61){
@@ -563,6 +561,7 @@ struct Lecture:ToolView {
         if(drag>=0)stopPointer();
         if(selected>=0){selected=-1;schedule();present();}
         finishText(true);lastPen=0;
+        if(id==46){hideTip();smoothing=PenCurve::choose(h,smoothing);repaint();return;}
         if(id>=41&&id<=43){
             bool& flag=id==41?dashed:id==42?both:partialErase;
             flag=!flag;hideTip();repaint();return;
@@ -778,7 +777,7 @@ struct Lecture:ToolView {
                 joinCandidate=mode==PenTool&&lastPen&&GetTickCount64()-lastPen<2200;
                 lastPen=0;
                 current=Mark{mode,p,p,swatches[hue],weight,{p},L""};
-                current.dashed=dashed;current.both=both;
+                current.dashed=dashed;current.both=both;current.smooth=smoothing;
                 if(force&&mode==PenTool)current.pressure.push_back(force);
                 if(mode==Step)current.label=to_wstring(1+count_if(slides[paper].begin(),slides[paper].end(),[](auto& m){return m.tool==Step;}));
             }
@@ -791,7 +790,11 @@ struct Lecture:ToolView {
                         current.b={current.a.X+int(round(hypot(dx,dy)*cos(angle))),current.a.Y+int(round(hypot(dx,dy)*sin(angle)))};}
                     if(mode==Box||mode==CircleTool){int n=max(abs(dx),abs(dy));current.b={current.a.X+(dx<0?-n:n),current.a.Y+(dy<0?-n:n)};}
                 }
-                if(mode==Marker||mode==PenTool)sample(current.points,p);
+                if(mode==Marker||mode==PenTool){
+                    if(mode==PenTool&&!current.smooth){
+                        if(!current.points.back().Equals(p))current.points.push_back(p);
+                    }else sample(current.points,p);
+                }
                 if(mode==PenTool){
                     if(!current.pressure.empty()&&current.pressure.size()<current.points.size())
                         current.pressure.push_back(.55f*current.pressure.back()+.45f*(force?force:1.f));

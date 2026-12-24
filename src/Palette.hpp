@@ -1,6 +1,7 @@
 #pragma once
 #include "Exchange.hpp"
 #include "SearchUsage.hpp"
+#include "WindowsSettings.hpp"
 #include "LocalSearch.hpp"
 #include "StorageQuery.hpp"
 // The palette shares the ring's Direct2D surface, focus and animation clock.
@@ -284,7 +285,9 @@ struct Palette {
         add(L"Alarm",L"Alarm",L"Bell",L"Clock",L"wake up reminder schedule");
         add(L"Timer",L"Timer",L"Focus",L"Countdown",L"focus pomodoro clock minutes seconds alarm");
         add(awake?L"Rest":L"Awake",awake?L"Allow sleep":L"Stay awake",awake?L"Rest":L"Awake",L"Power",L"caffeine coffee keep awake prevent sleep stop sleeping screen on computer dont turn off");
+        if(kind==L"Quick tools"&&!q.empty())add(L"Tools",L"Tools ring",L"Tools",L"Kitski",L"open tools submenu");
         add(L"Customize",L"Customize home ring",L"Tools",L"Kitski",L"customise layout edit reorder pins tools slots customize shortcuts");
+        add(L"CustomizeTools",L"Customize Tools ring",L"Tools",L"Kitski",L"tools submenu customise secondary wheel");
         add(L"Appearance",L"Appearance",L"Colour",L"Kitski",L"settings theme material transparency blur glass acrylic contrast smoked bubble liquid frosted solid");
         add(L"Packs",L"Language packs",L"Tools",L"Kitski",L"settings packs download ocr ffmpeg translation");
         auto file=[&](const wchar_t* op,const wchar_t* label,wstring type,wstring keywords=L""){
@@ -368,6 +371,10 @@ struct Palette {
         add(L"Swatches",L"Colour palette",L"Colour",L"Image",L"color palette hex dominant colours");
         add(L"FindDuplicates",L"Find duplicates",L"Files",L"Files",L"duplicate finder identical files");
         add(L"DiffText",L"Compare text files",L"Compare",L"Text",L"diff lines");
+        if(q.size()>=2){
+            for(auto& page:WindowsSettings::pages)
+                add(page.target,page.title,L"Settings",q.find(L"settings")!=wstring::npos&&q!=L"settings"?L"Windows settings":L"Windows",page.aliases);
+        }
         for(auto& entry:savedActions){
             auto cmd=L"Saved:"+std::to_wstring(entry.id);
             if(!q.empty()&&terms(entry.name)==q)rows.push_back({cmd,entry.name,L"Tools",L"Saved",0});

@@ -1,16 +1,25 @@
 #pragma once
 #include "Sensitive.hpp"
+#include "PenCurve.hpp"
 struct SignPad:ToolView{
     Str toolName(int id)override{
-        switch(id){case 1:return L"Clear drawing";case 2:return targets.empty()?L"Insert into a document":L"Insert into selection";case 3:return L"Save on this PC";
+        switch(id){
+            case 10:return L"Pen width";
+            case 11:return L"Smoothing: "+PenCurve::name(smoothing);
+            case 1:return L"Clear drawing";case 2:return targets.empty()?L"Insert into a document":L"Insert into selection";case 3:return L"Save on this PC";
             case 8:return L"Undo (Ctrl+Z)";case 9:return L"Redo (Ctrl+Y)";
             case 6:return L"Browse for a signature image";case 7:return L"Restore saved signature";
             case 4:return L"Forget saved signature";case 5:return L"Copy transparent signature";default:return L"";}
     }
-    Pic sig=canvas(860,280);Point last;bool drag=false,marked=false,ok=false,saved=false,dirty=false;
+    Pic sig=canvas(860,280);PointF last;bool drag=false,marked=false,ok=false,saved=false,dirty=false;
     Items targets;
     // Empty strokes represent Clear. Only imported or restored ink needs a raster base.
-    using Stroke=vector<Point>;
+    int smoothing=1,width=4;
+    UINT32 stylus=0;
+    struct Stroke:vector<PointF>{
+        int smooth=1,weight=4;
+        vector<float> pressure;
+    };
     vector<Stroke> strokes;
     Pic base;
     int cursor=0,savedAt=-1;
@@ -22,47 +31,72 @@ struct SignPad:ToolView{
     void resetHistory(bool clean){
         strokes.clear();cursor=0;base=marked?sig:Pic{};savedAt=clean?0:-1;
     }
-    static void inkStroke(Graphics& g,const Stroke& stroke,size_t from=0){
+    static void inkStroke(Graphics& g,const Stroke& stroke){
         if(stroke.empty()){g.Clear(Color::Transparent);return;}
-        g.SetSmoothingMode(SmoothingModeAntiAlias);
-        if(!from){
-            SolidBrush dot(Color::Black);
-            g.FillEllipse(&dot,stroke[0].X-2,stroke[0].Y-2,4,4);
+        PenCurve::draw(g,stroke,stroke.pressure,Color::Black,float(stroke.weight),stroke.smooth,2.f);
+    }
+    Pic replay(int count,int scale){
+        auto result=canvas(860*scale,280*scale);
+        Graphics g(result.get());g.Clear(Color::Transparent);
+        g.ScaleTransform(float(scale),float(scale));
+        if(base){
+            g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
+            g.DrawImage(base.get(),0,0,860,280);
         }
-        Pen pen(Color::Black,4);pen.SetStartCap(LineCapRound);pen.SetEndCap(LineCapRound);
-        for(size_t i=max(size_t(1),from);i<stroke.size();++i)g.DrawLine(&pen,stroke[i-1],stroke[i]);
+        for(int i=0;i<count;i++)inkStroke(g,strokes[i]);
+        return result;
+    }
+    Pic output(){
+        // Re-rasterize original curves only when exporting, never during a drag.
+        return cursor?replay(cursor,3):base?base:sig;
+    }
+    void finishStroke(){
+        if(!drag)return;
+        drag=false;stylus=0;
+        if(cursor&&!strokes[cursor-1].empty()){
+            Graphics g(sig.get());inkStroke(g,strokes[cursor-1]);
+        }
+        if(h&&GetCapture()==h)ReleaseCapture();
+        repaint();
     }
     void newStroke(){
         if(cursor<savedAt)savedAt=-1;
         strokes.resize(cursor);
         if(cursor==128){
-            auto buffer=base?base:canvas(860,280);
-            {Graphics g(buffer.get());inkStroke(g,strokes.front());}
+            auto buffer=replay(1,1);
             base=strokes.front().empty()?Pic{}:buffer;
             strokes.erase(strokes.begin());--cursor;if(savedAt>=0)--savedAt;
         }
         if(base==sig)sig=crop(base,{0,0,860,280});
-        strokes.emplace_back();++cursor;
+        auto& s=strokes.emplace_back();s.smooth=smoothing;s.weight=width;++cursor;
     }
     void history(int delta){
         int next=cursor+delta;if(next<0||next>int(strokes.size()))return;
-        if(drag){drag=false;if(GetCapture()==h)ReleaseCapture();}
-        auto buffer=base?crop(base,{0,0,860,280}):canvas(860,280);
-        {Graphics g(buffer.get());
-            for(int i=0;i<next;i++)inkStroke(g,strokes[i]);
-        }
+        finishStroke();
+        auto buffer=replay(next,1);
         cursor=next;sig=buffer;marked=cursor?!strokes[cursor-1].empty():bool(base);
         dirty=marked&&cursor!=savedAt;repaint();
     }
-    void append(Point pt){
+    void append(PointF pt,float force=0){
         auto& stroke=strokes[cursor-1];
+        pt.X=clamp(pt.X,0.f,860.f);pt.Y=clamp(pt.Y,0.f,280.f);
         if(!stroke.empty()&&last.X==pt.X&&last.Y==pt.Y)return;
+        if(stroke.empty()&&force>0)stroke.pressure.push_back(force);
+        else if(!stroke.pressure.empty()){
+            auto prev=stroke.pressure.back();
+            stroke.pressure.push_back(force>0?.55f*prev+.45f*force:prev);
+        }
         stroke.push_back(pt);
-        {Graphics g(sig.get());inkStroke(g,stroke,stroke.size()-1);}
         if(stroke.size()==1||!h)repaint();
         else{
             auto area=pad();
-            int lo=clamp(min(last.Y,pt.Y)-5,0,280),hi=clamp(max(last.Y,pt.Y)+5,0,280);
+            // Include the last curved join when invalidating the live stroke.
+            float low=min(last.Y,pt.Y),high=max(last.Y,pt.Y);
+            for(size_t i=stroke.size()-2;i>0&&fabsf(stroke[i].Y-last.Y)<12;--i){
+                low=min(low,stroke[i-1].Y);high=max(high,stroke[i-1].Y);
+                if(i+12<stroke.size())break;
+            }
+            int lo=max(0,int(low)-24),hi=min(280,int(high)+25);
             RECT strip{px(area.X),px(header+area.Y+MulDiv(lo,area.Height,280)-2),
                        px(area.GetRight()),px(header+area.Y+MulDiv(hi,area.Height,280)+2)};
             View::dirty=true;InvalidateRect(h,&strip,FALSE);
@@ -84,12 +118,16 @@ struct SignPad:ToolView{
             vector<BYTE> data(size);ifstream f(file,ios::binary);if(!f.read((char*)data.data(),size)){noteFailure=true;return;}
             ClipEntry item;item.png=protect(std::move(data),false,true);ScopedWipe wipe{item.png};
             auto image=item.decode();
-            if(image->GetWidth()==860&&image->GetHeight()==280){sig=image;marked=true;dirty=noteFailure=false;resetHistory(true);}else noteFailure=true;
+            if((image->GetWidth()==860&&image->GetHeight()==280)||(image->GetWidth()==2580&&image->GetHeight()==840)){
+                sig=image;marked=true;dirty=noteFailure=false;resetHistory(true);
+                if(image->GetWidth()!=860)sig=replay(0,1);
+            }else noteFailure=true;
         }catch(...){noteFailure=true;}
     }
     bool noteFailure=false;
     void save(){
-        ClipEntry item;item.encode(sig);auto data=protect(std::move(item.png),true,true);
+        ClipEntry item;item.encode(output());auto data=protect(std::move(item.png),true,true);
+        require(data.size()<=2*1024*1024,L"Signature is too large to save.");
         auto tmp=file;tmp+=L".new";ofstream f(tmp,ios::binary|ios::trunc);
         f.write((const char*)data.data(),data.size());f.close();
         require(f&&MoveFileExW(tmp.c_str(),file.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH),L"Could not save signature.");
@@ -127,7 +165,9 @@ struct SignPad:ToolView{
     void draw(Graphics& g)override{
         Str status=noteFailure?L"Signature unavailable":saved&&!dirty&&marked?L"Saved signature":marked?L"New signature":L"Draw a signature";
         text(g,status,{20,5,180,40},14,muted);
-        if(!targets.empty())text(g,targets.size()==1?targets[0].filename().wstring():to_wstring(targets.size())+L" files",{206,5,W-226,40},13,muted);
+        if(!targets.empty())text(g,targets.size()==1?targets[0].filename().wstring():to_wstring(targets.size())+L" files",{206,5,W-316,40},13,muted);
+        toolChip(*this,g,10,62,{W-96,7,36,36},false,max(1,width/2),false,true);
+        toolChip(*this,g,11,185,{W-56,7,36,36},smoothing!=0,3,false,true);
         auto area=pad();
         Color paper(255,249,250,252);
         SolidBrush background(paper);g.FillRectangle(&background,area);
@@ -135,10 +175,17 @@ struct SignPad:ToolView{
             Pen guide(Color(255,215,222,231));
             int y=area.Y+area.Height*5/7;g.DrawLine(&guide,area.X+22,y,area.GetRight()-22,y);
         }else{
-            if(!(drag||moving)||!fastPreview(g,*sig,area,{0,0,W,H},paper)){
+            int first=cursor;
+            while(first&&!strokes[first-1].empty())--first;
+            if(!first&&base){
                 g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
-                g.DrawImage(sig.get(),area);
+                g.DrawImage(base.get(),area);
             }
+            auto state=g.Save();g.SetClip(area,CombineModeIntersect);
+            g.TranslateTransform(float(area.X),float(area.Y));
+            g.ScaleTransform(area.Width/860.f,area.Height/280.f);
+            for(int i=first;i<cursor;++i)inkStroke(g,strokes[i]);
+            g.Restore(state);
         }
         int y=H-58;
         if(cursor)toolChip(*this,g,8,41,{W/2-36,y,34,36},false,3,false,true);
@@ -156,6 +203,13 @@ struct SignPad:ToolView{
         }
     }
     void click(int id)override{
+        if(id==11){hideTip();smoothing=PenCurve::choose(h,smoothing);repaint();return;}
+        if(id==10){
+            hideTip();auto menu=CreatePopupMenu();if(!menu)return;
+            for(int w:{2,4,6,8})AppendMenuW(menu,MF_STRING|(w==width?MF_CHECKED:0),w,(to_wstring(w/2)+L" px").c_str());
+            POINT at{};GetCursorPos(&at);int value=OrynMenu::show(menu,h,at);DestroyMenu(menu);
+            if(value)width=value;repaint();return;
+        }
         if(id==8||id==9){history(id==8?-1:1);return;}
         if(id==6){
             if(h)hideTip();
@@ -177,27 +231,50 @@ struct SignPad:ToolView{
                 require(supported(paths),L"Choose PDFs, Office documents or images of the same type.");
                 targets=std::move(paths);
             }
-            ok=true;close();return;
+            sig=output();ok=true;close();return;
         }
         if(id==3&&marked)save();
-        if(id==5&&marked){ClipEntry item;item.encode(sig);copyPic(h,sig,&item.png,true);}
+        if(id==5&&marked){auto pic=output();ClipEntry item;item.encode(pic);copyPic(h,pic,&item.png,true);}
         repaint();
     }
     LRESULT message(UINT m,WPARAM w,LPARAM l)override{
         if(m==WM_KEYDOWN&&GetKeyState(VK_CONTROL)<0&&(w=='Z'||w=='Y')){
             hideTip();history(w=='Y'||GetKeyState(VK_SHIFT)<0?1:-1);return 0;
         }
+        auto area=pad();
+        if((m==WM_POINTERDOWN||m==WM_POINTERUPDATE||m==WM_POINTERUP)){
+            auto id=GET_POINTERID_WPARAM(w);POINTER_PEN_INFO pen{};
+            if(GetPointerPenInfo(id,&pen)){
+                POINT pt=pen.pointerInfo.ptPixelLocation;ScreenToClient(h,&pt);
+                float x=pt.x*96.f/viewDpi,y=pt.y*96.f/viewDpi-header;
+                if(m==WM_POINTERDOWN&&!drag&&area.Contains(int(x),int(y))){
+                    hideTip();newStroke();stylus=id;drag=true;
+                }
+                if(id==stylus&&drag){
+                    if(!(pen.pointerInfo.pointerFlags&POINTER_FLAG_CANCELED)){
+                        float force=(pen.penMask&PEN_MASK_PRESSURE)&&pen.pressure?.32f+1.12f*min(1.f,pen.pressure/1024.f):0;
+                        append({(x-area.X)*860/area.Width,(y-area.Y)*280/area.Height},force);
+                    }
+                    if(m==WM_POINTERUP||pen.pointerInfo.pointerFlags&POINTER_FLAG_CANCELED)finishStroke();
+                    return 0;
+                }
+            }
+        }
+        if(m==WM_POINTERCAPTURECHANGED&&stylus&&GET_POINTERID_WPARAM(w)==stylus)finishStroke();
         track(m,l,w);
-        if(m==WM_CAPTURECHANGED&&drag){drag=false;repaint();}
+        if(m==WM_CAPTURECHANGED&&drag&&!stylus)finishStroke();
         if(m==WM_MOUSEMOVE||m==WM_LBUTTONDOWN||m==WM_LBUTTONDBLCLK||m==WM_LBUTTONUP){
-            auto area=pad();Point mouse(GET_X_LPARAM(l),GET_Y_LPARAM(l));
+            Point mouse(GET_X_LPARAM(l),GET_Y_LPARAM(l));
             if(area.Contains(mouse))SetCursor(LoadCursor(nullptr,IDC_CROSS));
-            if((m==WM_LBUTTONDOWN||m==WM_LBUTTONDBLCLK)&&area.Contains(mouse)){
+            if(!drag&&(m==WM_LBUTTONDOWN||m==WM_LBUTTONDBLCLK)&&area.Contains(mouse)){
                 newStroke();drag=true;SetCapture(h);
             }
             if(drag){
-                append({MulDiv(mouse.X-area.X,860,area.Width),MulDiv(mouse.Y-area.Y,280,area.Height)});
-                if(m==WM_LBUTTONUP){drag=false;ReleaseCapture();repaint();}
+                if(!stylus){
+                    auto point=precise(mouse);
+                    append({(point.X-area.X)*860.f/area.Width,(point.Y-area.Y)*280.f/area.Height});
+                    if(m==WM_LBUTTONUP)finishStroke();
+                }
                 return 0;
             }
         }
@@ -207,6 +284,24 @@ struct SignPad:ToolView{
 struct Placement:ToolView{
     Pic sig,preview;unique_ptr<PDF::Doc> doc;
     PDF::Stamp spot{0,.67,.8,.27};bool ok=false,moving=false;Rect page,stamp;Point grab;
+    Pic sheet,inkCache;
+    Rect deviceStamp()const{
+        return {int(lround((page.X+spot.x*page.Width)*viewDpi/96.)),
+                int(lround((page.Y+spot.y*page.Height)*viewDpi/96.)),
+                px(stamp.Width),px(stamp.Height)};
+    }
+    void blit(Graphics& g,const Pic& source,Pic& cache,Rect dest){
+        if(cache&&(int(cache->GetWidth())!=dest.Width||int(cache->GetHeight())!=dest.Height))cache.reset();
+        if(!cache&&!View::moving&&1LL*dest.Width*dest.Height<=4194304){
+            auto scaled=canvas(dest.Width,dest.Height);
+            Graphics layer(scaled.get());
+            layer.SetInterpolationMode(InterpolationModeHighQualityBicubic);
+            if(layer.DrawImage(source.get(),0,0,dest.Width,dest.Height)==Ok)cache=scaled;
+        }
+        auto image=(cache?cache:source).get();
+        g.SetInterpolationMode(cache?InterpolationModeNearestNeighbor:View::moving?InterpolationModeBilinear:InterpolationModeHighQualityBicubic);
+        g.DrawImage(image,dest,0,0,image->GetWidth(),image->GetHeight(),UnitPixel);
+    }
     Str toolName(int id)override{
         static const wchar_t* tags[]={L"",L"Previous page",L"Next page",L"Smaller",L"Larger",L"Apply to copy"};
         return id>0&&id<6?tags[id]:L"";
@@ -221,9 +316,14 @@ struct Placement:ToolView{
         float s=min((W-30.f)/preview->GetWidth(),(H-82.f)/preview->GetHeight());
         int w=max(1,int(preview->GetWidth()*s)),h=max(1,int(preview->GetHeight()*s));
         page=Rect((W-w)/2,12+(H-82-h)/2,w,h);position();
-        g.SetInterpolationMode(moving||View::moving?InterpolationModeBilinear:InterpolationModeHighQualityBicubic);
-        g.DrawImage(preview.get(),page);g.DrawImage(sig.get(),stamp);
-        Pen border(tint,1);g.DrawRectangle(&border,stamp);
+        auto state=g.Save();
+        PointF origin(0,0);g.TransformPoints(CoordinateSpaceDevice,CoordinateSpaceWorld,&origin,1);
+        g.ResetTransform();g.TranslateTransform(roundf(origin.X),roundf(origin.Y));
+        Rect placed=deviceStamp();
+        blit(g,preview,sheet,{px(page.X),px(page.Y),px(page.Width),px(page.Height)});
+        blit(g,sig,inkCache,placed);
+        Pen border(tint,viewDpi/96.f);g.DrawRectangle(&border,placed);
+        g.Restore(state);
         if(doc&&doc->count()>1){
             toolChip(*this,g,1,80,{16,H-50,34,34},false,3,false,true);
             text(g,to_wstring(spot.page+1)+L" / "+to_wstring(doc->count()),{50,H-50,94,34},13,ink,false,true);
@@ -237,7 +337,8 @@ struct Placement:ToolView{
         if(id==5){ok=true;close();return;}
         if(doc&&(id==1||id==2)){
             int next=clamp(spot.page+(id==1?-1:1),0,doc->count()-1);
-            preview=doc->render(next,1400);spot.page=next;
+            auto rendered=doc->render(next,1400);if(!rendered)return;
+            preview=rendered;sheet.reset();spot.page=next;
         }
         if(id==3||id==4)spot.width*=id==3?.85:1/.85;
         position();repaint();
@@ -249,18 +350,21 @@ struct Placement:ToolView{
             if(steps&&!moving){spot.width*=pow(.85,-clamp(steps,-12,12));position();repaint();}
             return 0;
         }
+        auto finger=precise(pt);
+        int x=int(lround(finger.X*viewDpi/96)),y=int(lround(finger.Y*viewDpi/96));
         if(m==WM_LBUTTONDOWN&&page.Contains(pt)){
             moving=true;SetCapture(h);hideTip();
-            if(stamp.Contains(pt)){grab={pt.X-stamp.X,pt.Y-stamp.Y};return 0;}
-            grab={stamp.Width/2,stamp.Height/2};
+            auto bounds=deviceStamp();
+            if(bounds.Contains(x,y)){grab={x-bounds.X,y-bounds.Y};return 0;}
+            grab={bounds.Width/2,bounds.Height/2};
         }
         if(moving&&(m==WM_MOUSEMOVE||m==WM_LBUTTONDOWN||m==WM_LBUTTONUP)){
-            Rect old=stamp;
-            spot.x=double(pt.X-page.X-grab.X)/page.Width;
-            spot.y=double(pt.Y-page.Y-grab.Y)/page.Height;
+            Rect old=stamp,prior=deviceStamp();
+            spot.x=((x-grab.X)*96./viewDpi-page.X)/page.Width;
+            spot.y=((y-grab.Y)*96./viewDpi-page.Y)/page.Height;
             position();
             if(m!=WM_LBUTTONUP){
-                if(stamp.X!=old.X||stamp.Y!=old.Y){
+                if(!prior.Equals(deviceStamp())){
                     RECT r{px(min(old.X,stamp.X)-3),px(header+min(old.Y,stamp.Y)-3),
                            px(max(old.GetRight(),stamp.GetRight())+3),px(header+max(old.GetBottom(),stamp.GetBottom())+3)};
                     dirty=true;InvalidateRect(h,&r,FALSE);

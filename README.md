@@ -83,7 +83,7 @@ Select an area in **Capture**, then use the toolbar to mark up the screenshot.
 
 ![Capture selection with a circle and an arrow pointing to the sun](assets/screenshots/capture.png)
 
-In **Customize home ring**, select a slot to change its tool.
+In **Settings > Rings**, choose **Main** or **Tools** and select a slot to change its tool.
 
 ![Home ring editor with the Notes slot selected](assets/screenshots/home-editor.png)
 
