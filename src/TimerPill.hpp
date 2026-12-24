@@ -224,7 +224,10 @@ struct Pill {
     static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
         auto a=(Pill*)GetWindowLongPtrW(h,GWLP_USERDATA);
         if(!a)return DefWindowProcW(h,msg,w,l);
-        POINT pt;GetCursorPos(&pt);
+        POINT pt{};
+        if((msg==WM_TIMER&&w==4)||msg==WM_CAPTURECHANGED||msg==WM_LBUTTONDOWN||
+           msg==WM_LBUTTONUP||msg==WM_RBUTTONUP||(msg==WM_MOUSEMOVE&&a->down))
+            GetCursorPos(&pt);
         switch(msg){
         case WM_TIMER:
             if(w==3){

@@ -27,6 +27,7 @@ struct Query {
     enum Scope{All,Apps,FilesOnly} scope=All;
     wstring text;
     Intent intent;
+    bool multipleWords=false;
     explicit Query(wstring s):text(lower(std::move(s))){
         for(auto prefix:{L"app:",L"apps:",L"file:",L"files:"}){
             if(text.rfind(prefix,0)==0){
@@ -42,14 +43,15 @@ struct Query {
             if(intent.active){scope=FilesOnly;text=std::move(parsed);}
             else intent={};
         }
+        multipleWords=text.find(L' ')!=text.npos;
     }
-    bool accepts(const wstring& folded,const wstring& parent,DWORD created,DWORD modified,
+    bool accepts(std::wstring_view folded,const wstring& parent,DWORD created,DWORD modified,
                  unsigned long long size,int& rank,unsigned long long& order)const{
         auto& f=intent;
         if(!f.matchesTime(created,modified,size)||!f.matchesType(folded))return false;
         if(!text.empty()&&score(folded)<0)return false;
         if(f.drive&&(parent.empty()||towupper(parent[0])!=f.drive))return false;
-        auto has=[](const wstring& s,const wchar_t* token){return s.find(token)!=s.npos;};
+        auto has=[](std::wstring_view s,const wchar_t* token){return s.find(token)!=s.npos;};
         auto dir=f.downloads||f.screen||f.recording?lower(parent):wstring{};
         if(f.downloads&&!has(dir,L"download"))return false;
         if(f.screen&&!has(folded,L"screenshot")&&!has(folded,L"screen shot")&&!has(dir,L"screenshot")&&
@@ -58,7 +60,7 @@ struct Query {
         DWORD stamp=f.edited?modified:f.recording||f.screen||f.downloads?created:std::max(created,modified);
         order=f.large?size:stamp;
         if(f.recording){
-            auto obs=[](const wstring& s){
+            auto obs=[](std::wstring_view s){
                 for(auto pos=s.find(L"obs");pos!=s.npos;pos=s.find(L"obs",pos+3))
                     if((!pos||!iswalnum(s[pos-1]))&&(pos+3==s.size()||!iswalnum(s[pos+3])))return true;
                 return false;
@@ -77,12 +79,11 @@ struct Query {
     }
     int score(std::wstring_view label)const{
         if(text.empty())return -1;
-        if(label==text)return 1;
         size_t at=label.find(text);
-        if(at==0)return 9;
+        if(at==0)return label.size()==text.size()?1:9;
         if(at!=label.npos)return label[at-1]==' '?13:19;
+        if(!multipleWords)return -1;
         auto parts=std::wstring_view(text);
-        if(parts.find(' ')==parts.npos)return -1;
         while(!parts.empty()){
             auto split=parts.find(' ');
             if(label.find(parts.substr(0,split))==label.npos)return -1;
@@ -173,12 +174,13 @@ static bool open(const Target& t,bool reveal){
 
 // Store names and directory references only. No content reads or persistent filesystem database.
 struct Catalog {
-    struct File {unsigned parent,start;unsigned short size;bool directory;};
+    struct File {unsigned parent,start;unsigned short size;bool directory,original;};
     std::vector<wstring> folders;
     std::vector<File> entries;
     struct Info {DWORD created,modified;unsigned long long size;};
     std::vector<Info> meta;
-    std::vector<wchar_t> names,folded;
+    std::vector<wchar_t> names;
+    size_t characters=0;
     std::vector<HANDLE> changes;
     ULONGLONG built=0;
     bool limited=false;
@@ -189,13 +191,16 @@ struct Catalog {
         return false;
     }
     void add(unsigned parent,const wstring& name,bool dir){
-        entries.push_back({parent,unsigned(names.size()),(unsigned short)name.size(),dir});
-        names.insert(names.end(),name.begin(),name.end());
-        auto f=lower(name);folded.insert(folded.end(),f.begin(),f.end());
+        auto f=lower(name);
+        // Store the display spelling immediately after the search key only if different.
+        entries.push_back({parent,unsigned(names.size()),(unsigned short)name.size(),dir,f!=name});
+        names.insert(names.end(),f.begin(),f.end());
+        if(entries.back().original)names.insert(names.end(),name.begin(),name.end());
+        characters+=name.size();
     }
     void build(const std::atomic<bool>& stop){
         for(auto h:changes)FindCloseChangeNotification(h);
-        changes.clear();folders.clear();entries.clear();meta.clear();names.clear();folded.clear();limited=false;built=0;
+        changes.clear();folders.clear();entries.clear();meta.clear();names.clear();characters=0;limited=false;built=0;
         for(auto id:{&FOLDERID_Desktop,&FOLDERID_Downloads,&FOLDERID_Documents,&FOLDERID_Pictures,&FOLDERID_Music,&FOLDERID_Videos}){
             PWSTR path=nullptr;
             if(FAILED(SHGetKnownFolderPath(*id,KF_FLAG_DONT_VERIFY,nullptr,&path)))continue;
@@ -215,7 +220,7 @@ struct Catalog {
             if(h==INVALID_HANDLE_VALUE)continue;
             do{
                 if(stop)break;
-                if(entries.size()>=65536||names.size()>=2096800||folders.size()>=12288){limited=true;break;}
+                if(entries.size()>=65536||characters>=2096800||folders.size()>=12288){limited=true;break;}
                 auto attr=data.dwFileAttributes;
                 if(attr&(FILE_ATTRIBUTE_SYSTEM|FILE_ATTRIBUTE_HIDDEN)||data.cFileName[0]=='.')continue;
                 bool folder=(attr&FILE_ATTRIBUTE_DIRECTORY)!=0;
@@ -242,21 +247,29 @@ struct Catalog {
         for(size_t i=0;i<entries.size();i++){
             auto e=entries[i];
             if(seq!=token)break;
-            auto start=names.data()+e.start;
+            std::wstring_view key(names.data()+e.start,e.size);
+            int rank;
+            unsigned long long order=0;
             if(q.intent.active){
                 if(e.directory||i>=meta.size())continue;
-                int rank;unsigned long long order;
                 auto m=meta[i];
-                if(!q.accepts(wstring(folded.data()+e.start,e.size),folders[e.parent],m.created,m.modified,m.size,rank,order))continue;
-                wstring title(start,e.size);
-                insert(found,{{Document,title,folders[e.parent]+L"\\"+title,{}},rank,order});
-                continue;
+                if(!q.accepts(key,folders[e.parent],m.created,m.modified,m.size,rank,order))continue;
+            }else{
+                rank=q.score(key);if(rank<0)continue;
+                if(rank>1)rank+=3;
             }
-            int score=q.score({folded.data()+e.start,e.size});if(score<0)continue;
-            if(score>1)score+=3;
-            if(found.size()==12&&score>found.back().rank)continue;
-            wstring title(start,e.size);
-            insert(found,{{e.directory?Folder:Document,title,folders[e.parent]+L"\\"+title,{}},score});
+            std::wstring_view title(key.data()+(e.original?e.size:0),e.size);
+            // Reject noncompetitive hits before allocating a path. Keep exact
+            // title ties for the location and path tie-breakers in better().
+            if(found.size()==12){
+                const auto& last=found.back();
+                const auto& tail=last.target.title;
+                if(rank!=last.rank){if(rank>last.rank)continue;}
+                else if(order!=last.order){if(order<last.order)continue;}
+                else if(title.size()!=tail.size()?title.size()>tail.size():title>tail)continue;
+            }
+            auto path=folders[e.parent]+L"\\";path.append(title);
+            insert(found,{{e.directory?Folder:Document,wstring(title),std::move(path),{}},rank,order});
         }
         return found;
     }

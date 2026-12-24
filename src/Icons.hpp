@@ -1,6 +1,7 @@
 // Custom vector icons in a 24-unit coordinate system.
 static constexpr char captureOutline[]="M3 8V5Q3 3 5 3H8 M16 3H19Q21 3 21 5V8 M3 16V19Q3 21 5 21H8 M16 21H19Q21 21 21 19V16 M17 12A5 5 0 1 1 7 12A5 5 0 1 1 17 12Z";
 static const char* outline(const std::wstring& k){
+    if(k==L"Fox")return "M4 10Q2 6 3 3Q7 4 9 7Q12 6 15 7Q17 4 21 3Q22 6 20 10L22 15Q17 16 14 20Q12 22 10 20Q7 16 2 15ZM7 13L9 14M17 13L15 14M11 18H13";
     if(k==L"Settings")return "M3 6H6 M11 6H21 M3 17H13 M18 17H21 M11 6A2.5 2.5 0 1 1 6 6A2.5 2.5 0 1 1 11 6 M18 17A2.5 2.5 0 1 1 13 17A2.5 2.5 0 1 1 18 17";
     if(k==L"Bell")return "M5 10Q5 4 12 4Q19 4 19 10V13L21 17H3L5 13Z M10 20Q12 22 14 20 M12 2V4";
     if(k==L"WebSave")return "M5 21V5Q5 3 7 3H17Q19 3 19 5V21L12 16Z M9 9H15 M12 6V12";

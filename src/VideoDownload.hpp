@@ -164,6 +164,7 @@ struct Options:ToolView{
         return View::message(m,w,l);
     }
 };
+static HWND tray=nullptr;
 static void start(Str link){
     downloader();
     Options options;
@@ -175,9 +176,16 @@ static void start(Str link){
     Temp work(options.folder);Transfer task;Path saved;
     task.run(audio(options.format)?L"Downloading audio":L"Downloading video",[&]{
         auto file=fetch(options.url,work.root,options.quality==1?1080:options.quality==2?720:0,task,options.format);
-        task.check();saved=available(options.folder/file.filename());
-        require(MoveFileW(file.c_str(),saved.c_str()),L"Choose a writable folder with a shorter path.");
+        task.check();auto destination=available(options.folder/file.filename());
+        require(MoveFileW(file.c_str(),destination.c_str()),L"Choose a writable folder with a shorter path.");
+        saved=destination;
     });
-    if(!saved.empty())revealFile(saved);
+    if(!saved.empty()){
+        COPYDATASTRUCT packet{0x4B464F58,DWORD(saved.native().size()*2),(void*)saved.c_str()};
+        DWORD_PTR accepted=0;
+        if(tray&&History::receiver)SendMessageTimeoutW(tray,WM_COPYDATA,(WPARAM)History::receiver,(LPARAM)&packet,SMTO_ABORTIFHUNG,250,&accepted);
+        if(tray)PostMessageW(tray,Protocol::DownloadFinished,0,0);
+        revealFile(saved);
+    }
 }
 }

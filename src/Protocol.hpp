@@ -9,7 +9,8 @@ enum Message : UINT {Tray=WM_APP+1, Ready, Request, State, Control,
     CaptureAction=WM_APP+77, TimerUpdate=WM_APP+81, MediaUpdate=WM_APP+109,
     MediaPulse=WM_APP+110, RecordingUpdate=WM_APP+141, PeekWheel=WM_APP+143,
 
-    RefreshTheme=WM_APP+98, NotesClosed=WM_APP+124, ImportNote, MusicSettings=WM_APP+144, ScrubReady=WM_APP+145};
+    RefreshTheme=WM_APP+98, NotesClosed=WM_APP+124, ImportNote, MusicSettings=WM_APP+144, ScrubReady=WM_APP+145,
+    DownloadFinished=WM_APP+180,CompressionState};
 enum Command : int {Ring=1,Shelf=2,Look=3,Drag=4,Browse=5,Tools=6,Quit=7,Pause=8,Timer=9,Awake=10,
     Dispatch=11,Capture=12,Picker=13,LiveInk=14,Convert=15,History=16,ClearHistory=17,Clipboard=18,
     Ruler=19,Smart=20,CleanLinks=23,Compress=24,Packs=25,Translate=26,

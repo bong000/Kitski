@@ -219,6 +219,7 @@ static void toolChip(View& view,Graphics& g,int action,int id,Rect r,bool active
         }
         case 98:g.DrawEllipse(&pen,-8,-8,16,16);line(0,-4,0,4);line(-4,0,4,0);break;
         case 87:softGlyph(g,pen,{{-8,0},{-2,6},{8,-6}});break;
+        case 160:softGlyph(g,pen,{{2,-10},{-7,1},{0,1},{-2,10},{8,-2},{1,-2}},true,1.2f);break;
         case 86:line(-6,0,6,0);line(0,-6,0,6);break;
         case 150:{
             g.DrawArc(&pen,-8,-8,16,16,22,316);
@@ -375,10 +376,10 @@ struct ToolView:View{
     }
 };
 struct Prompt:ToolView{
-    bool multiline=false;
+    bool multiline=false,snippet=false;
     HFONT editFont=nullptr;
     ~Prompt(){if(edit&&IsWindow(edit))DestroyWindow(edit);if(editFont)DeleteObject(editFont);}
-    Str toolName(int id)override{return id==1?L"Cancel (Esc)":multiline?L"Save to Notes (Ctrl+Enter)":L"Apply (Enter)";}
+    Str toolName(int id)override{return id==1?L"Cancel (Esc)":snippet?L"Apply (Ctrl+Enter)":multiline?L"Save to Notes (Ctrl+Enter)":L"Apply (Enter)";}
     Color field()const{return Color(0xff000000u|look.surfaceRGB(light));}
     LRESULT message(UINT m,WPARAM w,LPARAM l)override{
         if(m==WM_CTLCOLOREDIT){
@@ -442,7 +443,12 @@ struct DesktopView:ToolView{
     }
     void background(Graphics& g){
         Rect r;g.GetVisibleClipBounds(&r);
+        auto state=g.Save();
+        g.SetCompositingMode(CompositingModeSourceCopy);
+        g.SetInterpolationMode(InterpolationModeNearestNeighbor);
+        g.SetPixelOffsetMode(PixelOffsetModeHalf);
         g.DrawImage(desktop.get(),r,r.X,r.Y,r.Width,r.Height,UnitPixel);
+        g.Restore(state);
     }
     LRESULT paintDesktop(){
         alignas(RGNDATA) BYTE data[sizeof(RGNDATAHEADER)+sizeof(RECT)*24];

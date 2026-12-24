@@ -85,7 +85,7 @@ static void opens(int style,string name,int count){
     frosted=!paint.opaque&&glass.resize(paint.side-2*MulDiv(paint.side,9,360));
     if(style!=Appearance::Liquid)paint.prepare();
     pristine=false;prime(false);
-    vector<double> submit,sync,settle,gaps,firstGap;
+    vector<double> submit,sync,settle,gaps,firstGap,draw,closeGaps;
     for(int i=0;i<=count;i++){
         pump(quick?45:112);
         auto t=nowMs();openRingAt(TOOLS,{},host,center);auto first=nowMs();
@@ -100,7 +100,10 @@ static void opens(int style,string name,int count){
         while(queuedFrame){
             pump();
             if(nowMs()-t>4000)throw 4;
-            if(queuedFrame&&frameCount==observed&&WaitForSingleObject(frameTimer,2)==WAIT_OBJECT_0)animate();
+            if(queuedFrame&&frameCount==observed&&WaitForSingleObject(frameTimer,2)==WAIT_OBJECT_0){
+                auto before=nowMs();animate();
+                if(i)draw.push_back(nowMs()-before);
+            }
             if(frameCount!=observed){
                 auto current=nowMs();if(i)(initial?firstGap:gaps).push_back(current-last);
                 initial=false;observed=frameCount;last=current;
@@ -108,11 +111,31 @@ static void opens(int style,string name,int count){
         }
         if(!visible||reveal!=1)throw 4;
         if(i){submit.push_back(first-t);sync.push_back(synced-t);settle.push_back(nowMs()-t);}
-        pump(quick?20:55);dismiss();prime(false);
+        pump(quick?20:55);
+        // Measure exits separately at the end to keep consecutive opens comparable.
+        if(i<count){dismiss();prime(false);continue;}
+        double closedAt=nowMs();
+        last=closedAt;
+        if(paint.motion)departing=closedAt;
+        dismiss();
+        while(departing){
+            pump();
+            if(nowMs()-closedAt>2000)throw 4;
+            if(departing&&queuedFrame&&WaitForSingleObject(frameTimer,2)==WAIT_OBJECT_0){
+                animate();
+                double tick=nowMs();
+                if(i)closeGaps.push_back(tick-last);
+                last=tick;
+            }
+        }
+        if(queuedFrame||IsWindowVisible(ring))throw 4;
+        prime(false);
     }
     stats(name+" submit",submit);
     stats(name+" sync",sync);
+    stats(name+" frame work",draw);
     stats(name+" settle",settle);stats(name+" first interval",firstGap);stats(name+" animation gap",gaps);
+    if(!closeGaps.empty())stats(name+" close gap",closeGaps);
 }
 template<class Fn> static void measure(string label,Fn work){
     vector<double> values;

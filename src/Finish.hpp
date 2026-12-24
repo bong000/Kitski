@@ -104,14 +104,24 @@ void prepare(const DWORD* source=nullptr,float tilt=.54f,bool gridOnly=false,boo
                 float guard=std::clamp(1-(light?.52f:.45f)/l,0.f,.64f);
                 alpha+=guard*(1-alpha);
             }
-        }else if(look.adaptive)alpha=std::max(alpha,.6f);
-        if(gridOnly)return;
-        if(motion&&!glint){
-            D2D1_GRADIENT_STOP stops[]={{0,ColorF(0xffffff,.95f)},{.35f,ColorF(0xffffff,.5f)},{1,ColorF(0xffffff,0.f)}};
-            ComPtr<ID2D1GradientStopCollection> ramp;
-            if(SUCCEEDED(rt->CreateGradientStopCollection(stops,3,&ramp)))
-                rt->CreateRadialGradientBrush(RadialGradientBrushProperties(Point2F(),Point2F(),62,62),ramp.Get(),&glint);
+        }else{
+            filtered.clear();
+            if(look.adaptive)alpha=std::max(alpha,.6f);
         }
+        if(gridOnly)return;
+    }
+    shade(tilt,live);
+}
+void shade(float tilt,bool live=false){
+    if(opaque||finish)return;
+    bool lens=look.style==Appearance::Liquid;
+    bool grain=look.style==Appearance::Acrylic||look.style==Appearance::Frost;
+    if(!lens&&!grain)return;
+    if(lens&&motion&&!glint){
+        D2D1_GRADIENT_STOP stops[]={{0,ColorF(0xffffff,.95f)},{.35f,ColorF(0xffffff,.5f)},{1,ColorF(0xffffff,0.f)}};
+        ComPtr<ID2D1GradientStopCollection> ramp;
+        if(SUCCEEDED(rt->CreateGradientStopCollection(stops,3,&ramp)))
+            rt->CreateRadialGradientBrush(RadialGradientBrushProperties(Point2F(),Point2F(),62,62),ramp.Get(),&glint);
     }
     std::vector<DWORD> pixels(360*360);
     unsigned seed=763;
@@ -139,7 +149,7 @@ void prepare(const DWORD* source=nullptr,float tilt=.54f,bool gridOnly=false,boo
             // over or repeat. No inner radius where the material switches on.
             float s=rr/(171.5f*171.5f);
             float slope=-(dx*tilt+dy*up)/171.5f;
-            if(source){
+            if(!filtered.empty()){
                 float scale=(.926f-.055f*s-.065f*s*s*s)*.25f;
                 float u=44.5f+dx*scale,v=44.5f+dy*scale;
                 int ix=int(u),iy=int(v);
@@ -204,7 +214,9 @@ void refract(POINT at,float tilt,bool gridOnly=false,bool live=false){
     HBITMAP sample=CreateDIBSection(temp,&info,DIB_RGB_COLORS,&src,nullptr,0);
     if(sample&&temp&&screen){
         auto old=SelectObject(temp,sample);
-        bool ok=StretchBlt(temp,0,0,360,360,screen,at.x,at.y,side,rows,SRCCOPY);
+        bool ok=side==360&&rows==360
+            ?BitBlt(temp,0,0,360,360,screen,at.x,at.y,SRCCOPY)
+            :StretchBlt(temp,0,0,360,360,screen,at.x,at.y,side,rows,SRCCOPY);
         GdiFlush();prepare(ok?(DWORD*)src:nullptr,tilt,gridOnly,live);
         SelectObject(temp,old);
     }else prepare();

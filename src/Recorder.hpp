@@ -4,6 +4,8 @@
 #include <audioclient.h>
 #include <ks.h>
 #include <ksmedia.h>
+#include "DesktopFrames.hpp"
+#include "VideoEncoders.hpp"
 namespace Record {
 static double seconds(){
     LARGE_INTEGER q;QueryPerformanceCounter(&q);
@@ -86,7 +88,7 @@ struct Encoder {
     static constexpr int warmFrames=6;
     void open(Path dest,int w,int h,int fps,void* blank){
         ZeroMemory(blank,size_t(w)*h*4);
-        for(Str codec:{L"h264_nvenc",L"h264_qsv",L"h264_amf",L"libx264"}){
+        for(Str codec:h264Encoders()){
             launch(dest,w,h,fps,codec);
             bool primed=true;
             for(int i=0;i<warmFrames;i++){
@@ -136,6 +138,11 @@ struct Encoder {
     ~Encoder(){finish();}
 };
 struct Surface {
+    std::unique_ptr<DesktopFrames> desktop;
+    void accelerate(Rect r){
+        auto candidate=std::make_unique<DesktopFrames>();
+        if(candidate->open(r.X,r.Y,r.Width,r.Height))desktop=std::move(candidate);
+    }
     HDC src=nullptr,dc=nullptr;
     HBITMAP bitmap=nullptr;HGDIOBJ old=nullptr;void* pixels=nullptr;
     void init(int w,int h,bool test){
@@ -151,7 +158,12 @@ struct Surface {
             RECT box{0,0,r.Width,r.Height};FillRect(dc,&box,(HBRUSH)GetStockObject(BLACK_BRUSH));
             int x=(frame*5)%(r.Width-30);box={x,20,x+30,70};FillRect(dc,&box,(HBRUSH)GetStockObject(WHITE_BRUSH));
         }else{
-            require(BitBlt(dc,0,0,r.Width,r.Height,src,r.X,r.Y,SRCCOPY|CAPTUREBLT),L"Screen capture interrupted.");
+            if(desktop){
+                bool changed=false;
+                if(!desktop->read(pixels,changed))desktop.reset();
+                else if(!changed||!desktop->pointer)return;
+            }
+            if(!desktop)require(BitBlt(dc,0,0,r.Width,r.Height,src,r.X,r.Y,SRCCOPY|CAPTUREBLT),L"Screen capture interrupted.");
             CURSORINFO c{sizeof c};ICONINFO icon{};
             if(GetCursorInfo(&c)&&(c.flags&CURSOR_SHOWING)&&GetIconInfo(c.hCursor,&icon)){
                 DrawIconEx(dc,c.ptScreenPos.x-r.X-icon.xHotspot,c.ptScreenPos.y-r.Y-icon.yHotspot,c.hCursor,0,0,0,nullptr,DI_NORMAL);
@@ -172,6 +184,7 @@ static void mix(Path video,Path result,Sound& mic,Sound& system,double duration)
     require(!run(L"ffmpeg",args),L"Unable to combine audio and video.");
 }
 struct Session {
+    bool transient=false;
     atomic<bool> stop{false},paused{false},ready{false},done{false};
     atomic<int> frames{0};
     int fps=30,captured=0;Rect area;bool microphone=false,system=false;
@@ -198,6 +211,7 @@ struct Session {
         Surface dib;dib.init(w,h,test);
         Encoder encoder;encoder.open(raw,w,h,fps,dib.pixels);
         if(stop)return;
+        if(!test&&fps>=60)dib.accelerate(area);
         Sound input,output;
         if(!test&&microphone)input.open(temp.root/L"mic.raw",false);
         if(!test&&system)output.open(temp.root/L"output.raw",true);
@@ -228,6 +242,7 @@ struct Session {
             if(captured==1)try{makePoster(dib.pixels,w,h);}catch(...){/* Playback still works without a poster. */}
             if(test&&frames>=fps)break;
         }
+        dib.desktop.reset(); // Release the display before audio mixing and export.
         double duration=double(frames)/fps;
         input.finish(duration);output.finish(duration);
         require(encoder.finish()&&frames>0,L"No video was recorded.");
@@ -248,7 +263,7 @@ struct Session {
             throw;
         }
         fs::copy_file(temp.root/L"out.mp4",dest);result=dest;
-        if(!test)FileActivity::remember(FileActivity::Recorded,dest.wstring());
+        if(!test&&!transient)FileActivity::remember(FileActivity::Recorded,dest.wstring());
     }
     void launch(Path dest,bool test=false){
         worker=thread([this,dest,test]{

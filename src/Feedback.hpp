@@ -24,7 +24,7 @@ static std::wstring draft(bool results,const std::wstring& source,const std::wst
     std::wstring title=results?L"[Benchmark] "+source:L"[Bug] "+source+L": ";
     auto body=results?summary+L"\n\n## Test conditions\n":
         L"## What happened?\n\n## Steps to reproduce\n1. \n\n## Expected result\n\n## Environment\n"+source+L"\n"+environment()+L"\n"+summary;
-    return L"https://github.com/bong000/Oryn/issues/new?title="+encode(title)+L"&body="+encode(body);
+    return L"https://github.com/bong000/Kitski/issues/new?title="+encode(title)+L"&body="+encode(body);
 }
 static bool open(HWND owner,bool results,const std::wstring& source,const std::wstring& summary=L""){
     auto url=draft(results,source,summary);

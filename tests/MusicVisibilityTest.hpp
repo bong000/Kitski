@@ -19,6 +19,20 @@ static int visibilityTest(HINSTANCE inst){
     SetWindowLongPtrW(hwnd,GWLP_USERDATA,(LONG_PTR)a);
     if(!a->p.init())return 62;
     a->p.motion=true;a->autoHide=true;a->locate(pt);a->album();
+    // Keep unrelated fullscreen apps (including the lock screen) out of the fixture.
+    a->testVideo=video;
+    a->watchFullscreen(true);
+    if(Player::watching!=a)return 79;
+    a->watchFullscreen(false);
+    if(Player::watching||a->geometryHook||a->focusHook||a->visibilityPending)return 80;
+    a->watchFullscreen(true);
+    SetWindowPos(video,HWND_TOPMOST,0,0,0,0,SWP_SHOWWINDOW|SWP_NOACTIVATE|SWP_NOMOVE|SWP_NOSIZE);
+    if(a->focusHook){
+        Player::windowChanged(a->focusHook,EVENT_SYSTEM_FOREGROUND,video,0,0,0,0);
+        if(!a->visibilityPending)return 82;
+        SendMessageW(hwnd,WM_TIMER,10,0);
+        if(a->visibilityPending)return 83;
+    }
     ShowWindow(video,SW_SHOWNOACTIVATE);
     if(Player::covers(video,hwnd,r))return 63;
     a->switchTo(Tab,false);
@@ -57,6 +71,7 @@ static int visibilityTest(HINSTANCE inst){
     if(a->mode!=Card||a->track.title!=L"Fourth")return 78;
     log<<"Song preview off, on and manual card updates passed\n";
     DestroyWindow(video);DestroyWindow(hwnd);
+    if(Player::watching)return 81;
     log<<"Pinned state, reduced motion, listening view and opt-out passed\n";
     return 0;
 }

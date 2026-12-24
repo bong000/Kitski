@@ -52,9 +52,43 @@ Kitski checks GitHub once a day and sends a silent Windows notification for each
 | Appearance | Ring material, accent color, transparency and contrast. |
 | Home ring | Choose and reorder your eight tools. |
 | Shortcuts | Select a key combination to change it, or use the switch to enable it. |
-| Features | Manage clipboard history, Music, Notes, alert sounds and Peek. |
+| Features | Manage clipboard history, Music, Notes, alert sounds, Peek, search and the desktop fox. |
 | Languages | Add recognition models, language pairs, media tools and offline transcription. |
 | About | Find updates, benchmarks, the manual, source code and the issue tracker. |
+
+## Show the desktop fox
+
+Search for `fox` in the ring or open **Settings > Features > Companion**.
+Turn on **Desktop fox**. Hover over a color to preview a theme and click to apply it.
+Click the fox to open your home ring.
+Drag the fox to reposition it. Kitski remembers the spot on that display.
+
+Drop files onto the fox and drag the paper from its mouth into a folder or another app
+to copy them. Click the paper to see file actions. Right-click the fox and select
+**Release files** to clear the selection. The fox holds up to 256 file paths in
+memory until you copy them, release them, hide the companion or quit Kitski.
+Hold **Ctrl** while dropping files to go straight to file actions, or turn off
+**Hold dropped files** to make that the default.
+
+Right-click the fox to start a walk, stretch or tail chase. To try **Perch on
+window**, leave space above the active window and move it while the fox sits on top.
+Turn on **Movement > Wander**
+for occasional walks across displays.
+
+Rest the pointer near the fox's nose for a paw tap. Move it back and forth
+nearby to invite a pounce. Pet the fox a few times in a row to see a heart.
+
+Right-click the fox and select **Companion settings** to change its personality
+or how often it animates while idle. **Adaptive** adjusts the fox's energy and
+curiosity as it rests, plays and gets attention. Kitski saves four scores locally
+so the fox remembers them after a restart. Use **Pointer**, **Movement** and
+**Reactions** to turn individual behaviors on or off. The fox hides
+when you use a full-screen app on its display.
+
+Drag a web link onto the fox to save it to Shelf. Right-click to open
+Shelf, launch Workflows, or turn on a stretch reminder every 45 minutes.
+After a media download, click the envelope to show the file in Explorer.
+You can also right-click and choose **Show last download**.
 
 ## Add or remove components
 

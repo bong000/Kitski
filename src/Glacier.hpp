@@ -17,51 +17,49 @@ namespace Glacier {
             return fox.get();
         }
     };
-    static void symbol(Mark& mark,Graphics& g,int W,float size,float y,float t,float awake=0){
+    // Three 256-unit layers from the logo, hinged at the shoulder and ear.
+    static void symbol(Mark& mark,Graphics& g,int W,float size,float y,float t,
+                       float curl=0,float nod=0,float flick=0){
         auto fox=mark.get();
         if(!fox)return;
         auto state=g.Save();
-        float side=size*(.85f+.15f*t);
+        float side=size*(.91f+.09f*t);
         g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
         g.SetPixelOffsetMode(PixelOffsetModeHalf);
-        g.DrawImage(fox,RectF((W-side)/2,y-side/2,side,side));
-        if(awake>0){
-            // Extend the tapered eyelid into a brief blink as the cursor settles.
-            g.TranslateTransform((W-side)*.5f,y-side*.5f);
-            g.ScaleTransform(side/256,side/256);
-            GraphicsPath eye;
-            eye.AddBezier(152.f,98.f,161.f,106-17*awake,171.f,110-20*awake,182.f,105.f);
-            eye.AddBezier(182.f,105.f,177.f,118.f,159.f,115.f,152.f,98.f);
-            SolidBrush brush(bg);g.FillPath(&brush,&eye);
-        }
+        g.TranslateTransform((W-side)*.5f,y-side*.5f);
+        g.ScaleTransform(side/256,side/256);
+        auto pivot=[&](float x,float y,float angle){
+            g.TranslateTransform(x,y);
+            g.RotateTransform(angle);
+            g.TranslateTransform(-x,-y);
+        };
+        auto layer=[&](int index){
+            g.DrawImage(fox,RectF(0,0,256,256),index*256.f,0.f,256.f,256.f,UnitPixel);
+        };
+        auto body=g.Save();
+        pivot(112,64,curl);
+        layer(0);
+        g.Restore(body);
+        pivot(106,70,nod);
+        auto ear=g.Save();
+        pivot(155,48,flick);
+        layer(1);
+        g.Restore(ear);
+        layer(2);
         g.Restore(state);
     }
-    static float entranceMark(Mark& mark,Graphics& g,int W,bool light,bool motion,float entrance){
-        float t=1-powf(1-min(1.f,entrance*1.55f),3);
-        const int mid=W/2;
-        // The fox's tail ends at (225,123) in the 256-unit vector.
-        if(motion&&entrance<1.f){
-            float scale=88.f*(.85f+.15f*t)/256;
-            float x=mid+97*scale,y=125.f-5*scale;
-            for(int i=0;i<2;++i){
-                float delay=.08f+.19f*i;
-                float u=(entrance-delay)/(1.f-delay);
-                if(u<=0||u>=1)continue;
-                float r=103*u*(2-u);
-                int alpha=int((i?92:126)*min(1.f,u*10)*(1-u)*(1-u));
-                if(!alpha||r<2)continue;
-                GraphicsPath pool;
-                pool.AddEllipse(x-r,y-r,2*r,2*r);
-                PathGradientBrush wave(&pool);
-                Color hue=light?Color(255,33,108,195):Color(255,113,202,255);
-                auto tintAt=[&](int a){return Color(BYTE(a),hue.GetR(),hue.GetG(),hue.GetB());};
-                Color colors[]={tintAt(0),tintAt(alpha/6),tintAt(alpha),tintAt(alpha/4),tintAt(0)};
-                REAL stops[]={0,.055f,.095f,.16f,1.f};
-                wave.SetInterpolationColors(colors,stops,5);
-                g.FillPath(&wave,&pool);
-            }
-        }
-        symbol(mark,g,W,88,125,t,motion?max(0.f,1.f-fabsf(entrance-.64f)*4):0);
+    static float entranceMark(Mark& mark,Graphics& g,int W,bool motion,float entrance){
+        float u=motion?std::clamp(entrance,0.f,1.f):1.f;
+        auto ease=[&](float from,float to){
+            float x=std::clamp((u-from)/(to-from),0.f,1.f);
+            return x*x*(3-2*x);
+        };
+        // The tail lifts first. The muzzle follows, then one sleepy ear twitch.
+        float t=1-powf(1-min(1.f,u*2.15f),3);
+        float curl=11*(1-ease(0,.48f))-1.5f*(ease(.25f,.48f)-ease(.48f,.72f));
+        float nod=-11*(1-ease(.12f,.64f))+2*(ease(.43f,.64f)-ease(.64f,.87f));
+        float flick=-14*(ease(.57f,.70f)-ease(.70f,.84f))+4*(ease(.76f,.86f)-ease(.86f,1));
+        symbol(mark,g,W,88,125-5*(1-t),t,curl,nod,flick);
         return t;
     }
 }

@@ -9,7 +9,7 @@ personal information and credentials from logs and screenshots.
 
 ## Check your installation
 
-Use the [latest Windows release](https://github.com/bong000/Oryn/releases/latest).
+Use the [latest Windows release](https://github.com/bong000/Kitski/releases/latest).
 The installer is unsigned. Expand **Verify download** in the release notes
 and compare its SHA-256 value with the output of this PowerShell command
 from the download folder:

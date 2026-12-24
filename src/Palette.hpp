@@ -4,7 +4,9 @@
 #include "LocalSearch.hpp"
 #include "StorageQuery.hpp"
 // The palette shares the ring's Direct2D surface, focus and animation clock.
+#include "ActionCatalog.hpp"
 struct Palette {
+    std::vector<ActionCatalog::Entry> savedActions;
     struct Result {wstring op,title,icon,detail;int rank;};
     std::vector<Result> rows;
     LocalSearch::Results targets;
@@ -31,6 +33,7 @@ struct Palette {
         if(media||type==L"Office"||type==L"PDF")rows.push_back({L"Universal",L"Convert",L"Universal",L"",0});
         rows.push_back({L"Rename",L"Rename",L"Files",L"",0});
         rows.push_back({L"Shelf",L"Add to Shelf",L"Shelf",L"",0});
+        rows.push_back({L"QuickActions",L"Quick actions",L"Universal",L"",0});
         if(t->kind==LocalSearch::Document)rows.push_back({L"Preview",L"Quick Look",L"Preview",L"Space",0});
         rows.push_back({L"Reveal",L"Show in Explorer",L"Reveal",L"Ctrl+Enter",0});
         resizeResults();return true;
@@ -86,16 +89,20 @@ struct Palette {
         }
         return out.empty()?q:out;
     }
-    static int rank(const wstring& q,const wstring& title,const wstring& aliases){
+    struct CommandTerms {
+        wstring title,words,hint,folded;
+    };
+    // Only fixed commands occupy slots. Context and remapped shortcuts can
+    // change between queries, so compare the inputs before reusing a slot.
+    std::vector<CommandTerms> commands;
+    static int rank(const wstring& q,std::wstring_view label,const wstring& all,
+                    const wstring& prefix,const wstring& whole){
         if(q.empty())return 0;
-        auto label=fold(title);
         if(q==label)return 0;
-        if(label.find(q+L" ")==0)return 2;
-        if(label.find(q)==0)return 10;
-        auto all=label+L" "+fold(aliases);
-        if(label.find(L" "+q)!=wstring::npos)return 14;
-        if(all.find(L" "+q+L" ")!=wstring::npos)return 17;
-        if(all.find(L" "+q)!=wstring::npos)return 22;
+        if(label.find(q)==0)return label.size()>q.size()&&label[q.size()]==' '?2:10;
+        if(label.find(prefix)!=wstring::npos)return 14;
+        if(all.find(whole)!=wstring::npos)return 17;
+        if(all.find(prefix)!=wstring::npos)return 22;
         std::wstring_view rest(q),pool(all);
         int cost=25,matched=0,missed=0;
         while(!rest.empty()){
@@ -138,6 +145,11 @@ struct Palette {
         previewArmed=false;historyOff=false;
         rows.clear();selected=0;goal=offset=0;underPointer=-1;
         searching=limited=false;targets.clear();
+        if(auto intent=ActionCatalog::parse(query);!intent.op.empty()){
+            LocalSearch::cancel();answer={};completion.clear();unitOptions.clear();
+            rows.push_back({intent.op,intent.title,L"Universal",intent.op.rfind(L"RecentLimit:",0)==0?L"Videos":files.empty()?L"Choose files":L"Selection",0});
+            resizeResults();return;
+        }
         auto storage=StorageQuery::parse(query);
         if(storage.mode>=0){
             LocalSearch::cancel();answer={};completion.clear();unitOptions.clear();
@@ -207,10 +219,18 @@ struct Palette {
             resizeResults();return false;
         }
         auto q=terms(query);while(!q.empty()&&q.back()==' ')q.pop_back();
-        auto add=[&](wstring op,wstring title,wstring icon,wstring hint,wstring words=L""){
-            int score=rank(q,title,words+L" "+hint);
+        auto prefix=L" "+q,whole=prefix+L" ";
+        size_t slot=0;
+        auto add=[&](std::wstring_view op,std::wstring_view title,std::wstring_view icon,std::wstring_view hint,std::wstring_view words=L""){
+            if(slot==commands.size())commands.emplace_back();
+            auto& c=commands[slot++];
+            if(c.title!=title||c.words!=words||c.hint!=hint){
+                c.title=title;c.words=words;c.hint=hint;
+                c.folded=fold(c.title+L" "+c.words+L" "+c.hint);
+            }
+            int score=rank(q,std::wstring_view(c.folded).substr(0,title.size()),c.folded,prefix,whole);
             if(score>=0&&hint==L"Selection"&&score>=10)score-=5;
-            if(score>=0)rows.push_back({op,title,icon,hint,score});
+            if(score>=0)rows.push_back({wstring(op),c.title,wstring(icon),c.hint,score});
         };
         // One capture result. Explicit recognition queries preselect the smart action.
         auto first=rows.size();
@@ -232,6 +252,7 @@ struct Palette {
         add(L"QuickRecord",L"Quick Record",L"Capture",L"Capture",L"screen record recording video clip screencast microphone");
         add(L"TableCapture",L"Copy table",L"Pages",L"Screen",L"extract spreadsheet excel cells tsv");
         add(L"Settings",L"Settings",L"Settings",L"Kitski",L"preferences options configuration startup components");
+        add(L"Companion",L"Companion",L"Fox",L"Settings",L"desktop fox desktop pet mascot kitski fox settings personality coat size wander boop pounce tail chase perching fox themes window surfing hold dropped files");
         add(L"Storage",L"Storage",L"Storage",L"",L"disk space usage map largest files folders drives storage analyzer");
         add(L"BaseCurrency",L"Base currency",L"Tools",L"Settings",L"settings home money exchange prices");
         add(L"ReadScreen",L"Copy text from screen",L"OCR",L"Capture",L"ocr grab words extract recognize scan read text screenshot image picture copy words");
@@ -327,7 +348,7 @@ struct Palette {
             bool explicitTarget=last==ext||(ext==L"jpg"&&last==L"jpeg")||(ext==L"mp3"&&(q==L"extract audio"||q==L"audio video"||q==L"get audio video"));
             if(!q.empty()&&!matches&&!explicitTarget&&q.find(L"convert")==wstring::npos&&q.find(L"export")==wstring::npos)return;
             wstring label=L"Convert to "+type;
-            int score=rank(q,label,aliases+L" export "+ext);
+            int score=rank(q,fold(label),fold(label+L" "+aliases+L" export "+ext),prefix,whole);
             if(explicitTarget&&(q==last||q.find(L"convert")!=wstring::npos||q.find(L"export")!=wstring::npos||
                 fold(query).find(L" to ")!=wstring::npos||fold(query).find(L" into ")!=wstring::npos||ext==L"mp3"))score=1;
             if(score>=0)rows.push_back({(matches?L"As:":L"Pick:As:")+type,label,L"Universal",matches?L"Selection":L"Choose files",score});
@@ -338,6 +359,20 @@ struct Palette {
         for(auto type:{L"MP4",L"MOV",L"GIF"})format(type,L"Video",L"video");
         for(auto type:{L"MP3",L"WAV",L"M4A"})format(type,L"Video Audio",L"audio");
         format(L"FLAC",L"Audio",L"audio");
+        add(L"Workflows",L"Workflows",L"Tools",L"Actions",L"custom commands snippets quicklinks create workflow recipes");
+        add(L"QuickActions",L"Quick actions",L"Tools",L"Files",L"batch workflow");
+        add(L"WebRecipe",L"Prepare for web",L"Resize",L"Images",L"optimize webp workflow");
+        add(L"PackFiles",L"Create ZIP",L"Files",L"Files",L"archive zip these");
+        add(L"TextTools",L"Text tools",L"Clipboard",L"Clipboard",L"transform paste uppercase lowercase trim sort lines deduplicate extract urls");
+        add(L"QuickGif",L"Quick GIF",L"Capture",L"Capture",L"record screen gif");
+        add(L"Swatches",L"Colour palette",L"Colour",L"Image",L"color palette hex dominant colours");
+        add(L"FindDuplicates",L"Find duplicates",L"Files",L"Files",L"duplicate finder identical files");
+        add(L"DiffText",L"Compare text files",L"Compare",L"Text",L"diff lines");
+        for(auto& entry:savedActions){
+            auto cmd=L"Saved:"+std::to_wstring(entry.id);
+            if(!q.empty()&&terms(entry.name)==q)rows.push_back({cmd,entry.name,L"Tools",L"Saved",0});
+            else add(cmd,entry.name,L"Tools",L"Saved",L"custom command");
+        }
         // A direct tool name beats incidental keywords and fuzzy suggestions.
         if(!q.empty()&&std::any_of(rows.begin(),rows.end(),[](auto& r){return r.rank<=2;}))
             rows.erase(std::remove_if(rows.begin(),rows.end(),[](auto& r){return r.rank>14;}),rows.end());
@@ -373,6 +408,7 @@ struct Palette {
     void reset(){clearLocal();answer={};completion.clear();unitOptions.clear();allSelected=false;active=false;mix=from=0;oldHeight=targetHeight=height=343;query.clear();rows.clear();selected=0;goal=offset=0;underPointer=-1;}
     unsigned example=0;
     void toggle(bool on){
+        if(on&&!active)savedActions=ActionCatalog::list();
         if(on&&!active)example=(example+1)%3;
         active=on;from=mix;start=nowMs();GetCursorPos(&pointer);
         if(on){hot=-1;searchHover=0;std::fill_n(level,8,0.f);}

@@ -110,7 +110,7 @@ struct Pill:ToolView {
         if(m==WM_LBUTTONDOWN&&GET_X_LPARAM(l)<90){SendMessageW(h,WM_NCLBUTTONDOWN,HTCAPTION,0);return 0;}
         track(m,l,w);return View::message(m,w,l);
     }
-    void start(Rect box,bool voice,bool audio,bool fast){
+    void start(Rect box,bool voice,bool audio,bool fast,bool gif=false){
         binary(L"ffmpeg");
         wchar_t videos[MAX_PATH]{};require(SUCCEEDED(SHGetFolderPathW(nullptr,CSIDL_MYVIDEO|CSIDL_FLAG_CREATE,nullptr,0,videos)),L"Videos folder unavailable.");
         auto dir=Path(videos)/L"Oryn";fs::create_directories(dir);
@@ -127,10 +127,13 @@ struct Pill:ToolView {
         auto binding=Keys::read(Keys::get(Protocol::StopRecording));
         if(!(binding&Keys::disabled)&&Keys::bind(h,Protocol::StopRecording,binding))
             stopLabel+=L" ("+Keys::label(binding)+L")";
-        show();DwmFlush();session.launch(available(dir/filename));loop();UnregisterHotKey(h,Protocol::StopRecording);
+        unique_ptr<Temp> work;
+        if(gif){work=make_unique<Temp>();session.transient=true;}
+        show();DwmFlush();session.launch(available((gif?work->root:dir)/filename));loop();UnregisterHotKey(h,Protocol::StopRecording);
         if(!session.done)return;
         session.worker.join();require(session.error.empty(),session.error);
         if(!session.result.empty()){
+            if(gif){ConvertPanel panel;panel.job.outputFolder=dir;panel.start({session.result},L"GIF");return;}
             Review review;review.recorded=true;review.pic=std::move(session.poster);review.start(session.result);
         }
     }
@@ -153,7 +156,7 @@ static int check(){
         require(s.error.empty()&&s.frames>=60,L"Resume failed: "+s.error);
         bar.finish();
         auto checks=home/L"checks";fs::create_directories(checks);
-        writeText(checks/L"record-stats.txt",to_wstring(s.captured)+L" unique frames, "+to_wstring(s.frames)+L" output");
+        writeText(checks/L"record-stats.txt",to_wstring(s.captured)+L" capture samples, "+to_wstring(s.frames)+L" output frames");
         require(CopyFileW(s.result.c_str(),(checks/L"RecordTest.mp4").c_str(),FALSE),L"Test copy failed "+s.result.wstring());
         auto gif=sample.root/L"test.gif",trim=sample.root/L"trim.mp4";
         media(s.result,trim,true,L"Trim",L"0.1,0.6");

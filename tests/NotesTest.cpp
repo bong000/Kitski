@@ -48,7 +48,9 @@ static int exercise(){
     std::ofstream("checks/notes-motion.log",std::ios::app)<<"dirty "<<e.dirty<<" failed "<<e.failed<<" len "<<GetWindowTextLengthW(e.edit)<<" loaded "<<b.pages[0].size()<<"\n";
     check(b.title()==L"Saturday shoot");
     e.command(3);SendMessageW(e.edit,EM_REPLACESEL,TRUE,(LPARAM)L"\u0645\u0631\u062d\u0628\u0627");e.command(4);
-    check(b.load()&&b.pages.size()==2&&b.pages[1]==L"\u0645\u0631\u062d\u0628\u0627"&&b.index==0);
+    // Content must survive immediately. Navigation saves after its 420 ms debounce.
+    check(e.book.index==0&&b.load()&&b.pages.size()==2&&b.pages[1]==L"\u0645\u0631\u062d\u0628\u0627");
+    pumpNotes(520);check(b.load()&&b.index==0&&!e.indexPending);
     check(e.hit(220,54)==21);e.command(21);check(e.book.index==1);
     e.command(3);e.command(3);check(e.book.pages.size()==4&&e.firstTab==1);
     check(e.hit(15,56)==4&&e.hit(311,56)==5);e.command(6);e.command(6);e.command(20);

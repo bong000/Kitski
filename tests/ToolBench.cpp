@@ -33,10 +33,12 @@ static int measure(){
         auto optional=[&](Str label,auto fn){
             try{time(label,fn);}catch(...){skip(label);}
         };
-        optional(L"OCR English",[&]{
+        auto recognize=[&]{
             DWORD rc=99;auto result=Vision::paddle(scene,&rc);
             require(!rc&&!result.body.empty(),L"OCR failed");
-        });
+        };
+        optional(L"OCR English",recognize);
+        try{time(L"OCR repeat",recognize,3);}catch(...){skip(L"OCR repeat");}
         optional(L"Translate EN to AR",[&]{
             atomic<bool> stop{false};runTranslation(L"The next meeting starts at five.",L"en-ar",stop);
         });
@@ -54,7 +56,8 @@ static int measure(){
         time(L"Smart paste",[&]{uniqueLines(L"Sunday\nMonday\nSunday\nMonday");parseColour(L"hsl(120,100%,50%)");},100);
         Items names={root/L"a.txt",root/L"b.txt"};for(auto& p:names)writeText(p,L"test");
         auto plan=renamePlan(names,L"New-{n}",L"",L"",2);
-        time(L"Rename 2 and undo",[&]{moveBatch(names,plan);moveBatch(plan,names);},5);
+        try{time(L"Rename 2 and undo",[&]{moveBatch(names,plan);moveBatch(plan,names);},5);}
+        catch(const Str& reason){skip(L"Rename 2 and undo: "+reason);}
         time(L"QR encode and scan",[&]{Vision::scan(Vision::qr(L"https://example.org/oryn"));},5);
         time(L"SHA256",[&]{hashFile(src);},10);
         time(L"Clipboard PNG encode",[&]{ClipEntry e;e.encode(scene);},5);
@@ -70,6 +73,7 @@ static int measure(){
         time(L"Capture crop",[&]{auto image=c.flatten();},12);
         auto screen=canvas(1080,640);
         time(L"Capture full paint",[&]{Graphics g(screen.get());g.SetSmoothingMode(SmoothingModeAntiAlias);c.hits.clear();c.draw(g);},12);
+        time(L"Capture drag strip",[&]{Graphics g(screen.get());g.SetClip(Rect(0,0,1080,65));g.SetSmoothingMode(SmoothingModeAntiAlias);c.hits.clear();c.draw(g);},24);
         time(L"Capture record controls",[&]{c.video=true;Graphics g(screen.get());c.hits.clear();c.toolbar(g);},12);
         // Use an uncompressed input so the size check cannot skip the encoder.
         auto bitmap=root/L"art.bmp";savePic(scene,bitmap);

@@ -5,6 +5,7 @@
 #undef WinMain
 #include <iostream>
 static void exercise(){
+    ToolTypography typeEngine;
     setup=true;dest=folder(CSIDL_LOCAL_APPDATA)/L"Programs"/L"Oryn";
     require(localEntry(dest,L"docs/manual.md")&&!localEntry(dest,L"../other")&&
         !localEntry(dest,L"dir/../file")&&!localEntry(dest,L"file:stream")&&

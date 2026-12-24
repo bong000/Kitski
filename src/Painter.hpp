@@ -171,6 +171,24 @@ struct Painter {
     void label(const wstring& text,float x,float y,ColorF c,float width=90,float a=1){
         rt->DrawText(text.c_str(),(UINT32)text.size(),font.Get(),RectF(x-width/2,y-11,x+width/2,y+11),color(c,a),D2D1_DRAW_TEXT_OPTIONS_CLIP);
     }
+    // Only cache the eight fixed ring captions, never search results or user text.
+    struct Caption {
+        wstring text;
+        float width=0;
+        ComPtr<IDWriteTextLayout> layout;
+    };
+    std::vector<Caption> captions;
+    void ringLabel(int i,const wstring& text,float x,float y,ColorF c,float width){
+        if(i<0||i>=8){label(text,x,y,c,width);return;}
+        if(captions.empty())captions.resize(8);
+        auto& slot=captions[i];
+        if(!slot.layout||slot.text!=text||slot.width!=width){
+            slot.text=text;slot.width=width;slot.layout.Reset();
+            dw->CreateTextLayout(text.c_str(),UINT32(text.size()),font.Get(),width,22,&slot.layout);
+        }
+        if(slot.layout)rt->DrawTextLayout(Point2F(x-width/2,y-11),slot.layout.Get(),color(c,1),D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        else label(text,x,y,c,width);
+    }
     void thumbnail(UINT n,UINT h,std::vector<DWORD>& data){
         for(auto& px:data)px|=0xff000000;
         auto props=BitmapProperties(PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,D2D1_ALPHA_MODE_IGNORE));
@@ -228,7 +246,7 @@ struct Painter {
             rt->PopAxisAlignedClip();
         }
         symbol(outline(key),x,y-10,.92f,c);
-        label(title,x,y+15,c,key==L"SmartCapture"?104.f:90.f);
+        ringLabel(i,title,x,y+15,c,key==L"SmartCapture"?104.f:90.f);
     }
     void center(const wstring& key,const wstring& title,float hover=0){
         if(key.empty()){

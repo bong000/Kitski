@@ -24,23 +24,44 @@ static UINT monitorDpi(HMONITOR monitor){
     UINT x,y;return fn&&SUCCEEDED(fn(monitor,0,&x,&y))?x:GetDpiForSystem();
 }
 static HANDLE frameTimer;
+static HMONITOR pacedDisplay=nullptr;
+static double framePeriod=1000./120,nextFrame=0;
+static void paceDisplay(HMONITOR monitor){
+    if(pacedDisplay==monitor)return;
+    MONITORINFOEXW info{};info.cbSize=sizeof info;
+    DEVMODEW mode{};mode.dmSize=sizeof mode;
+    double hz=120;
+    if(GetMonitorInfoW(monitor,&info)&&EnumDisplaySettingsW(info.szDevice,ENUM_CURRENT_SETTINGS,&mode)
+       &&mode.dmDisplayFrequency>1)hz=std::clamp(double(mode.dmDisplayFrequency),60.,240.);
+    framePeriod=1000./hz;
+    pacedDisplay=monitor;
+}
 static double started=0,tick=0;
 static float reveal=1;
 static bool queuedFrame=false;
+static double departing=0;
+static void depart();
 static int frameCount;
 static double nowMs(){
     static const double frequency=[](){LARGE_INTEGER f;QueryPerformanceFrequency(&f);return double(f.QuadPart);}();
     LARGE_INTEGER t;QueryPerformanceCounter(&t);return t.QuadPart*1000./frequency;
 }
 static void requestFrame(){
-    if(queuedFrame||!visible)return;
+    if(queuedFrame||(!visible&&!departing))return;
     queuedFrame=true;
-    LARGE_INTEGER delay;delay.QuadPart=-65000;
-    if(!frameTimer||!SetWaitableTimer(frameTimer,&delay,0,nullptr,nullptr,FALSE))SetTimer(ring,1,10,nullptr);
+    // Advance from the last deadline, not from the end of the previous
+    // wake-up. Skip missed slots rather than drawing a burst of stale frames.
+    double now=nowMs();
+    if(!nextFrame)nextFrame=now;
+    nextFrame+=framePeriod;
+    if(nextFrame<now+framePeriod*.5)nextFrame=now+framePeriod;
+    LARGE_INTEGER delay;delay.QuadPart=-LONGLONG((nextFrame-now)*10000);
+    if((!frameTimer||!SetWaitableTimer(frameTimer,&delay,0,nullptr,nullptr,FALSE))&&!SetTimer(ring,1,10,nullptr))
+        PostMessageW(ring,WM_TIMER,1,0);
 }
 static void cancelFrame(){
     if(frameTimer)CancelWaitableTimer(frameTimer);
-    KillTimer(ring,1);queuedFrame=false;
+    KillTimer(ring,1);queuedFrame=false;nextFrame=0;
 }
 static const wchar_t* caption(const wstring& id){
     if(id==L"WebSave")return L"Save link";
@@ -170,19 +191,27 @@ static void render(){
 static float backdropOpacity(){
     return paint.look.style==Appearance::Liquid?1.f-.34f*(1-paint.alpha)*(1-palette.mix):1.f;
 }
+static float ringOpacity(){
+    return .16f+.84f*reveal*reveal*(3-2*reveal);
+}
+static float glassOpacity(){
+    return (.4f+.6f*reveal)*backdropOpacity();
+}
 static bool present(){
-    float alpha=.56f+.44f*reveal;
-    if(frosted)glass.reveal(paint.zoom,alpha*backdropOpacity(),palette.mix,palette.height);
+    float alpha=ringOpacity();
+    if(frosted)glass.reveal(paint.zoom,glassOpacity(),palette.mix,palette.height);
     return paint.present(ring,pos,BYTE(255*alpha+.5f));
 }
 static void redraw(){render();if(visible)present();}
 static void animate(){
     queuedFrame=false;KillTimer(ring,1);
+    if(departing){depart();return;}
     if(!visible)return;
     double now=nowMs();
     float step=std::clamp(float((now-tick)/80),.01f,1.f);tick=now;
     float u=std::clamp(float((now-started)/130),0.f,1.f);
-    reveal=1-(1-u)*(1-u)*(1-u);
+    // Keep movement visible in the second half even on a 60 Hz panel.
+    reveal=u*(2-u);
     bool more=reveal<1;
     if(actionsReady){if(now-actionsReady<actionFadeMs)more=true;else actionsReady=0;}
     if((palette.active||palette.mix)&&palette.step(now))more=true;
@@ -192,18 +221,32 @@ static void animate(){
     }
     searchHover=hot==searchHot?std::min(1.f,searchHover+step*.72f):std::max(0.f,searchHover-step*.72f);
     if(searchHover>0&&searchHover<1)more=true;
-    if(more)requestFrame();
+    if(more)requestFrame();else nextFrame=0;
     redraw();frameCount++;
 }
 static HANDLE playerTimer=nullptr;
 static HWND playerWindow=nullptr;
 static void dispatchWait(){
     HANDLE handles[3];DWORD n=0;
+    // Windows returns the first ready handle. Rotate priority so a slow
+    // companion or player frame can't continually starve the ring.
+    static HANDLE lastServed=nullptr;
+    if(frameTimer&&queuedFrame)handles[n++]=frameTimer;
     if(DockMotion::count)handles[n++]=DockMotion::timer;
     if(playerTimer&&playerWindow)handles[n++]=playerTimer;
-    if(frameTimer&&queuedFrame)handles[n++]=frameTimer;
-    DWORD i=MsgWaitForMultipleObjectsEx(n,handles,INFINITE,QS_ALLINPUT,MWMO_INPUTAVAILABLE)-WAIT_OBJECT_0;
+    if(n>1){
+        auto last=std::find(handles,handles+n,lastServed);
+        if(last!=handles+n)std::rotate(handles,last+1,handles+n);
+    }
+    DWORD ready=MsgWaitForMultipleObjectsEx(n,handles,INFINITE,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
+    if(ready==WAIT_FAILED){
+        // Keep input responsive without spinning if Windows rejects a wait handle.
+        MsgWaitForMultipleObjectsEx(0,nullptr,16,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
+        return;
+    }
+    DWORD i=ready-WAIT_OBJECT_0;
     if(i>=n)return;
+    lastServed=handles[i];
     if(handles[i]==DockMotion::timer)DockMotion::tick();
     else if(handles[i]==playerTimer)SendMessageW(playerWindow,Protocol::MediaPulse,0,0);
     else animate();
@@ -212,7 +255,8 @@ static void selectItem(int next){
     if(next==hot)return;
     hot=next;
     if(paint.motion){
-        tick=nowMs();requestFrame();
+        if(!queuedFrame)tick=nowMs();
+        requestFrame();
     }else{
         searchHover=hot==searchHot?1.f:0.f;
         for(int i=0;i<8;i++)level[i]=i==hot;
@@ -236,30 +280,36 @@ static void prime(bool forBrowser){
     // Upload the initial frame while hidden. A warm open only repositions and shows it.
     if(!present())pristine=false;
 }
-static double departing=0;
-static float departureBlur=1;
+static float departureBlur=1,departureInk=1;
 static void finishDeparture(){
-    KillTimer(ring,4);departing=0;glass.hide();
+    if(departing)cancelFrame();
+    departing=0;glass.hide();
     ShowWindow(ring,SW_HIDE);
-    if(!testing)PostMessageW(ring,Protocol::PrimeRing,kind==L"Browser",generation);
+    Companion::ringChanged();
+    // Bubble always needs a fresh lens at the next cursor position.
+    // Don't draw and upload an invisible frame that will be discarded.
+    if(!testing&&!(frosted&&paint.look.style==Appearance::Liquid))
+        PostMessageW(ring,Protocol::PrimeRing,kind==L"Browser",generation);
 }
 static void depart(){
     if(!departing)return;
     float t=std::min(1.f,float(nowMs()-departing)/128.f);
     if(t>=1){finishDeparture();return;}
+    requestFrame();
     float a=1-t*t*(3-2*t);
     if(frosted)glass.fade(a*departureBlur);
-    paint.present(ring,pos,BYTE(a*255));
+    paint.present(ring,pos,BYTE(a*departureInk*255));
 }
 static void dismiss(){
     if(!visible)return;
     KillTimer(ring,8);
-    departureBlur=backdropOpacity();
+    if(ShortcutTip::owner==ring)ShortcutTip::clear();
+    departureBlur=glassOpacity();departureInk=ringOpacity();
     palette.reset();visible=dragging=waiting=false;actionsReady=0;generation++;
     cancelFrame();KillTimer(ring,2);
     if(paint.look.style==Appearance::Liquid){paint.finish.Reset();paint.clearLens();pristine=false;}
     paint.thumb.Reset();Files().swap(files);
-    if(!departing||!SetTimer(ring,4,10,nullptr))finishDeparture();
+    if(departing)requestFrame();else finishDeparture();
 }
 static void dismissSmooth(){
     if(visible&&!dragging&&!testing&&paint.motion&&!departing)departing=nowMs();
@@ -312,6 +362,7 @@ static void execute(wstring op){
         Peek::begin(target,false);return;
     }
     if(op==L"Settings"){dismiss();action(Protocol::Settings);return;}
+    if(op==L"Companion"){dismiss();settingsWindow(4,6);return;}
     if(op==L"Customize"){dismiss();action(Protocol::Customize);return;}
     if(op==L"Appearance"){dismiss();action(Protocol::Appearance);return;}
     if(op==L"Packs"){dismiss();action(Protocol::Packs);return;}
@@ -464,6 +515,7 @@ static void openRingAt(int id,Files supplied,HWND source,POINT cursor){
     files=std::move(supplied);
     kind=detect&&!waiting&&browserRingEnabled&&browser(previous)?L"Browser":classify(files);
     HMONITOR monitor=MonitorFromPoint(cursor,MONITOR_DEFAULTTONEAREST);
+    if(paint.motion)paceDisplay(monitor);
     int oldSize=paint.side;if(!paint.resize(monitorDpi(monitor)))return;
     if(waiting)lookup(previous);
     menu(kind);
@@ -474,18 +526,27 @@ static void openRingAt(int id,Files supplied,HWND source,POINT cursor){
     int inset=MulDiv(n,9,360);
     if(!paint.opaque)glass.init();
     frosted=!paint.opaque&&glass.resize(n-inset*2);
+    float tilt=0;
+    bool deferLens=false;
     if(frosted&&paint.look.style==Appearance::Liquid){
-        float tilt=.55f+.34f*((cursor.x-work.left)/float(work.right-work.left)-.5f);
-        paint.refract(pos,tilt);pristine=false;
+        tilt=.55f+.34f*((cursor.x-work.left)/float(work.right-work.left)-.5f);
+        // At 60 Hz the first frame is only 16% opaque. Keep the contrast
+        // sample, but draw the lens highlights in the time before frame two.
+        deferLens=paint.motion&&framePeriod>=16;
+        paint.refract(pos,tilt,deferLens);pristine=false;
     }
     visible=true;frameCount=0;
+    Companion::ringChanged();
     started=tick=nowMs();
     reveal=paint.motion?0.f:1.f;
     if(paint.motion)requestFrame();
     bool warm=!waiting&&pristine&&files.empty()&&kind==lastPage&&lastAwake==awake&&lastFrost==frosted;
     if(!warm)redraw();
-    SetWindowPos(ring,HWND_TOPMOST,pos.x,pos.y,0,0,SWP_SHOWWINDOW|SWP_NOACTIVATE|SWP_NOSIZE);
-    if(frosted)glass.show(ring,pos.x+inset,pos.y+inset);
+    if(!frosted||!glass.showPair(ring,pos.x,pos.y,inset)){
+        SetWindowPos(ring,HWND_TOPMOST,pos.x,pos.y,0,0,SWP_SHOWWINDOW|SWP_NOACTIVATE|SWP_NOSIZE);
+        if(frosted)glass.show(ring,pos.x+inset,pos.y+inset);
+    }
+    if(deferLens)paint.shade(tilt);
     if(!dragging&&!testing){SetForegroundWindow(ring);SetFocus(ring);}
     if(dragging)SetTimer(ring,2,50,nullptr);
     if(!waiting)thumb();
@@ -686,7 +747,6 @@ static LRESULT CALLBACK ringProc(HWND h,UINT msg,WPARAM w,LPARAM l){
         if(visible&&!dragging&&!palette.active&&page==kind&&kind==L"Images"&&files.size()==1)launchLookup(Task::Thumbnail);
         return 0;
     }
-    if(msg==WM_TIMER&&w==4){depart();return 0;}
     if(departing&&msg==WM_NCHITTEST)return HTTRANSPARENT;
     if(visible&&!dragging){
         if(msg==WM_CHAR){
@@ -792,7 +852,7 @@ static LRESULT CALLBACK ringProc(HWND h,UINT msg,WPARAM w,LPARAM l){
     case WM_ACTIVATE:if(LOWORD(w)==WA_INACTIVE&&!dragging&&!testing)dismissSmooth();break;
     case WM_NCHITTEST:{
         POINT pt={GET_X_LPARAM(l),GET_Y_LPARAM(l)};ScreenToClient(h,&pt);return hit(pt)==-2?HTTRANSPARENT:HTCLIENT;}
-    case WM_MOUSEMOVE:if(!dragging){
+    case WM_MOUSEMOVE:if(visible&&!dragging){
         int index=hit({GET_X_LPARAM(l),GET_Y_LPARAM(l)});selectItem(index==-1&&page==kind?searchHot:index<0?-1:index);
         if(!testing)ShortcutTip::hover(h,index+1,[&]()->wstring{
             if(index==-1)return page==kind?L"Search (Ctrl+K)":L"Back (Esc)";
@@ -829,6 +889,7 @@ static LRESULT CALLBACK ringProc(HWND h,UINT msg,WPARAM w,LPARAM l){
             else if(GetAsyncKeyState(VK_LBUTTON)>=0||GetAsyncKeyState(VK_ESCAPE)<0)dismiss();
         }else if(w==1)animate();
         return 0;
+    case WM_DISPLAYCHANGE:pacedDisplay=nullptr;break;
     case WM_SETTINGCHANGE:case WM_THEMECHANGED:applyAppearance();break;
     }
     return DefWindowProcW(h,msg,w,l);
@@ -1015,6 +1076,11 @@ static int testRing(HINSTANCE inst,bool bench,bool verify){
     double searchBegin=nowMs();
     int searches=0;
     for(auto example:std::initializer_list<std::pair<wstring,wstring>>{
+        {L"fox",L"Companion"},{L"companion",L"Companion"},{L"desktop pet",L"Companion"},
+        {L"workflows",L"Workflows"},{L"quick actions",L"QuickActions"},{L"quick gif",L"QuickGif"},
+        {L"make these smaller than 5mb each",L"Limit:5"},{L"resize this to 50%",L"ScaleBy:50"},
+        {L"compress my last recording to 10mb",L"RecentLimit:10"},{L"text tools",L"TextTools"},
+        {L"find duplicates",L"FindDuplicates"},{L"colour palette",L"Swatches"},{L"compare text files",L"DiffText"},
         {L"setting",L"Settings"},{L"settings",L"Settings"},{L"15% of 840",L"Calculation"},{L"2 GiB in MB",L"Calculation"},{L"download video",L"Download"},{L"remove background",L"Pick:Cutout"},{L"saved signature",L"Signature"},{L"spotify",L"Music"},{L"clean spotify link",L"Clean"},{L"customize",L"Customize"},{L"smoked glass",L"Appearance"},{L"make this smaller",L"Compress"},{L"grab words",L"ReadScreen"},
         {L"transalte",L"Translate"},{L"screnshot",L"Capture"},{L"compres",L"Compress"},{L"qr",L"ReadQR"},
         {L"capture",L"Capture"},{L"smart capture",L"SmartCapture"},{L"edit video",L"Pick:VideoEditor"},

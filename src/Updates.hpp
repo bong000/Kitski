@@ -10,7 +10,7 @@ constexpr DWORD day=86400000;
 static DWORD latest=0;
 static bool enabled=true,busy=false,failed=false,automatic=false;
 static DWORD parse(LPCWSTR path){
-    constexpr wchar_t prefix[]=L"https://github.com/bong000/Oryn/releases/tag/v";
+    constexpr wchar_t prefix[]=L"https://github.com/bong000/Kitski/releases/tag/v";
     if(wcsncmp(path,prefix,std::size(prefix)-1))return 0;
     path+=std::size(prefix)-1;
     DWORD result=0;
@@ -34,7 +34,7 @@ static DWORD releaseTag(const std::string& body){
     pos+=2;
     auto end=body.find('"',pos);
     if(end==std::string::npos||end-pos>11||body.find_first_not_of("0123456789.",pos)!=end)return 0;
-    std::wstring path=L"https://github.com/bong000/Oryn/releases/tag/v";
+    std::wstring path=L"https://github.com/bong000/Kitski/releases/tag/v";
     path.append(body.begin()+pos,body.begin()+end);
     return parse(path.c_str());
 }
@@ -63,7 +63,7 @@ static DWORD request(){
     for(bool byId:{false,true}){
         Http connection{WinHttpConnectPtr(client.h,byId?L"api.github.com":L"github.com",443,0),WinHttpCloseHandlePtr};
         if(!connection.h)return 0;
-        Http req{WinHttpOpenRequestPtr(connection.h,byId?L"GET":L"HEAD",byId?L"/repositories/1502327341/releases/latest":L"/bong000/Oryn/releases/latest",nullptr,nullptr,nullptr,WINHTTP_FLAG_SECURE),WinHttpCloseHandlePtr};
+        Http req{WinHttpOpenRequestPtr(connection.h,byId?L"GET":L"HEAD",byId?L"/repositories/1502327341/releases/latest":L"/bong000/Kitski/releases/latest",nullptr,nullptr,nullptr,WINHTTP_FLAG_SECURE),WinHttpCloseHandlePtr};
         DWORD policy=WINHTTP_OPTION_REDIRECT_POLICY_NEVER,status=0,len=sizeof status;
         if(!req.h||!WinHttpSetOptionPtr(req.h,WINHTTP_OPTION_REDIRECT_POLICY,&policy,sizeof policy)||
            !WinHttpSendRequestPtr(req.h,nullptr,0,nullptr,0,0,0)||!WinHttpReceiveResponsePtr(req.h,nullptr)||

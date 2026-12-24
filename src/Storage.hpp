@@ -14,7 +14,7 @@ struct MapView:ToolView {
     Request req{L"",true};
     Progress progress;
     Report data,next;
-    struct Saved {Request request;Report result;ULONGLONG at;};
+    struct Saved {Request request;Report result;ULONGLONG at;size_t bytes;};
     vector<Saved> cache;
     ULONGLONG measuredAt=0;
     thread worker;
@@ -59,21 +59,30 @@ struct MapView:ToolView {
         total=t.QuadPart;freeBytes=f.QuadPart;
     }
     void change(Request dest){
-        if(!loading&&data.error.empty()){
-            if(cache.size()>=4)cache.erase(cache.begin());
-            cache.push_back({req,move(data),measuredAt});
+        constexpr size_t budget=4*1024*1024;
+        auto now=GetTickCount64();
+        Saved hit{};
+        size_t used=0;
+        for(auto it=cache.begin();it!=cache.end();){
+            if(now-it->at>=30000)it=cache.erase(it);
+            else if(it->request.disk==dest.disk&&it->request.root==dest.root){
+                hit=move(*it);it=cache.erase(it);
+            }else{used+=it->bytes;++it;}
+        }
+        if(!loading&&data.error.empty()&&now-measuredAt<30000){
+            size_t bytes=data.retainedBytes()+(req.root.capacity()+1)*sizeof(wchar_t);
+            if(bytes<=budget){
+                while(cache.size()>=4||used+bytes>budget){
+                    used-=cache.front().bytes;cache.erase(cache.begin());
+                }
+                cache.push_back({req,move(data),measuredAt,bytes});
+            }
         }
         req=move(dest);
-        auto saved=find_if(cache.begin(),cache.end(),[&](auto& item){
-            return item.request.disk==req.disk&&item.request.root==req.root;
-        });
-        if(saved!=cache.end()){
-            if(!loading&&GetTickCount64()-saved->at<30000){
-                data=move(saved->result);measuredAt=saved->at;cache.erase(saved);capacity();
-                arrived();return;
-            }
-            cache.erase(saved);
+        if(!loading&&hit.bytes){
+            data=move(hit.result);measuredAt=hit.at;capacity();arrived();return;
         }
+        data={};
         reload();
     }
     void navigate(Str path){

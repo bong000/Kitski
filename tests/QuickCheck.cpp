@@ -18,7 +18,189 @@ struct FakeVolume final: ISimpleAudioVolume{
     HRESULT STDMETHODCALLTYPE SetMute(BOOL v,LPCGUID)override{muted=v;return S_OK;}
 };
 int main(int argc,char** argv){
+    if(ActionCatalog::parse(L"shrink my last recording to 10 MB").op!=L"RecentLimit:10"||
+       ActionCatalog::parse(L"make my last recording 15 mb each").op!=L"RecentLimit:15"||
+       ActionCatalog::parse(L"compress these to 10 MB each").op!=L"Limit:10")return 252;
     OleInitialize(nullptr);
+    if(argc==1){
+        {
+            if(Companion::hwnd||Companion::fox)return 221;
+            Companion::Fox f;
+            std::fill(std::begin(f.enabled),std::end(f.enabled),true);
+            for(int mode=1;mode<=3;mode++){
+                f.temper=mode;f.personality();if(f.energy!=mode-1)return 263;
+            }
+            f.temper=0;f.personality();
+            Companion::Traits traits;
+            traits.adjust(-110,100,120,-5);
+            Companion::Traits restored;restored.unpack(traits.pack());
+            if(restored.stamina||restored.curiosity!=100||restored.bond!=100||restored.boredom)return 297;
+            if(!f.p.init()||!f.p.surface(92,92)||!f.rig.init())return 222;
+            for(int i=Companion::choices[Companion::Coat].count-1;i>=0;--i)
+                if(!f.rig.init(i)||!f.render({}))return 298;
+            {
+                Companion::Fox carrier;
+                carrier.enabled[Companion::HoldFiles]=true;
+                if(!carrier.p.init()||!carrier.p.surface(92,92)||!carrier.rig.init())return 299;
+                carrier.work={0,0,800,600};
+                Files paths{L"C:\\test folder\\one.png",L"C:\\test folder\\two.pdf"};
+                ComPtr<IDataObject> packet;
+                if(FAILED(Companion::fileData(paths,packet)))return 300;
+                Companion::Target target;
+                DWORD effect=DROPEFFECT_COPY;
+                Companion::fox=&carrier;
+                target.DragEnter(packet.Get(),0,{},&effect);
+                target.Drop(packet.Get(),0,{},&effect);
+                Companion::fox=nullptr;
+                if(effect!=DROPEFFECT_COPY||carrier.held!=paths||!carrier.hold(paths)||carrier.held!=paths)return 301;
+                if(carrier.hold(Files(256,L"extra")))return 302;
+                carrier.releaseFiles();if(!carrier.held.empty())return 303;
+            }
+            f.mailUntil=1;
+            for(float turn:{-1.f,0.f,1.f}){
+                decltype(f.pose) v;v.turn=turn;v.awake=1;
+                if(!f.render(v))return 292;
+                auto screen=f.paper.local;
+                if(!screen.Invert())return 293;
+                auto centre=screen.TransformPoint({28,34});
+                if(!f.paper.contains(centre.x,centre.y)||f.paper.contains(80,15)||
+                   (turn<0&&centre.x>=46)||(turn>0&&centre.x<=46))return 294;
+            }
+            f.mailUntil=0;
+            // On first show span is zero. Check the forehead, above the torso.
+            f.draw(1);GdiFlush();
+            if(!std::isfinite(f.pose.awake)||(static_cast<DWORD*>(f.p.bits)[34*92+58]>>24)<240)return 226;
+            f.halt();f.mood=Companion::Walk;f.span=3800;f.draw(.5f);GdiFlush();
+            if(!std::isfinite(f.pose.awake)||(static_cast<DWORD*>(f.p.bits)[43*92+71]>>24)<240)return 227;
+            f.mood=Companion::Carry;f.span=260;f.draw(250.f/260);
+            if(f.p.motion&&(f.pose.hang<.999f||f.pose.stand<.999f))return 228;
+            f.halt();
+            f.work={0,0,900,600};f.at=f.rest={300,200};f.to={346,246};
+            // Cancelling a click before the drag threshold must not start a landing.
+            f.down=true;
+            f.message(WM_CAPTURECHANGED,0,0);
+            if(f.down||f.drag||f.previous!=-1||f.active)return 248;
+            f.halt();
+            for(auto action:{Companion::Land,Companion::Walk}){
+                f.mood=action;f.span=action==Companion::Land?f.nestMs:5000;
+                f.draw(1-f.nestMs*.61f/float(f.span));if(f.p.motion&&(f.pose.turn>-.99f||f.position().x>260))return 229;
+                f.draw(1-f.nestMs*.4f/float(f.span));if(f.p.motion&&(f.pose.turn<.99f||f.position().x<270))return 230;
+                f.draw(1);if(f.position().x!=300||f.pose.stand||f.pose.hang)return 231;
+                f.halt();
+            }
+            f.mood=Companion::Land;f.span=f.protestMs+f.nestMs;f.toss={0,400};f.landing=f.rest;
+            f.draw(110.f/f.span);if(f.p.motion&&f.position().y!=600)return 232;
+            f.draw(180.f/f.span);if(f.p.motion&&f.position().y>=600)return 235;
+            f.draw(975.f/f.span);if(f.p.motion&&(f.pose.anger<.99f||f.pose.stomp<.99f||f.position().y!=200))return 233;
+            f.draw(1);if(f.pose.anger||f.pose.stomp||f.position().y!=200)return 234;
+            f.toss={};f.halt();
+            f.seed=42;
+            f.mood=Companion::Pet;f.span=950;f.draw(.45f);
+            if(f.p.motion&&(f.pose.tuckIn<.99f||f.pose.nod||!f.pose.rub))return 238;
+            f.draw(1);if(f.pose.tuckIn||f.pose.rub)return 239;
+            f.halt();
+            for(int i=0;i<24;i++){
+                int last=f.previous;
+                f.chooseRitual();
+                if(last==f.ritual)return 236;
+                f.mood=Companion::Land;f.span=f.nestMs;
+                f.draw(.36f);f.draw(1);
+                if(f.pose.stand||f.pose.stretch||f.pose.ear||f.pose.tuckIn||f.pose.rub||f.position().x!=300)return 237;
+                f.halt();
+            }
+            for(int i=0;i<5;i++){
+                bool hunt=f.wiggle({320+(i%2)*55,250},1000+i*80);
+                if(hunt!=(i==4))return 240;
+            }
+            if(f.wiggle({320,250},1500))return 241;
+            f.approach({528,300});f.mood=Companion::Hunt;f.span=2120;f.draw(.63f);
+            if(f.position().x!=482)return 242;
+            f.draw(1);if(f.position().x!=482)return 243;
+            f.halt();
+            f.aimHunt({347,246});if(f.pounce.x<80)return 249;
+            f.at.x=808;f.aimHunt({860,246});if(f.pounce.x>-80)return 250;
+            f.at.x=300;f.facing=1;
+            if(f.p.motion){
+                f.mood=Companion::Walk;f.sprint=true;f.nestMs=2100;f.span=5050;
+                f.draw(.38f);
+                if(f.pose.run<.99f||f.pose.stride)return 244;
+                f.draw(1);if(f.pose.run)return 245;
+                f.halt();f.sprint=false;
+                f.mood=Companion::Land;f.shake=true;f.span=f.nestMs+950;
+                f.draw(480.f/3050);
+                if(fabsf(f.pose.jiggle-f.pose.hips)<.5f||f.pose.stride||f.pose.nod||f.pose.shakeTurn<.99f)return 246;
+                f.draw(1);if(f.pose.jiggle||f.pose.swish||f.pose.hips||f.pose.shoulders)return 247;
+                f.halt();f.shake=false;
+                f.mood=Companion::Chase;f.span=4380;
+                f.draw(.33f);float step=f.pose.phase;
+                f.draw(.4f);if(step==f.pose.phase||f.pose.turn>=0)return 251;
+                f.draw(1);if(f.pose.chase||f.pose.stride||f.position().x!=300)return 252;
+                f.halt();f.mood=Companion::Perch;f.span=4960;f.perchAt={400,70};
+                f.draw(.5f);if(f.position().x!=400||f.position().y!=70||f.pose.perch!=1)return 253;
+                f.draw(1);if(f.pose.perch||f.position().y!=200)return 254;
+                f.halt();f.mood=Companion::Boop;f.span=1490;
+                f.draw(.53f);if(f.pose.reach<.99f)return 255;
+                f.draw(1);if(f.pose.reach||f.pose.stand)return 256;
+                f.halt();f.mood=Companion::Land;f.tumble=true;f.span=f.nestMs+1180;
+                f.draw(550/f.span);if(f.pose.spin<160||f.pose.spin>200)return 257;
+                f.draw(1);if(f.pose.spin||f.pose.stand)return 258;
+                f.halt();f.tumble=false;
+                // Check the fastest handoff at 60 Hz: picking up a curled fox.
+                f.mood=Companion::Carry;f.span=260;
+                float lastStand=0;
+                for(int frame=0;frame<=15;frame++){
+                    f.draw(frame*1000.f/(60*f.span));
+                    if(f.pose.stand<lastStand||f.pose.stand-lastStand>.105f)return 261;
+                    lastStand=f.pose.stand;
+                }
+                f.halt();f.mood=Companion::Chase;f.span=4380;
+                f.draw(0);if(f.pose.stand!=lastStand)return 262;
+                f.draw(1);f.halt();
+                f.pets=3;f.mood=Companion::Pet;f.span=1120;
+                f.draw(.5f);if(f.pose.heart<=0||f.pose.heart>=1)return 259;
+                f.enabled[Companion::Hearts]=false;f.draw(.5f);if(f.pose.heart)return 264;
+                f.draw(1);f.halt();f.flake=true;f.mood=Companion::Sneeze;f.span=1520;
+                f.draw(.6f);if(f.pose.snow<=0||f.pose.puff)return 260;
+                f.draw(1);f.halt();f.flake=false;
+            }
+            for(auto pose:{Companion::Dream,Companion::Hunt,Companion::Reluctant,Companion::Sneeze,
+                           Companion::Curious,Companion::Pet,Companion::Gift,Companion::Yawn,
+                           Companion::Sleep,Companion::Wake,Companion::Happy,Companion::Carry,Companion::Walk,Companion::Stretch}){
+                f.span=3300;f.mood=pose;f.draw(.5f);GdiFlush();
+                auto pixels=static_cast<DWORD*>(f.p.bits);
+                auto count=std::count_if(pixels,pixels+92*92,[](DWORD px){return px>>24;});
+                if(count<900||count>6000||pixels[0])return 223;
+            }
+            // The brush and paws must move between adjacent walk poses.
+            f.mood=Companion::Walk;f.draw(.47f);GdiFlush();
+            auto pixels=static_cast<DWORD*>(f.p.bits);
+            std::vector<DWORD> before(pixels,pixels+92*92);
+            f.draw(.475f);GdiFlush();
+            if(std::equal(before.begin(),before.end(),pixels))return 225;
+            if(Companion::hwnd||Companion::fox)return 224;
+        }
+        Painter p;
+        if(!p.init()||!p.resize(120))return 201;
+        Appearance look;look.style=Appearance::Liquid;
+        p.theme(look);p.opaque=false;
+        std::vector<DWORD> sample(360*360);
+        for(unsigned i=0;i<sample.size();++i)sample[i]=0xff000000u|(i*76543u);
+        auto draw=[&](){
+            p.begin(true);p.end();GdiFlush();
+            auto pixels=static_cast<DWORD*>(p.bits);
+            return std::vector<DWORD>(pixels,pixels+p.side*p.rows);
+        };
+        p.prepare(sample.data(),.61f);
+        if(!p.finish)return 202;
+        auto reference=draw();float tint=p.alpha;
+        p.finish.Reset();p.clearLens();
+        p.prepare(sample.data(),.61f,true);
+        if(p.finish||p.alpha!=tint||draw()==reference)return 203;
+        p.shade(.61f);
+        if(draw()!=reference)return 204;
+        p.finish.Reset();p.prepare(nullptr,.61f,true);
+        if(!p.filtered.empty())return 205;
+    }
     if(argc==2&&std::string(argv[1])=="--index-benchmark"){
         using namespace LocalSearch;
         std::atomic<unsigned> seq{1};
@@ -51,6 +233,10 @@ int main(int argc,char** argv){
            Query(L"15% of 840").intent.active||Query(L"compress video").intent.active)return 165;
         if(!Query(L"recent files").intent.historyOnly()||!Query(L"last thing I converted").intent.historyOnly())return 166;
         Palette blended;
+        for(auto term:{L"companion",L"fox",L"desktop fox"}){
+            blended.query=term;blended.collect();
+            if(blended.rows.empty()||blended.rows.front().op!=L"Companion")return 291;
+        }
         blended.query=L"storage";blended.collect();
         if(blended.rows.empty()||blended.rows.front().op!=L"Storage")return 181;
         blended.query=L"largest folders in downloads";blended.collect();
@@ -71,6 +257,14 @@ int main(int argc,char** argv){
         auto hits=catalog.find(q,token,1);
         if(hits.size()!=1||hits[0].target.title!=L"Ride_Plan.pdf"||revealOnly(hits[0].target))return 152;
         if(!catalog.find(q,token,2).empty()||!revealOnly({Document,L"Ride.pdf.exe",{},nullptr}))return 153;
+        Catalog many;many.folders.push_back(L"C:\\Demo");
+        for(int i=30;i>=0;--i){
+            many.add(0,(i%2?L"Test_":L"test ")+std::to_wstring(i)+L".jpg",false);
+            many.meta.push_back({1,1,100});
+        }
+        auto top=many.find(Query(L"test"),token,1);
+        if(top.size()!=12||top.front().target.title!=L"Test_1.jpg"||
+           top[5].target.title!=L"test 0.jpg"||many.names.size()>=many.characters*2)return 183;
         EverythingSearch reply(q);
         DWORD bad[]={1,1,0,4,1,0,0xffffffff};
         COPYDATASTRUCT data{reply.cookie,sizeof bad,bad};
@@ -104,9 +298,9 @@ int main(int argc,char** argv){
         for(int i=0;i<32;i++)history.record(L"Notes");
         if(history.bonus(L"Notes")!=8||history.bonus(L"Timer")||SearchUsage::adjust(0,false,L"Notes")!=0)return 155;
     }
-    if(Updates::parse(L"https://github.com/bong000/Oryn/releases/tag/v0.10.0")!=10000||
-       Updates::parse(L"https://github.com/bong000/Oryn/releases/tag/v1.0.0-rc1")||
-       Updates::parse(L"https://github.com/bong000/Oryn/releases/tag/benchmark-v1.1.0"))return 102;
+    if(Updates::parse(L"https://github.com/bong000/Kitski/releases/tag/v0.10.0")!=10000||
+       Updates::parse(L"https://github.com/bong000/Kitski/releases/tag/v1.0.0-rc1")||
+       Updates::parse(L"https://github.com/bong000/Kitski/releases/tag/benchmark-v1.1.0"))return 102;
     if(Updates::releaseTag(R"({"tag_name": "v0.6.0"})")!=6000||
        Updates::releaseTag(R"({"tag_name":"v0.6.0-beta"})")||
        Updates::releaseTag(R"({"tag_name":"v0.6.0)") )return 190;

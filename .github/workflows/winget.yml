@@ -20,7 +20,7 @@ concurrency:
 jobs:
   update:
     if: >-
-      github.repository == 'bong000/Oryn' &&
+      github.repository == 'bong000/Kitski' &&
       ((github.event_name == 'release' && !github.event.release.prerelease) ||
        github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
@@ -51,6 +51,6 @@ jobs:
           identifier: bong000.Oryn
           version: ${{ steps.status.outputs.version }}
           release-tag: ${{ steps.status.outputs.tag }}
-          release-notes-url: https://github.com/bong000/Oryn/releases/tag/${{ steps.status.outputs.tag }}
+          release-notes-url: https://github.com/bong000/Kitski/releases/tag/${{ steps.status.outputs.tag }}
           installers-regex: '^(Oryn|Kitski)-Setup\.exe$'
           token: ${{ secrets.WINGET_TOKEN }}

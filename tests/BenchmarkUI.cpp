@@ -13,7 +13,7 @@ int benchmarkSheets(HINSTANCE inst,bool quick,ostream& report){
     int result=0;
     try{
         ToolTypography type;
-        vector<double> start,opening,closing,resize;
+        vector<double> start,opening,closing,resize,settled;
         struct Sheet:SignPad{
             double began=0,last=0;
             bool previousClose=false,cancel=false;
@@ -49,14 +49,27 @@ int benchmarkSheets(HINSTANCE inst,bool quick,ostream& report){
             if(v.activation)start.push_back(v.activation);
             opening.insert(opening.end(),v.open.begin(),v.open.end());
             closing.insert(closing.end(),v.exit.begin(),v.exit.end());
-            // Replay size changes offscreen, measuring the drawing path only.
+            // Use the same DPI-scaled DIB and preview path as a real resize.
+            // Calling draw() alone bypasses fastPreview and times the final
+            // bicubic pass on every intermediate size.
             v.moving=true;
-            auto buffer=canvas(640,420);Graphics g(buffer.get());
+            HDC dc=CreateCompatibleDC(nullptr);
+            BITMAPINFO info{};
+            info.bmiHeader={sizeof(BITMAPINFOHEADER),v.px(590),-v.px(388+v.header),1,32,BI_RGB};
+            void* bits=nullptr;
+            HBITMAP target=dc?CreateDIBSection(dc,&info,DIB_RGB_COLORS,&bits,nullptr,0):nullptr;
+            if(!target){if(dc)DeleteDC(dc);result=4;break;}
+            auto old=SelectObject(dc,target);
+            if(!old){DeleteObject(target);DeleteDC(dc);result=4;break;}
             for(int i=0;i<24;++i){
                 int d=min(i,24-i)*10;v.W=470+d;v.H=268+d;v.hits.clear();
-                double t=v.frameTime();v.draw(g);g.Flush(FlushIntentionSync);
+                double t=v.frameTime();v.paintSheet(dc);GdiFlush();
                 resize.push_back(v.frameTime()-t);
             }
+            v.moving=false;v.View::dirty=true;
+            double t=v.frameTime();v.paintSheet(dc);GdiFlush();
+            settled.push_back(v.frameTime()-t);
+            SelectObject(dc,old);DeleteObject(target);DeleteDC(dc);
         }
         auto record=[&](const char* name,vector<double>& values){
             if(values.empty())return;
@@ -65,6 +78,7 @@ int benchmarkSheets(HINSTANCE inst,bool quick,ostream& report){
         };
         record("Tool first visible update",start);record("Tool opening gap",opening);
         record("Tool closing gap",closing);record("Signature resize draw",resize);
+        record("Signature final redraw",settled);
     }catch(...){result=4;}
     GdiplusShutdown(token);return result;
 }
@@ -264,7 +278,7 @@ struct Window:View {
         };
         auto primary=[&](int id,Str label,int y){btn(g,id,label,{W/2-146,y,292,44},true);};
         if(page==Welcome||page==Extended||page==Error){
-            float phase=Glacier::entranceMark(foxMark,g,W,light,motion,entrance);
+            float phase=Glacier::entranceMark(foxMark,g,W,motion,entrance);
             center(page==Welcome?L"Kitski Benchmark":page==Extended?L"Testing tools":L"Test interrupted",209+int((1-phase)*10),30,ink,true);
             if(page==Welcome){
                 center(L"Test the ring, animations, tools and Music.",261,15,muted);

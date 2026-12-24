@@ -28,6 +28,18 @@ static void dispatch(int command,Str payload){
         auto fields=split(payload,L'\n');if(fields.size()<2)return;
         op=fields[0];target=(HWND)(uintptr_t)wcstoull(fields[1].c_str(),nullptr,10);for(size_t i=2;i<fields.size();i++)if(!fields[i].empty())paths.emplace_back(fields[i]);
     }
+    if(op==L"QuickGif"){
+        require(!computing,L"Another action is in progress.");
+        computing=true;safe([&]{
+            Rect box;
+            {Capture c;c.video=true;c.start();if(!c.record)return;box=c.region;box.Offset(c.ox,c.oy);}
+            Record::Pill().start(box,false,false,false,true);
+        });computing=false;return;
+    }
+    if(Actions::handles(op)){
+        require(!computing,L"Another action is in progress.");
+        computing=true;safe([&]{Actions::start(op,paths,receiver);});computing=false;return;
+    }
     if(op==L"BaseCurrency"){Insight::configure();return;}
     if(op==L"Storage"||op.rfind(L"Storage:",0)==0){Storage::MapView().start(op,paths);return;}
     if(op==L"SmartCapture"||op==L"TableCapture"){
@@ -99,6 +111,7 @@ static void dispatch(int command,Str payload){
             else{ClipEntry item;item.read(receiver,true);VideoDownload::start(item.value);}
         });computing=false;return;
     }
+    if(op==L"DropLink"&&paths.size()==1){parkLink({paths.front().wstring(),{}});return;}
     if(op==L"Shelf"){park(paths);return;}
     if(op==L"Clipboard"){if(Clips::activeWindow)SetForegroundWindow(Clips::activeWindow);else Clips().start();return;}
     if(op==L"Universal"){
@@ -242,6 +255,7 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR cmd,int){
 #endif
     safe([&]{
         istringstream args(cmd);int id=0;uintptr_t handle=0;args>>id>>handle;host=(HWND)handle;
+        VideoDownload::tray=host;
         if(id==Protocol::Translate){translateSelection(host);return;}
         if(id==Protocol::SelectionHints){try{translateSelection(host,true);}catch(...){}return;}
         uintptr_t shared=0,sync=0;
@@ -252,7 +266,16 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR cmd,int){
         if(id==Protocol::HistoryTest){
             status=1;
             if(History::tray){
-                {Clips window;window.refresh();if(!window.record||window.clips.size()!=3||!window.clips.front().thumb)return;}
+                {
+                    Clips window;window.refresh();
+                    if(!window.record||window.clips.size()!=3)return;
+                    auto& image=window.clips.front();
+                    if(image.png.empty()||image.thumb||image.value!=L"64 × 64")return;
+                    window.W=478;window.H=280;
+                    auto frame=canvas(window.W,window.H);Graphics g(frame.get());
+                    window.draw(g);
+                    if(!image.thumb||image.previewFailed)return;
+                }
                 Clips reopened;reopened.refresh();
                 if(reopened.clips.size()==3&&reopened.clips[1].value==L"one"&&reopened.clips[2].value==L"two")status=0;
             }

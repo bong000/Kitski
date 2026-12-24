@@ -631,7 +631,8 @@ struct Lecture:ToolView {
             if(any_of(mark.holes.begin(),mark.holes.end(),[&](const Mask& hole){return hole->IsVisible(p);}))continue;
             if(mark.angle){
                 double x=(mark.a.X+mark.b.X)*.5,y=(mark.a.Y+mark.b.Y)*.5,t=-mark.angle*.01745329252;
-                p={int(round(x+(pos.X-x)*cos(t)-(pos.Y-y)*sin(t))),int(round(y+(pos.X-x)*sin(t)+(pos.Y-y)*cos(t)))};
+                double dx=p.X-x,dy=p.Y-y;
+                p={int(round(x+dx*cos(t)-dy*sin(t))),int(round(y+dx*sin(t)+dy*cos(t)))};
             }
             if(mark.tool==PenTool||mark.tool==Marker||mark.tool==Arrow||mark.tool==InkTriangle||mark.tool==InkArrow){
                 Point prev=mark.a;

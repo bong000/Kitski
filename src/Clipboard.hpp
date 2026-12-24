@@ -7,6 +7,21 @@ struct ClipEntry{
     Str value;ULONGLONG serial=0;
     vector<BYTE> png;
     Pic thumb;
+    bool previewFailed=false;
+    // History and favourites need searchable dimensions before the first paint.
+    // Read only the PNG header here; the decoder still validates visible images.
+    bool describePng(){
+        static constexpr BYTE header[]={137,80,78,71,13,10,26,10,0,0,0,13,'I','H','D','R'};
+        if(png.size()<33||memcmp(png.data(),header,sizeof header))return false;
+        auto dimension=[&](int offset){
+            auto p=png.data()+offset;
+            return (UINT(p[0])<<24)|(UINT(p[1])<<16)|(UINT(p[2])<<8)|p[3];
+        };
+        UINT w=dimension(16),h=dimension(20);
+        if(!w||!h||uint64_t(w)*h>40000000)return false;
+        value=to_wstring(w)+L" × "+to_wstring(h);
+        return true;
+    }
     static constexpr size_t budget=32*1024*1024;
     size_t cost()const{return png.capacity()+2*value.capacity()+(thumb?72*44*4:0);}
     void preview(Pic image){
@@ -75,7 +90,7 @@ struct ClipEntry{
         return true;
     }
     void copy(HWND owner)const{
-        if(!thumb){copyText(owner,value);return;}
+        if(png.empty()){copyText(owner,value);return;}
         copyPic(owner,decode(),&png);
     }
 };
@@ -130,7 +145,7 @@ struct Clips:ToolView{
             bool img=len>>31;len&=0x7fffffff;
             require(len&&(img||len%2==0)&&len<=data.size()-at&&stars.size()<40,L"Invalid favourites.");
             ClipEntry e;
-            if(img){e.png.assign(data.begin()+at,data.begin()+at+len);e.previewPng();}
+            if(img){e.png.assign(data.begin()+at,data.begin()+at+len);require(e.describePng(),L"Invalid favourite image.");}
             else{e.value.resize(len/2);memcpy(e.value.data(),data.data()+at,len/2*2);}
             at+=len;stars.push_back(std::move(e));
         }
@@ -140,7 +155,7 @@ struct Clips:ToolView{
         visible.clear();auto q=lower(query);
         for(int i=0;i<int(list().size());i++){
             auto& item=list()[i];
-            if(q.empty()||lower(item.value+(item.thumb?L" image png":L"")).find(q)!=Str::npos)visible.push_back(i);
+            if(q.empty()||lower(item.value+(!item.png.empty()?L" image png":L"")).find(q)!=Str::npos)visible.push_back(i);
         }
     }
     Str toolName(int id)override{
@@ -183,9 +198,7 @@ struct Clips:ToolView{
             }
         }
         reverse(next.begin(),next.end());clips.swap(next);top=0;
-        for(auto& e:clips)if(!e.png.empty()&&!e.thumb){
-            try{e.previewPng();}catch(const Str&){e.value.clear();}
-        }
+        for(auto& e:clips)if(!e.png.empty()&&e.value.empty())e.describePng();
         clips.erase(remove_if(clips.begin(),clips.end(),[](auto& e){return e.value.empty();}),clips.end());
         adjust();repaint();
     }
@@ -235,6 +248,9 @@ struct Clips:ToolView{
         Pen rule(Color(27,ink.GetR(),ink.GetG(),ink.GetB()));
         for(int j=top;j<min(int(visible.size()),top+capacity());j++){
             int i=visible[j];auto& item=list()[i];int y=(search?44:4)+(j-top)*60;
+            if(!item.png.empty()&&!item.thumb&&!item.previewFailed){
+                try{item.previewPng();}catch(const Str&){item.previewFailed=true;}
+            }
             bool over=hover>=100&&hover%100==i;
             hits.emplace_back(Rect(8,y,W-16,60),100+i);
             if(look.highlight&&over)roundBox(g,{8,y+2,W-16,56},5,Color(17,ink.GetR(),ink.GetG(),ink.GetB()));

@@ -12,6 +12,8 @@
 | Shelf | File paths in `%LOCALAPPDATA%\Oryn\shelf.txt` | Remove rows or clear the shelf. The originals remain on disk. |
 | Saved links | Page titles and full URLs protected by Windows for your account in `%LOCALAPPDATA%\Oryn\shelf-links.dat` | Remove links or clear the shelf. |
 | Temporary shelf | Temporary references and imported files | Close the shelf. Save clipboard imports elsewhere first. |
+| Shelf collections | Windows protects saved groups of file paths and links for your account in `%LOCALAPPDATA%\Oryn\shelf-collections.dat`. | Select the collection in Shelf and choose **Delete collection**. |
+| Workflows, snippets, and quicklinks | Names and Windows-protected action data in `HKEY_CURRENT_USER\Software\Oryn\Actions`. Names are readable for search. | Select **Workflows > Saved actions**, choose an item, and select **Remove from search**. |
 | Recordings and exports | Screen recordings go to **Videos > Oryn**. File conversions normally save copies beside the originals. | Delete the output files in File Explorer. |
 
 Kitski uses Windows Data Protection API (DPAPI) for note text, saved signatures,

@@ -250,7 +250,9 @@ static void smartPaste(HWND h,HWND target,Path directory={}){
         vector<pair<Str,int>> rows={{L"Add to shelf",83},{L"ZIP",21},{L"Rename",Type}};
         if(same&&type==L"Images")rows.push_back({L"Combine into PDF",22});
         if(same&&type==L"PDF"&&files.size()>1)rows.push_back({L"Merge PDFs",22});
+        int quick=int(rows.size());rows.emplace_back(L"Quick actions",160);
         int op=menu.choose(L"Smart Paste",to_wstring(files.size())+L" files",rows);
+        if(op==quick){Actions::start(L"QuickActions",files,h);return;}
         if(op==0)park(files);if(op==1)ConvertPanel().start(files,L"ZIP");if(op==2)Batch().start(files);
         if(op==3)ConvertPanel().start(files,type==L"PDF"?L"Merge":L"PDF");return;
     }
@@ -308,7 +310,9 @@ static void smartPaste(HWND h,HWND target,Path directory={}){
     if(link)rows.push_back({L"Download media",21});
     else if(json)rows.push_back({L"Validate JSON",87});
     else if(!link&&!colour){rows.push_back({L"Translate",99});rows.push_back({L"Word count",Type});}
+    int tools=int(rows.size());rows.emplace_back(L"Text tools",Type);
     int n=menu.choose(L"Smart Paste",colour?L"Colour":link?L"Link":json?L"JSON":L"Text",rows);
+    if(n==tools){Actions::textTools(h);return;}
     if(n<0)return;
     if(n<base){auto result=results[n]();copyText(h,result);pasteResult(target);}
     else if(n==base)QRCard().start(s);

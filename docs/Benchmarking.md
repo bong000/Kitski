@@ -1,6 +1,6 @@
 # Benchmark Kitski
 
-[Download Kitski Benchmark for Windows x64](https://github.com/bong000/Oryn/releases/download/v0.6.0/Kitski.Benchmark.exe)
+[Download Kitski Benchmark for Windows x64](https://github.com/bong000/Kitski/releases/latest/download/Kitski.Benchmark.exe)
 
 1. Open **Kitski.Benchmark.exe**. The standard test runs without installing Kitski.
 2. Optional: Turn on **Include file and media tools** to test up to 65 more operations.
@@ -35,7 +35,7 @@ The browser receives the summary in the draft URL. The saved text report
 also includes available memory and individual tool measurements. You can
 attach the file to an issue after reviewing it.
 
-[Browse community benchmarks](https://github.com/bong000/Oryn/issues?q=is%3Aissue%20in%3Atitle%20%22Benchmark%22%20-%22Bug%22)
+[Browse community benchmarks](https://github.com/bong000/Kitski/issues?q=is%3Aissue%20in%3Atitle%20%22Benchmark%22%20-%22Bug%22)
 
 To compare submitted results, sign in to GitHub CLI and run the following
 command from the repository in PowerShell. The script reads up to 500

@@ -13,6 +13,53 @@ struct Probe:View{
 };
 static int checksHidden(){
     {
+        Storage::MapView map;
+        auto now=GetTickCount64();
+        map.measuredAt=now;
+        map.req.root=L"C:\\one\\";
+        Storage::Request dest{L"C:\\two\\",true};
+        map.cache.push_back({{L"C:\\old\\",true},{},now-31000,1024});
+        map.cache.push_back({dest,{},now,1024});
+        map.cache.back().result.skipped=17;
+        for(int i=0;i<3;++i)
+            map.cache.push_back({{to_wstring(i),true},{},now,1024});
+        map.change(dest);
+        require(!map.loading&&map.data.skipped==17&&map.cache.size()==4&&
+                map.cache.front().request.root==L"0",L"Storage cache hit before eviction");
+        map.data.lists[0].items.resize(1);
+        map.data.lists[0].items[0].path.reserve(2200000);
+        map.change({L"C:\\one\\",true});
+        require(!map.loading&&map.cache.size()==3,L"Skip oversized storage reports");
+    }
+    {
+        Temp temp;
+        auto image=canvas(480,320);
+        {Graphics g(image.get());g.Clear(Color::White);SolidBrush brush(Color::Blue);g.FillEllipse(&brush,30,30,200,200);}
+        auto jpeg=temp.root/L"target.jpg";
+        for(auto limit:{1800,12000}){
+            jpegTarget(image,jpeg,limit);
+            require(fs::file_size(jpeg)<=uint64_t(limit)&&load(jpeg)->GetWidth()>0,L"JPEG size and decode");
+        }
+        Capture capture;capture.desktop=image;capture.W=480;capture.H=320;
+        auto target=canvas(480,320);
+        {Graphics g(target.get());g.Clear(Color::Red);g.SetClip(Rect(100,100,40,40));capture.background(g);}
+        Color inside,outside;target->GetPixel(110,110,&inside);target->GetPixel(99,110,&outside);
+        require(inside.GetValue()==Color::Blue&&outside.GetValue()==Color::Red,L"Capture clip origin and bounds");
+        ClipEntry original;original.encode(image);
+        Clips history;history.starFile=temp.root/L"stars.dat";
+        history.stars.assign(12,original);history.persist();history.stars.clear();history.restore();
+        history.saved=true;history.query=L"480";history.W=478;history.H=222;
+        auto view=canvas(history.W,history.H);Graphics g(view.get());
+        require(history.stars.size()==12&&!history.stars.front().thumb,L"Defer favourite thumbnails");
+        history.draw(g);
+        require(history.visible.size()==12&&history.stars[0].thumb&&history.stars[1].thumb&&
+                !history.stars[2].thumb,L"Only render visible thumbnails");
+        history.top=10;history.hits.clear();history.draw(g);
+        require(history.stars.back().thumb&&!history.stars[5].thumb,L"Render newly visible favourites");
+        ClipEntry invalid;invalid.png=original.png;invalid.png[16]=255;
+        require(!invalid.describePng(),L"Reject oversized image headers");
+    }
+    {
         Temp temp;Items paths={temp.root/L"my file.pdf",temp.root/L"second.png"};
         for(auto& p:paths)writeText(p,L"test");
         auto block=dropData(paths);auto decoded=droppedFiles((HDROP)block);GlobalFree(block);
@@ -479,6 +526,15 @@ static int checksHidden(){
     }
     if(GetGuiResources(GetCurrentProcess(),GR_GDIOBJECTS)!=resources)return 7;
     std::cout<<"Live Ink exception cleanup OK\n";
+    {
+        Lecture ink;
+        auto& shape=ink.slides[0].emplace_back();
+        shape.tool=Box;shape.a={0,0};shape.b={100,40};shape.width=2;
+        shape.angle=90;shape.pose={2,0,300,220};
+        // The right edge rotates to the bottom before the drag and resize.
+        Point edge=shape.pose.map({50,70});
+        if(ink.pick(edge,true)!=0||ink.pick(edge)!=0||ink.pick({50,70},true)!=-1)return 251;
+    }
     std::vector<BYTE> bytes{1,2,3,4,5};
     auto encrypted=protect(bytes,true,true);
     if(protect(encrypted,false,true)!=bytes)return 8;

@@ -3,6 +3,48 @@ bool autoHide=pref(L"HideFullscreen",1)!=0,covered=false,menuOpen=false,refreshi
 float visibility=1,fadeFrom=1;
 double fadeStart=0;
 bool parked()const{return covered&&visibility==0;}
+// A single player lives on the tray thread. Coalesce geometry events during
+// drags, and only subscribe to the foreground window's thread.
+inline static thread_local Player* watching=nullptr;
+HWINEVENTHOOK focusHook=nullptr,geometryHook=nullptr;
+HWND watchedWindow=nullptr;
+UINT visibilityInterval=0;
+bool visibilityPending=false;
+static void CALLBACK windowChanged(HWINEVENTHOOK hook,DWORD,HWND window,LONG object,LONG child,DWORD,DWORD){
+    auto a=watching;
+    if(!a||a->visibilityPending)return;
+    if(hook!=a->focusHook&&(hook!=a->geometryHook||window!=a->watchedWindow||object!=OBJID_WINDOW||child!=CHILDID_SELF))return;
+    a->visibilityPending=SetTimer(a->h,10,40,nullptr)!=0;
+}
+void watchForeground(){
+    auto active=GetForegroundWindow();
+    if(active!=watchedWindow||!geometryHook){
+        if(geometryHook)UnhookWinEvent(geometryHook);
+        geometryHook=nullptr;watchedWindow=active;
+        DWORD thread=active?GetWindowThreadProcessId(active,nullptr):0;
+        if(thread&&thread!=GetCurrentThreadId())
+            geometryHook=SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE,EVENT_OBJECT_LOCATIONCHANGE,nullptr,
+                                         windowChanged,0,thread,WINEVENT_OUTOFCONTEXT);
+    }
+    // Videos on a second display can change without taking focus.
+    UINT interval=geometryHook&&MonitorFromWindow(active,MONITOR_DEFAULTTONULL)==
+        MonitorFromRect(&work,MONITOR_DEFAULTTONEAREST)?750:200;
+    if(interval!=visibilityInterval&&SetTimer(h,5,interval,nullptr))visibilityInterval=interval;
+}
+void watchFullscreen(bool enable){
+    if(!enable){
+        if(watching==this)watching=nullptr;
+        if(focusHook)UnhookWinEvent(focusHook);
+        if(geometryHook)UnhookWinEvent(geometryHook);
+        focusHook=geometryHook=nullptr;watchedWindow=nullptr;visibilityPending=false;
+        visibilityInterval=0;KillTimer(h,5);KillTimer(h,10);return;
+    }
+    if(focusHook)return;
+    watching=this;
+    focusHook=SetWinEventHook(EVENT_SYSTEM_FOREGROUND,EVENT_SYSTEM_FOREGROUND,nullptr,
+                              windowChanged,0,0,WINEVENT_OUTOFCONTEXT);
+    if(focusHook)watchForeground();else SetTimer(h,5,200,nullptr);
+}
 static bool covers(HWND app,HWND player,const RECT& bounds){
     if(!app||app==player||app==GetDesktopWindow()||app==GetShellWindow()||
         !IsWindowVisible(app)||IsIconic(app))return false;
@@ -23,12 +65,18 @@ static bool covers(HWND app,HWND player,const RECT& bounds){
     DWORD cloaked=0;
     return FAILED(DwmGetWindowAttribute(app,DWMWA_CLOAKED,&cloaked,sizeof(cloaked)))||!cloaked;
 }
+#ifdef ORYN_ENABLE_TESTS
+HWND testVideo=nullptr;
+#endif
 bool fullscreen()const{
     if(!autoHide||mode==Ball)return false;
     POINT center{(work.left+work.right)/2,(work.top+work.bottom)/2};
     auto monitor=MonitorFromPoint(center,MONITOR_DEFAULTTONEAREST);
     MONITORINFO mi{sizeof(mi)};
     if(!GetMonitorInfoW(monitor,&mi))return false;
+#ifdef ORYN_ENABLE_TESTS
+    if(testVideo)return covers(testVideo,h,mi.rcMonitor);
+#endif
     auto active=GetForegroundWindow();
     if(covers(active,h,mi.rcMonitor))return true;
     // A video on another display can remain fullscreen after focus moves away.

@@ -11,7 +11,7 @@ class ReleaseGate(unittest.TestCase):
     def setUp(self):
         self.release = dict(tag_name="v0.5.1", draft=False, prerelease=False, assets=[
             dict(state="uploaded", size=100, browser_download_url=
-                 "https://github.com/bong000/Oryn/releases/download/v0.5.1/Oryn-Setup.exe")])
+                 "https://github.com/bong000/Kitski/releases/download/v0.5.1/Oryn-Setup.exe")])
         self.history = [dict(name="0.4.2")]
         self.queue = dict(total_count=0, incomplete_results=False)
 
@@ -25,10 +25,10 @@ class ReleaseGate(unittest.TestCase):
         self.assertIsNone(self.check())
 
     def test_kitski_upgrade(self):
-        self.release.update(tag_name="v0.6.0")
+        self.release.update(tag_name="v0.7.0")
         asset = self.release["assets"][0]
-        asset["browser_download_url"] = "https://github.com/bong000/Oryn/releases/download/v0.6.0/Kitski-Setup.exe"
-        self.assertEqual(self.check(), "v0.6.0")
+        asset["browser_download_url"] = "https://github.com/bong000/Kitski/releases/download/v0.7.0/Kitski-Setup.exe"
+        self.assertEqual(self.check(), "v0.7.0")
 
     def test_already_published(self):
         for version in ("0.5.1", "0.10.0"):

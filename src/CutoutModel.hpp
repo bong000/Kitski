@@ -64,10 +64,16 @@ static vector<float> cutoutLight(OCRData& d,CutoutSessions& nets,bool batch){
         }
         if(hi<=3.f/255||lo>=252.f/255)continue;
         int l=clamp(x-32,0,n-t),top=clamp(y-32,0,n-t);
-        for(int i=0;i<area;i++){
-            int at=(top+i/t)*n+l+i%t;
-            for(int c=0;c<3;c++)input[c*area+i]=d.pixels()[4*at+c]*(2.f/255)-1;
-            input[3*area+i]=baseMask[at];
+        for(int j=0;j<t;j++){
+            int at=(top+j)*n+l;
+            auto src=d.pixels()+4*at;
+            auto dst=input.data()+j*t;
+            copy_n(baseMask.data()+at,t,dst+3*area);
+            for(int i=0;i<t;i++){
+                dst[i]=src[4*i]*(2.f/255)-1;
+                dst[area+i]=src[4*i+1]*(2.f/255)-1;
+                dst[2*area+i]=src[4*i+2]*(2.f/255)-1;
+            }
         }
         if(!detail)detail=std::make_unique<Model>(L"cutout-detail");
         auto tile=detail->infer(input,4,t,t);

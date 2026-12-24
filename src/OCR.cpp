@@ -168,10 +168,6 @@ static void process(OCRData& d,Models& models){
     auto boxes=detect(d,models.detector);
     if(boxes.empty()&&d.width>d.height*2)boxes.push_back({0,0,d.width,d.height});
     if(boxes.empty())return;
-    if(!models.english&&boxes.size()>=12&&GetActiveProcessorCount(ALL_PROCESSOR_GROUPS)>=8){
-        check(api->EnableCpuMemArena(opts));
-        check(api->SetIntraOpNumThreads(opts,5));
-    }
     if(!models.english)models.english=make_unique<Model>(L"en_pp-ocrv5_mobile_rec",L"en");
     auto& en=*models.english;
     auto& ar=models.ar;
@@ -264,9 +260,18 @@ int wmain(int argc,wchar_t** argv){
         auto get=(decltype(&OrtGetApiBase))GetProcAddress(lib,"OrtGetApiBase");if(!lib||!get)return 1;
         api=get()->GetApi(ORT_API_VERSION);if(!api)return 1;
         check(api->CreateEnv(ORT_LOGGING_LEVEL_ERROR,"Oryn",&env));check(api->DisableTelemetryEvents(env));
-        check(api->CreateSessionOptions(&opts));check(api->SetIntraOpNumThreads(opts,3));
-        // Avoid retaining scratch arenas across captures of different sizes.
-        check(api->DisableCpuMemArena(opts));
+        check(api->CreateSessionOptions(&opts));
+        // Reuse scratch buffers only when the short-lived CPU worker has headroom.
+        DWORD_PTR affinity=0,system=0;
+        unsigned available=0;
+        if(GetProcessAffinityMask(GetCurrentProcess(),&affinity,&system))
+            for(;affinity;affinity&=affinity-1)++available;
+        MEMORYSTATUSEX ram{};ram.dwLength=sizeof ram;
+        SYSTEM_POWER_STATUS power{};
+        bool fast=!gpu&&available>=8&&GlobalMemoryStatusEx(&ram)&&ram.ullAvailPhys>=1280ull*1024*1024
+                  &&GetSystemPowerStatus(&power)&&power.ACLineStatus==1;
+        check(api->SetIntraOpNumThreads(opts,fast?5:available&&available<3?int(available):3));
+        if(!fast)check(api->DisableCpuMemArena(opts));
         check(api->DisableMemPattern(opts));
         if(gpu){
             using EnableDml=OrtStatus*(ORT_API_CALL*)(OrtSessionOptions*,int);

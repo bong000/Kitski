@@ -1,5 +1,6 @@
 #pragma once
 #include "FileActivity.hpp"
+#include "VideoEncoders.hpp"
 static void checkpoint();
 #include "Documents.hpp"
 #include <wincodec.h>
@@ -116,15 +117,28 @@ static Pic load(Path p,bool restrictImage=false){
 }
 static void jpegTarget(Pic b,const Path& out,uint64_t limit){
     auto pic=resizePic(b,b->GetWidth(),b->GetHeight(),true);
+    // Probe quality in memory for typical images. Bound scratch use on large photos.
+    const CLSID jpeg={0x557cf401,0x1a04,0x11d3,{0x9a,0x73,0x00,0x00,0xf8,0x1e,0xf3,0x2e}};
     for(;;){
-        int lo=42,hi=96,best=0;
+        int lo=42,hi=96,best=0,last=0;
+        uint64_t bytes=0;
+        bool memory=uint64_t(pic->GetWidth())*pic->GetHeight()<=4096*2160;
         while(lo<=hi){
-            checkpoint();int q=(lo+hi)/2;savePic(pic,out,q);
-            if(fs::file_size(out)<=limit){best=q;lo=q+1;}else hi=q-1;
+            checkpoint();int q=(lo+hi)/2;
+            if(memory){
+                ComPtr<IStream> stream;stream.Attach(SHCreateMemStream(nullptr,0));
+                EncoderParameters params{};params.Count=1;
+                params.Parameter[0]={EncoderQuality,1,EncoderParameterValueTypeLong,&q};
+                STATSTG stat{};
+                memory=stream&&pic->Save(stream.Get(),&jpeg,&params)==Ok&&SUCCEEDED(stream->Stat(&stat,STATFLAG_NONAME));
+                if(memory)bytes=stat.cbSize.QuadPart;
+            }
+            if(!memory){savePic(pic,out,q);last=q;bytes=fs::file_size(out);}
+            if(bytes<=limit){best=q;lo=q+1;}else hi=q-1;
         }
-        if(best){savePic(pic,out,best);return;}
+        if(best){if(best!=last)savePic(pic,out,best);return;}
         require(max(pic->GetWidth(),pic->GetHeight())>24,L"Target is too small for a JPEG.");
-        double scale=min(.85,.94*sqrt(double(limit)/fs::file_size(out)));
+        double scale=min(.85,.94*sqrt(double(limit)/bytes));
         pic=resizePic(pic,max(1,int(pic->GetWidth()*scale)),max(1,int(pic->GetHeight()*scale)),true);
     }
 }
@@ -136,18 +150,40 @@ static double number(Str s,double lo,double hi){
 static vector<Str> split(Str input,wchar_t delimiter){
     vector<Str> v;wistringstream in(input);Str item;while(getline(in,item,delimiter))v.push_back(item);return v;
 }
-static void picture(const Path& src,const Path& dst,Str op,Str arg,const Items& files){
+struct ImageRecipe {
+    int width=1920,height=1920,quality=85;
+    bool keepAspect=true;
+    Str format=L"WebP";
+    bool mono=false,mirror=false;
+    int limitMB=0,percent=0;
+};
+static void picture(const Path& src,const Path& dst,Str op,Str arg,const Items& files,const ImageRecipe* recipe=nullptr){
     if(op==L"PDF"){
         PDF::Doc doc;for(auto& f:files){checkpoint();doc.insert(load(f));}doc.save(dst);return;
     }
-    auto pic=load(src);
+    auto pic=load(src,recipe!=nullptr);
     int w=pic->GetWidth(),h=pic->GetHeight();
+    if(recipe){
+        auto& r=*recipe;
+        if(r.percent||r.keepAspect){
+            double scale=r.percent?r.percent/100.:min({1.,r.width?double(r.width)/w:1.,r.height?double(r.height)/h:1.});
+            w=max(1,int(round(w*scale)));h=max(1,int(round(h*scale)));
+        }else{
+            w=r.width;h=r.height;
+            require(w>0&&h>0,L"Enter a width and height.");
+        }
+        require(uint64_t(w)*h<=64000000,L"Choose a smaller image size.");
+        // Rebuild pixels once, dropping source metadata and preserving alpha except for JPEG.
+        pic=resizePic(pic,w,h,r.format==L"JPG");
+        if(r.mirror)pic->RotateFlip(RotateNoneFlipX);
+        op=r.mono?L"Mono":r.format;
+    }
     if(op==L"Compress"){jpegTarget(pic,dst,uint64_t(number(arg,.001,100000)*1e6));return;}
     if(op==L"Rotate")pic->RotateFlip(Rotate90FlipNone);
     if(op==L"Mirror")pic->RotateFlip(RotateNoneFlipX);
     if(op==L"Resize"){int nw=int(number(arg,1,16384));pic=resizePic(pic,nw,max(1,int(round(double(h)*nw/w))));}
     if(op==L"Mono"){
-        Rect r(0,0,w,h);BitmapData data;pic->LockBits(&r,ImageLockModeRead|ImageLockModeWrite,PixelFormat32bppARGB,&data);
+        Rect r(0,0,w,h);BitmapData data;require(pic->LockBits(&r,ImageLockModeRead|ImageLockModeWrite,PixelFormat32bppARGB,&data)==Ok,L"Could not access image pixels.");
         for(int y=0;y<h;y++){BYTE* b=(BYTE*)data.Scan0+y*data.Stride;for(int x=0;x<w;x++,b+=4)b[0]=b[1]=b[2]=BYTE((b[0]*29+b[1]*150+b[2]*77)/256);}
         pic->UnlockBits(&data);
     }
@@ -157,13 +193,17 @@ static void picture(const Path& src,const Path& dst,Str op,Str arg,const Items& 
         for(int i=0;i<n;i++){checkpoint();auto b=load(files[i]);int k=min(b->GetWidth(),b->GetHeight());
             g.DrawImage(b.get(),Rect(i%cols*720+8,i/cols*720+8,704,704),(int(b->GetWidth())-k)/2,(int(b->GetHeight())-k)/2,k,k,UnitPixel);}
     }
-    if(op==L"JPG"||op==L"BMP")pic=resizePic(pic,w,h,true);
+    if(recipe){
+        op=recipe->format;
+        if(recipe->limitMB){jpegTarget(pic,dst,uint64_t(recipe->limitMB)*1000000);return;}
+    }else if(op==L"JPG"||op==L"BMP")pic=resizePic(pic,w,h,true);
     if(op==L"WebP"||op==L"AVIF"){
         Temp tmp;auto png=tmp.root/L"image.png";savePic(pic,png);
         Args flags=op==L"AVIF"?Args{L"-c:v",L"libaom-av1",L"-still-picture",L"1",L"-cpu-used",L"6",L"-crf",L"25"}:Args{L"-c:v",L"libwebp",L"-quality",L"92"};
+        if(recipe)flags.back()=to_wstring(recipe->quality);
         require(!ff(png,flags,dst),L"Image encoder unavailable.");return;
     }
-    savePic(pic,dst);
+    savePic(pic,dst,recipe?recipe->quality:94);
 }
 static Str codecUsed;
 struct GifOptions{
@@ -232,7 +272,8 @@ static void media(Path src,Path out,bool video,Str op,Str arg,const CropPlan* ed
         if(movie){
             // On a short trim, starting the GPU encoder can cost more than
             // encoding the entire selection. Keep hardware fallback available.
-            Args codecs={L"h264_nvenc",L"h264_qsv",L"h264_amf",L"libx264"};
+            auto order=h264Encoders();
+            Args codecs(order.begin(),order.end());
             if(shortClip)rotate(codecs.begin(),codecs.end()-1,codecs.end());
             for(const auto& codec:codecs){
                 auto cfg=flags;cfg.insert(cfg.end(),{L"-c:v",codec,L"-pix_fmt",L"yuv420p",L"-c:a",L"aac"});
@@ -412,11 +453,13 @@ struct Conversion{
     map<Path,PDF::Stamp> stamps;map<Path,Path> prepared;
     CropPlan framing;GifOptions gif;
     Temp work;Items files;Str op,arg;Pic signature;
+    ImageRecipe recipe;
+    Path outputFolder;
     atomic<int> current{0};vector<Product> outputs;
     Str error;
     Path stage(Path src,Str ending,Str label={}){
         auto file=work.root/(to_wstring(outputs.size())+ending);
-        auto dest=src.parent_path()/(src.stem().wstring()+L" - "+(label.empty()?op:label)+ending);
+        auto dest=(outputFolder.empty()?src.parent_path():outputFolder)/(src.stem().wstring()+L" - "+(label.empty()?op:label)+ending);
         outputs.push_back({src,file,dest});return file;
     }
     void processPDF(Path f){
@@ -480,6 +523,11 @@ struct Conversion{
                 page.insert(image);page.save(stage(f,L".pdf",L"Scan"));current++;continue;
             }
             checkpoint();Str type=matchesType(f);
+            if(op==L"Workflow"){
+                require(type==L"Images",L"Choose images for this workflow.");
+                picture(f,stage(f,L"."+lower(recipe.format),L"Export"),op,arg,files,&recipe);
+                current++;continue;
+            }
             if(op==L"Crop"){
                 if(type==L"Images")savePic(framing.image(load(f,true)),stage(f,L".png"));
                 else{

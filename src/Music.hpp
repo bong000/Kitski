@@ -157,7 +157,7 @@ struct Player{
             }
             if(i==6){
                 autoHide=!autoHide;store(L"HideFullscreen",autoHide);
-                if(autoHide)SetTimer(h,5,200,nullptr);else KillTimer(h,5);
+                watchFullscreen(autoHide);
                 checkFullscreen();
             }
             if(i==1){feed->spotify=!feed->spotify;store(L"PreferSpotify",feed->spotify);SetEvent(feed->wake);}
@@ -270,7 +270,11 @@ struct Player{
         playerWindow=h;
         if(!playerTimer)playerTimer=CreateWaitableTimerExW(nullptr,nullptr,2,TIMER_ALL_ACCESS);
         LARGE_INTEGER due;due.QuadPart=-10000LL*ms;
-        if(!playerTimer||!SetWaitableTimer(playerTimer,&due,ms,nullptr,nullptr,FALSE))SetTimer(h,4,ms,nullptr);
+        if(!playerTimer||!SetWaitableTimer(playerTimer,&due,ms,nullptr,nullptr,FALSE)){
+            if(playerTimer)CancelWaitableTimer(playerTimer);
+            playerWindow=nullptr;
+            SetTimer(h,4,ms,nullptr);
+        }else KillTimer(h,4);
     }
     void pulse(){
         double now=nowMs();float dt=std::clamp(float(now-lastTick),0.f,30.f);lastTick=now;
@@ -431,7 +435,11 @@ struct Player{
                 else show();
                 return 0;
             }
-            if(w==5){checkFullscreen();return 0;}
+            if(w==5||w==10){
+                if(w==10){KillTimer(h,10);visibilityPending=false;}
+                if(focusHook)watchForeground();
+                checkFullscreen();return 0;
+            }
             if(covered&&w!=4)return 0;
             if(w==4){pulse();return 0;}
             if(w==2&&!down&&!menuOpen){
@@ -531,6 +539,7 @@ struct Player{
             }
             return 0;
         case WM_DESTROY:
+            watchFullscreen(false);
             DockMotion::end(h,8);
             DockMotion::anchors[DockMotion::Music]={};
             playerWindow=nullptr;if(playerTimer){CloseHandle(playerTimer);playerTimer=nullptr;}
@@ -664,10 +673,10 @@ static void musicPlayer(bool tucked){
     HWND hwnd=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_LAYERED|WS_EX_TOPMOST,cls,L"Kitski Music",WS_POPUP,0,0,1,1,nullptr,nullptr,wc.hInstance,nullptr);
     if(!hwnd){delete a;return;}
     a->h=a->feed->hwnd=hwnd;SetWindowLongPtrW(hwnd,GWLP_USERDATA,(LONG_PTR)a);
-    if(a->autoHide)SetTimer(hwnd,5,200,nullptr);
     POINT pt;GetCursorPos(&pt);
     a->saved.load(DockMotion::Music);
     a->restoreMonitor(MonitorFromPoint(pt,MONITOR_DEFAULTTONEAREST));
+    if(a->autoHide)a->watchFullscreen(true);
     a->switchTo(tucked?Tab:Card);
     if(!testing&&!a->saved.valid()){
         LONG top=std::clamp(a->origin.y+a->p.rows/2-LONG(DockMotion::tab*a->scale+.5f)/2,

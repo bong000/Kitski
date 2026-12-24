@@ -58,6 +58,7 @@ static void tick(){
     }
     if(clock.expire(GetTickCount64())){
         chime();
+        Companion::notify();
         if(pill)pill->alert();
         else if(window)FlashWindow(window,TRUE);
         else if(!dock(nullptr))note(L"Time's up.");

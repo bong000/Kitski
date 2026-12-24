@@ -476,14 +476,17 @@ static bool settingsCapture(int id){
     if(p->warning.empty())p->listening=-1;
     p->invalidate();return true;
 }
-static void settingsWindow(int section){
+static void settingsWindow(int section,int feature){
     constexpr auto cls=L"Oryn.Appearance";
     if(HWND current=FindWindowW(cls,nullptr)){
         auto panel=GetWindowThreadProcessId(current,nullptr)==GetCurrentThreadId()?
             (AppearancePanel*)GetWindowLongPtrW(current,GWLP_USERDATA):nullptr;
         if(panel&&panel->exiting)DestroyWindow(current);
         else{
-            if(panel)panel->navigate(section);
+            if(panel){
+                if(feature>=0)panel->group=feature;
+                panel->navigate(section);
+            }
             ShowWindow(current,SW_RESTORE);SetForegroundWindow(current);return;
         }
     }
@@ -497,6 +500,7 @@ static void settingsWindow(int section){
     MONITORINFO mi{sizeof(mi)};GetMonitorInfoW(monitor,&mi);auto work=mi.rcWork;
     UINT dpi=std::min<UINT>(monitorDpi(monitor),std::max(72L,std::min((work.right-work.left-18)*96/AppearancePanel::total,(work.bottom-work.top-18)*96/514)));
     auto p=new AppearancePanel();
+    if(feature>=0)p->group=feature;
     DWORD compact=0,n=sizeof compact;
     if(!RegGetValueW(HKEY_CURRENT_USER,Appearance::key,L"SettingsCompact",RRF_RT_REG_DWORD,nullptr,&compact,&n)&&compact)
         p->rail=p->targetRail=p->narrow;
@@ -524,8 +528,8 @@ static void settingsWindow(int section){
 static int testAppearance(){
     CreateDirectoryW(L"checks",nullptr);
     for(auto& entry:Keys::list){entry.value=Keys::freshValue(entry);entry.active=!(entry.value&Keys::disabled);}
-    if(Updates::parse(L"https://github.com/bong000/Oryn/releases/tag/v0.10.1")!=10001||
-        Updates::parse(L"https://github.com/bong000/Oryn/releases/tag/v1.0.0-rc")||
+    if(Updates::parse(L"https://github.com/bong000/Kitski/releases/tag/v0.10.1")!=10001||
+        Updates::parse(L"https://github.com/bong000/Kitski/releases/tag/v1.0.0-rc")||
         Updates::parse(L"https://other.example/v1.0.0"))return 48;
     AppearancePanel p;
     if(!p.init(96,AppearancePanel::General)||p.scene||p.preview.rt)return 1;
@@ -544,9 +548,28 @@ static int testAppearance(){
     if(p.rail!=p.narrow||p.hit(33-p.rail,39)!=1010||p.hit(33-p.rail,141)!=1001)return 46;
     p.settingsAction(1010);p.draw();if(p.rail!=p.wide)return 47;
     p.navigate(AppearancePanel::Features);
-    for(int group=0;group<6;group++){
+    for(int group=0;group<7;group++){
         p.settingsAction(1100+group);p.draw();
         if(p.group!=group||p.hit(45,150)<0)return 43;
+    }
+    for(int tab=0;tab<3;tab++){
+        p.settingsAction(290+tab);p.draw();GdiFlush();
+        auto aligned=[&](const auto& spans,int first,int y,int base){
+            float edge=first,gap=spans[1].x-spans[0].x-spans[0].width;
+            if(gap<22)return false;
+            for(auto s:spans){
+                if(fabsf(s.x-edge)>.1f||p.hit(s.x+s.width/2,y)!=base++)return false;
+                edge=s.x+s.width+gap;
+            }
+            return fabsf(edge-gap-831)<.1f;
+        };
+        if(!aligned(p.featureSpans,41,87,1100)||!aligned(p.behaviorSpans,405,144,290))return 54;
+        if(p.hit(45,150)!=260||p.hit(310,315)!=280||p.hit(812,191)<260)return 51;
+        if(p.hit(313,457)!=260+Companion::HoldFiles)return 52;
+        for(int i=0;i<Companion::choices[Companion::Coat].count;i++)
+            if(p.hit(52+30*i,281)!=1500+i)return 53;
+        std::ofstream out("checks/fox-settings"+std::to_string(tab)+".bgra",std::ios::binary);
+        out.write((char*)p.canvas.bits,p.total*p.h*4);
     }
     p.navigate(AppearancePanel::Bindings);p.draw();
     if(p.hit(200,132)!=1200||p.hit(395,132)!=1300)return 44;
@@ -563,7 +586,7 @@ static int testAppearance(){
     auto highlight=p.prefs.highlight;p.prefs.highlight=false;
     if(!checkHover(1201,190,188,9))return 49;
     p.navigate(AppearancePanel::Features);p.settingsAction(1103);
-    if(!checkHover(1103,511,90,10))return 50;
+    if(!checkHover(1103,int(p.featureSpans[3].x)-6,87,10))return 50;
     p.prefs.highlight=highlight;p.navigate(AppearancePanel::Bindings);
     p.settingsAction(1200);p.bindKey(VK_ESCAPE);if(p.listening!=-1)return 45;
     p.navigate(AppearancePanel::General);p.prefs.style=Appearance::Frost;

@@ -7,11 +7,11 @@ Select a file for relevant actions, or start typing to find a tool.</p>
 
 <!-- github-gallery -->
 <p align="center">
-  <a href="https://github.com/bong000/Oryn/releases/latest/download/Kitski-Setup.exe"><strong>Download Kitski for Windows x64</strong></a>
+  <a href="https://github.com/bong000/Kitski/releases/latest/download/Kitski-Setup.exe"><strong>Download Kitski for Windows x64</strong></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/bong000/Oryn/releases/download/v0.6.0/Kitski-in-action.mp4">▶ Watch Kitski in action</a> (1:34, MP4)
+  <a href="https://github.com/bong000/Kitski/releases/download/v0.6.0/Kitski-in-action.mp4">▶ Watch Kitski in action</a> (1:34, MP4)
 </p>
 
 <!-- /github-gallery -->
@@ -95,6 +95,7 @@ In **Customize home ring**, select a slot to change its tool.
 | What you want to do | Guide |
 | --- | --- |
 | Install components, search commands, change shortcuts, or customize the ring | [Set up Kitski](docs/setup.md) |
+| Save image workflows, text snippets, quicklinks, or Shelf collections | [Run a workflow](docs/workflows.md) |
 | Capture a screen, record a video, draw over an app, measure pixels, or sample a color | [Capture and annotate](docs/screen.md) |
 | Copy text from an image, scan or create QR codes, or translate a selection | [Read and translate text](docs/text.md) |
 | Find a copied item, remove link trackers, reformat text, or paste an image as a file | [Use the clipboard and Smart Paste](docs/clipboard.md) |
@@ -114,10 +115,10 @@ opened in **140 ms**. Searching for the `voice notes` command took **0.23 ms**.
 [full performance results](docs/Oryn-Performance.md).
 
 [Run the benchmark on your PC](docs/Benchmarking.md) or
-[browse community results](https://github.com/bong000/Oryn/issues?q=is%3Aissue%20in%3Atitle%20%22Benchmark%22%20-%22Bug%22).
+[browse community results](https://github.com/bong000/Kitski/issues?q=is%3Aissue%20in%3Atitle%20%22Benchmark%22%20-%22Bug%22).
 
 To report a problem, right-click the Kitski tray icon and select **Settings > About > Report a problem**.
-You can also [open an issue on GitHub](https://github.com/bong000/Oryn/issues/new/choose).
+You can also [open an issue on GitHub](https://github.com/bong000/Kitski/issues/new/choose).
 
 ## Privacy
 

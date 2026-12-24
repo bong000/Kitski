@@ -90,6 +90,14 @@ public:
         }catch(HRESULT hr){status=hr;hide();}
     }
     void hide(){if(win)ShowWindow(win,SW_HIDE);}
+    bool showPair(HWND front,int x,int y,int inset){
+        if(!win||FAILED(status))return false;
+        constexpr UINT flags=SWP_SHOWWINDOW|SWP_NOACTIVATE;
+        auto pair=BeginDeferWindowPos(2);
+        if(pair)pair=DeferWindowPos(pair,front,HWND_TOPMOST,x,y,0,0,flags|SWP_NOSIZE);
+        if(pair)pair=DeferWindowPos(pair,win,front,x+inset,y+inset,pixels,pixels,flags);
+        return pair&&EndDeferWindowPos(pair);
+    }
     bool resize(int size){
         if(FAILED(status))return false;
         if(size==pixels)return true;

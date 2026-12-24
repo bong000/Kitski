@@ -83,8 +83,21 @@ int wmain(int argc,wchar_t** argv){
         Notes::Book b,restored;
         b.pages={L"one",L"two"};b.index=1;
         if(!b.save()||!restored.load()||restored.pages!=b.pages||restored.index!=1)return 18;
+        b.pages.assign(12,wstring(20000,L'x'));b.index=4;b.names[4]=L"Draft";
+        if(!b.save())return 100;
+        b.pages[4]=L"unsaved";if(!b.checkpoint()||!b.checkpointed)return 101;
+        b.pages[4]=L"recovered";if(!b.checkpoint())return 102;
+        Notes::Book recovered;
+        if(!recovered.load()||!recovered.checkpointed||recovered.pages!=b.pages||recovered.names!=b.names)return 103;
+        // Simulate a new full save followed by interrupted journal cleanup.
+        recovered.checkpointed=false;recovered.pages[4]=L"latest";
+        if(!recovered.save()||!b.load()||b.checkpointed||b.pages[4]!=L"latest")return 104;
+        b.pages[4].clear();if(!b.checkpoint())return 105;
         if(!Home::save(example))return 4;
     }else{
+        Notes::Book afterExit;
+        if(!afterExit.load()||!afterExit.checkpointed||afterExit.index!=4||!afterExit.pages[4].empty()||
+           afterExit.title()!=L"Draft"||!afterExit.save()||!afterExit.load()||afterExit.checkpointed)return 106;
         Home::load();
         if(Home::current!=example)return 5;
         menu(kind=L"Browser");

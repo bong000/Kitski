@@ -147,7 +147,7 @@ struct Intent {
         auto time=edited?modified:downloads||recording||screen?created:std::max(created,modified);
         return (!begin||time>=begin)&&(!end||time<end)&&(!minimum||size>minimum)&&size<maximum;
     }
-    bool matchesType(const std::wstring& name)const{
+    bool matchesType(std::wstring_view name)const{
         auto dot=name.rfind('.');
         auto actual=dot==name.npos?Any:format(std::wstring_view(name).substr(dot+1));
         return (type==Any||type==actual)&&(exclude==Any||exclude!=actual);

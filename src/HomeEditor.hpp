@@ -1,4 +1,4 @@
-// Part of AppearancePanel. Slot IDs 10..17, command IDs 20..51,55..63.
+// Part of AppearancePanel. Slot IDs 10..17, command IDs 20..51,55 and up.
 bool editing=false;
 int chosen=0,section=0,grab=-1;
 Home::Layout layout=Home::current;
@@ -20,12 +20,12 @@ void change(Home::Layout next){
     }
 }
 // Keep persisted catalog indices stable as the editor gains new tools.
-static constexpr int choices[2][22]={
-    {1,40,2,3,4,5,6,7,8,9,10,11,12,13,14,15,32,33,37,38,0,-1},
-    {16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,34,35,36,39,-1,-1}
+static constexpr int choices[2][24]={
+    {1,40,2,3,4,5,6,7,8,9,10,11,12,13,14,15,32,33,37,38,0,42},
+    {16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,34,35,36,39,41,43,44,45}
 };
-int choiceCount()const{return section?20:21;}
-float rowHeight()const{return section?38.f:34.f;}
+int choiceCount()const{return section?24:22;}
+float rowHeight()const{return section?31.f:34.f;}
 int choiceId(int i)const{
     int k=choices[section][i];
     return k<32?k+20:k+23;
@@ -45,7 +45,7 @@ int editorHit(float x,float y){
 void editAction(int id){
     if(id==9){editor(false);return;}
     if(id>=10&&id<18)chosen=id-10;
-    else if((id>=20&&id<52)||(id>=55&&id<=63)){
+    else if((id>=20&&id<52)||(id>=55&&id<int(_countof(Home::catalog))+23)){
         auto next=layout;Home::assign(next,chosen,BYTE(id>=55?id-23:id-20));change(next);
     }else if(id==52)change(Home::defaults);
     else if(id==53||id==54)section=id-53;
@@ -70,7 +70,7 @@ void drawEditor(){
         float x=21+(i%2)*192,y=118+(i/2+.5f)*rowHeight();
         auto found=std::find(layout.begin(),layout.end(),k);
         bool active=layout[chosen]==k;
-        if(prefs.highlight&&(active||over(choiceId(i))))rt->FillRoundedRectangle(RoundedRect(RectF(x,y-17,x+188,y+17),5,5),canvas.color(accent,active?.18f:.08f));
+        if(prefs.highlight&&(active||over(choiceId(i))))rt->FillRoundedRectangle(RoundedRect(RectF(x,y-rowHeight()/2,x+188,y+rowHeight()/2),5,5),canvas.color(accent,active?.18f:.08f));
         active=active||over(choiceId(i));
         canvas.symbol(outline(t.icon),x+19,y,.79f,active?accent:fg);
         text(t.title,x+39,y,active?accent:fg);

@@ -472,7 +472,7 @@ struct Setup:View{
     ~Setup(){cancelled=true;if(job.joinable())job.join();}
     void close()override{if(working){cancelled=true;return;}View::close();}
     void welcome(Graphics& g){
-        float t=Glacier::entranceMark(logo,g,W,light,motion,entrance);
+        float t=Glacier::entranceMark(logo,g,W,motion,entrance);
         const int mid=W/2;
         const bool failed=!working&&!failure.empty();
         auto center=[&](Str s,int y,int height,float size,Color color,bool strong=false){
@@ -718,7 +718,7 @@ struct Setup:View{
     }
     LRESULT message(UINT m,WPARAM w,LPARAM l)override{
         if(m==WM_TIMER&&w==2){
-            entrance=min(1.f,float(frameTime()-entered)/650.f);
+            entrance=min(1.f,float(frameTime()-entered)/880.f);
             repaint();return 0;
         }
         if(m==WM_TIMER&&w==1){
@@ -817,7 +817,7 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR cmd,int){
             for(int i=0;i<3;i++){
                 ui.hits.clear();ui.page=setup&&i==2?3:i;ui.selected[0]=ui.selected[6]=true;
                 auto pic=canvas(ui.W,ui.H);
-                {Graphics g(pic.get());g.Clear(bg);g.SetSmoothingMode(SmoothingModeAntiAlias);g.SetTextRenderingHint(TextRenderingHintClearTypeGridFit);ui.draw(g);}
+                {Graphics g(pic.get());g.Clear(bg);g.SetSmoothingMode(SmoothingModeAntiAlias);g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);ui.draw(g);}
                 savePic(pic,checks/(L"Setup"+to_wstring(i)+L".png"));
                 if(i==2&&setup)require(ui.hit(180,160)==200,L"Shortcut options");
                 if(i==1)for(int k=6;k<videoPack;++k)

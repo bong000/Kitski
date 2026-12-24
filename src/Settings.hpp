@@ -56,6 +56,10 @@ wstring warning,currency;
 bool atLogin=false;
 int office=0;
 bool musicValues[5]{},restoreNotes=true;
+bool foxValues[Companion::OptionCount]{};
+int foxChoices[Companion::ChoiceCount]{},foxTab=0;
+struct TabSpan {float x=0,width=0;};
+TabSpan featureSpans[7]{},behaviorSpans[3]{};
 bool hasPreview()const{return page==Look||page==HomePage;}
 static constexpr LPCWSTR runKey=L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 static wstring startupCommand(){
@@ -66,6 +70,10 @@ void readOptions(){
     if(page==Features){
         if(group==1)for(int i=0;i<5;i++)musicValues[i]=Music::pref(musicKeys[i],i==1)!=0;
         if(group==2)restoreNotes=Music::pref(L"RestoreNotes",1)!=0;
+        if(group==6){
+            for(int i=0;i<Companion::OptionCount;i++)foxValues[i]=Companion::option(i);
+            for(int i=0;i<Companion::ChoiceCount;i++)foxChoices[i]=Companion::choice(i);
+        }
     }
     if(page==General){
         wchar_t cmd[32768]{};DWORD n=sizeof cmd;
@@ -137,13 +145,26 @@ void settingsAction(int id){
     warning.clear();listening=-1;
     if(id==1010){toggleRail();return;}
     if(id>=1000&&id<1007){navigate(id-1000);return;}
-    if(id>=1100&&id<1106){group=id-1100;focusId=-1;readOptions();}
+    if(id>=1100&&id<1107){group=id-1100;focusId=-1;readOptions();}
     if(id>=1200&&id<1200+int(std::size(Keys::list)))listening=id-1200;
     if(id>=1300&&id<1300+int(std::size(Keys::list))){
         auto& e=Keys::list[id-1300];
         warning=Keys::change(e,e.active?e.value|Keys::disabled:e.value&~Keys::disabled);
     }
     if(id>=1400&&id<1405){toggleMusic(id-1400);readOptions();}
+    if(id>=260&&id<260+Companion::OptionCount){
+        Companion::toggle(id-260);readOptions();
+    }
+    if(id>=280&&id<280+Companion::ChoiceCount){
+        int i=id-280;
+        auto& c=Companion::choices[i];
+        int value=selectOption(id,c.labels,c.count,foxChoices[i]);
+        if(value>=0&&value!=foxChoices[i]){Companion::configure(i,value);readOptions();}
+    }
+    if(id>=290&&id<293){foxTab=id-290;hot=-1;}
+    if(id>=1500&&id<1500+Companion::choices[Companion::Coat].count){
+        Companion::configure(Companion::Coat,id-1500);readOptions();
+    }
     auto open=[&](LPCWSTR path,LPCWSTR args=nullptr){
         if((INT_PTR)ShellExecuteW(window,L"open",path,args,nullptr,SW_SHOWNORMAL)<=32)note(L"Could not open this item.");
     };
@@ -227,11 +248,11 @@ void settingsAction(int id){
             Updates::enabled=on;Updates::schedule(host);
         }else warning=L"Could not save update preferences.";
         break;}
-    case 240:if(Updates::latest<=Updates::current){Updates::check(host);break;}open(L"https://github.com/bong000/Oryn/releases/latest");break;
-    case 241:open(L"https://github.com/bong000/Oryn/blob/main/docs/Benchmarking.md");break;
+    case 240:if(Updates::latest<=Updates::current){Updates::check(host);break;}open(L"https://github.com/bong000/Kitski/releases/latest");break;
+    case 241:open(L"https://github.com/bong000/Kitski/blob/main/docs/Benchmarking.md");break;
     case 242:if(!Feedback::open(window,false,L"Kitski"))note(L"Could not open GitHub.");break;
-    case 243:open(L"https://github.com/bong000/Oryn#readme");break;
-    case 244:open(L"https://github.com/bong000/Oryn");break;
+    case 243:open(L"https://github.com/bong000/Kitski#readme");break;
+    case 244:open(L"https://github.com/bong000/Kitski");break;
     }
     invalidate();
 }
@@ -324,13 +345,36 @@ void drawSettings(ColorF fg,ColorF muted,ColorF accent){
         }
     }
     if(page==Features){
-        LPCWSTR tags[]={L"Clipboard",L"Music",L"Notes",L"Timer",L"Peek",L"Search"};
-        for(int i=0;i<6;i++){
-            float x=40+i*128;
-            bool over=item(1100+i,RectF(x-8,72,x+105,108));
-            text(tags[i],x,90,106,i==group||over?accent:fg);
-
-        }
+        // Cache DirectWrite advances in DIPs. Distribute the space between words,
+        // keeping the end labels flush with the controls below each row.
+        auto tabs=[&](const auto& labels,auto& spans,int base,int active,float left,float right,float y,ColorF normal){
+            const int count=int(std::size(labels));
+            if(!spans[0].width){
+                float freeSpace=right-left;
+                for(int i=0;i<count;i++){
+                    ComPtr<IDWriteTextLayout> layout;
+                    DWRITE_TEXT_METRICS metrics{};
+                    auto n=UINT32(wcslen(labels[i]));
+                    if(SUCCEEDED(canvas.dw->CreateTextLayout(labels[i],n,body.Get(),240,32,&layout)))
+                        layout->GetMetrics(&metrics);
+                    spans[i].width=metrics.width>0?metrics.width:n*8.f;
+                    freeSpace-=spans[i].width;
+                }
+                float x=left;
+                for(auto& span:spans){
+                    span.x=x;
+                    x+=span.width+freeSpace/(count-1);
+                }
+            }
+            for(int i=0;i<count;i++){
+                auto [x,width]=spans[i];
+                bool hover=item(base+i,RectF(x-11,y-18,x+width+11,y+18));
+                text(labels[i],x,y,width+4,i==active||hover?accent:normal);
+            }
+        };
+        constexpr LPCWSTR tags[]={L"Clipboard",L"Music",L"Notes",L"Timer",L"Peek",L"Search",L"Companion"};
+        tabs(tags,featureSpans,1100,group,41,831,87,fg);
+        fill(RectF(41,112,831,113),fg,.08f);
         top=119;
         if(group==0){
             row(210,L"Background clipboard history",L"Collect copied text and images while Kitski is running.",History::enabled);
@@ -352,7 +396,7 @@ void drawSettings(ColorF fg,ColorF muted,ColorF accent){
             row(219,L"Hold to Peek",L"Hold the shortcut to see through the active window.",Keys::get(Protocol::Peek).active);
             row(220,L"Pin Peek",L"Toggle Peek without holding the shortcut.",Keys::get(Protocol::PinPeek).active);
             row(221,L"Change shortcuts",L"");
-        }else{
+        }else if(group==5){
             row(251,L"Installed apps",L"Find apps by name or initials.",SearchUsage::enabled(SearchUsage::apps));
             row(252,L"Files and folders",L"Search names as you type. Ctrl+Enter shows a result in Explorer.",SearchUsage::enabled(SearchUsage::files));
             row(253,L"Search source",SearchUsage::source==0?L"Index names on local NTFS drives.":SearchUsage::source==1?
@@ -361,6 +405,77 @@ void drawSettings(ColorF fg,ColorF muted,ColorF accent){
             row(254,L"Rank by usage",L"Move frequently used apps and actions higher in search.",SearchUsage::enabled(SearchUsage::ranking));
             row(256,L"Remember files",L"Keep the last 32 opens and exports in Kitski. Turn off to clear.",FileActivity::enabled());
             row(255,L"Reset ranking",L"Clear local app and action counts.");
+        }else{
+            using namespace Companion;
+            fill(RectF(368,133,369,479),fg,.09f);
+            bool master=item(260,RectF(29,123,344,165));
+            text(L"Desktop fox",41,144,220,master?accent:fg);
+            toggle(313,144,foxValues[Enabled]);
+            // A still pose uses this panel's render target, even with the pet off.
+            FoxRig sample{canvas};
+            int previewCoat=foxChoices[Coat];
+            for(int i=0;i<Companion::choices[Coat].count;i++){
+                float x=52+30*i;
+                if(item(1500+i,RectF(x-15,267,x+15,296)))previewCoat=i;
+                auto dot=Point2F(x,281);
+                auto fur=FoxRig::colours[i];
+                rt->FillEllipse(Ellipse(dot,9,9),canvas.color(ColorF(fur.mid)));
+                if(i==foxChoices[Coat]||hot==1500+i)
+                    rt->DrawEllipse(Ellipse(dot,12,12),canvas.color(i==foxChoices[Coat]?accent:muted),1.5f);
+            }
+            if(sample.init(previewCoat)){
+                float n=66+13*foxChoices[Companion::Size];
+                FoxRig::Pose pose;
+                pose.awake=pose.stand=1;
+                sample.render(pose,n,Matrix3x2F::Translation(187-n*.5f,261-n*.94f)*canvas.transform());
+                rt->SetTransform(canvas.transform());
+            }
+            for(int i=0;i<ChoiceCount;++i){
+                float y=315+36*i;
+                bool hover=item(280+i,RectF(29,y-18,344,y+18));
+                auto& c=Companion::choices[i];
+                text(c.title,41,y,140,hover?accent:fg);
+                body->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
+                text(c.labels[i==Coat?previewCoat:foxChoices[i]],181,y,125,hover?accent:muted);
+                body->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+                canvas.symbol("M6 9L12 15L18 9",325,y,.74f,hover?accent:muted);
+            }
+            bool hold=item(260+HoldFiles,RectF(29,443,344,494));
+            text(L"Hold dropped files",41,457,245,hold?accent:fg);
+            text(L"Drag the paper to copy files elsewhere.",41,477,300,muted,small.Get());
+            toggle(313,457,foxValues[HoldFiles]);
+            constexpr LPCWSTR labels[]={L"Pointer",L"Movement",L"Reactions"};
+            tabs(labels,behaviorSpans,290,foxTab,405,831,144,muted);
+            float y=191;
+            auto behavior=[&](Option key,LPCWSTR title,LPCWSTR hint){
+                bool hover=item(260+key,RectF(396,y-24,843,y+24));
+                text(title,405,y-9,370,hover?accent:fg);
+                text(hint,405,y+10,378,muted,small.Get());
+                toggle(812,y,foxValues[key]);
+                y+=51;
+            };
+            if(foxTab==0){
+                behavior(LookAtPointer,L"Follow the pointer",L"Look up when the pointer comes close.");
+                behavior(HoverPet,L"Pet on hover",L"Snuggle when you move over the fox.");
+                behavior(Hearts,L"Hearts",L"Show a heart after three quick pets.");
+                behavior(Boops,L"Paw taps",L"Hold the pointer still near the nose.");
+                behavior(Pounces,L"Pounce",L"Wiggle the pointer to invite a leap.");
+                behavior(Ears,L"Ear flicks",L"Twitch the nearer ear on approach.");
+            }else if(foxTab==1){
+                behavior(Wander,L"Wander",L"Take occasional walks, including across displays.");
+                behavior(Perches,L"Window surfing",L"Ride a moving window while wandering.");
+                behavior(Sprints,L"Sprints",L"Sometimes run instead of walking.");
+                behavior(Stumbles,L"Sleepy steps",L"Stumble a little on waking up for a walk.");
+                behavior(Rolls,L"Forward rolls",L"Occasionally roll after a quick throw.");
+                behavior(Shakes,L"Shake off",L"Sometimes shake after you put the fox down.");
+            }else{
+                behavior(MusicReaction,L"Music",L"Bob along when music plays in Kitski.");
+                behavior(Events,L"Timers and downloads",L"Nap during a timer and perk up on completion.");
+                behavior(Chases,L"Tail chasing",L"Chase the tail during idle moments.");
+                behavior(Gifts,L"Leaf gifts",L"Bring you a leaf from time to time.");
+                behavior(Sneezes,L"Sneezes",L"Occasionally sneeze while resting.");
+                behavior(Flakes,L"Snowflakes",L"Sometimes sneeze out a snowflake.");
+            }
         }
     }
     if(page==Languages){

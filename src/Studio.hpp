@@ -352,6 +352,9 @@ struct View {
     }
     // GDI+ bilinear upscaling can switch to a much slower path at 1:1.
     // Sample just the visible area into the existing premultiplied sheet DIB.
+#if defined(__GNUC__) && !defined(__clang__)
+    __attribute__((optimize("O3")))
+#endif
     bool fastPreview(Graphics& g,Bitmap& src,Rect dest,Rect area,Color background){
         if(!framePixels||paintBottom<=paintTop||!sheet)return false;
         int x0=px(dest.X),y0=px(header+dest.Y);
@@ -386,7 +389,11 @@ struct View {
             auto b=(DWORD*)((BYTE*)read.Scan0+ptrdiff_t(row.b)*read.Stride);
             auto out=(DWORD*)framePixels+size_t(y-paintTop)*bufferW+left;
             for(auto col:columns){
-                DWORD c=mix(mix(a[col.a],a[col.b],col.f),mix(b[col.a],b[col.b],col.f),row.f);
+                // Most of a signature is transparent. Flat pixels also dominate
+                // document previews. Bilinear filtering cannot change either.
+                DWORD c=a[col.a],r=a[col.b],d=b[col.a],q=b[col.b];
+                if((c|r|d|q)==0){*out++=bg|0xff000000;continue;}
+                if(c!=r||c!=d||c!=q)c=mix(mix(c,r,col.f),mix(d,q,col.f),row.f);
                 unsigned alpha=c>>24;
                 if(alpha<255)c=(c+mix(0,bg,256-alpha-(alpha>>7)))|0xff000000;
                 *out++=c;
@@ -406,7 +413,7 @@ struct View {
         // Grow in small blocks during the native sizing loop. Keep the last
         // rendered dimensions separate so an exposed frame can just be blitted.
         bool redraw=dirty||wide!=frameW||total!=frameH;
-        if(frameBmp&&((!moving&&redraw)||wide>bufferW||rows>bufferH))discardFrame();
+        if(frameBmp&&((!animating&&!moving&&redraw)||wide>bufferW||rows>bufferH))discardFrame();
         auto dc=CreateCompatibleDC(screen);
         if(!frameBmp){
             bufferW=moving?(wide+63)&~63:wide;
@@ -472,6 +479,7 @@ struct View {
     virtual void click(int id){}
     using Clock=std::chrono::steady_clock;
     Clock::time_point started,lastFrame{};
+    bool refreshChanged=false;
     bool motion=false,closing=false,animating=false;
     float visibility=1,initial=0;
     POINT anchor{};
@@ -564,6 +572,7 @@ struct View {
         if(m==WM_NCCREATE){self=(View*)((CREATESTRUCT*)l)->lpCreateParams;self->h=hwnd;SetWindowLongPtrW(hwnd,GWLP_USERDATA,(LONG_PTR)self);}
         if(!self)return DefWindowProcW(hwnd,m,w,l);
         ShortcutTip::event(hwnd,m);
+        if(m==WM_DISPLAYCHANGE||m==WM_DPICHANGED||m==WM_EXITSIZEMOVE)self->refreshChanged=true;
         if(m==WM_DPICHANGED&&self->scaled){self->changeDpi(HIWORD(w),*(RECT*)l);return 0;}
         if(self->viewDpi!=96){
             if(m==WM_SIZE)l=MAKELPARAM(self->logical(LOWORD(l)),self->logical(HIWORD(l)));
@@ -746,6 +755,11 @@ struct View {
                 armed=active=false;
             }
             if(animating||effect){
+                if(refreshChanged){
+                    if(armed)CancelWaitableTimer(clock);
+                    armed=active=refreshChanged=false;
+                    lastRateCheck={};next={};
+                }
                 if(!active){
                     // A pointer can go quiet between any two frames. Reuse the
                     // handle and the next deadline without waking during idle.
@@ -768,6 +782,7 @@ struct View {
                 // Keep deadlines aligned to the display even if a render misses a frame.
                 DWORD ready=MsgWaitForMultipleObjectsEx(armed?1:0,armed?&clock:nullptr,armed?60:16,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
                 if(ready==WAIT_TIMEOUT||(armed&&ready==WAIT_OBJECT_0)||Clock::now()>=next){
+                    if(armed&&ready!=WAIT_OBJECT_0)CancelWaitableTimer(clock);
                     armed=false;
                     if(effect)SendMessageW(h,WM_TIMER,effect,0);
                     if(animating&&!finished)frame();

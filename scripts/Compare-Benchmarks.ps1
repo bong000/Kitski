@@ -5,8 +5,8 @@ $ErrorActionPreference='Stop'
 if ($JsonPath) {
     $json=Get-Content -LiteralPath $JsonPath -Raw
 } else {
-    $json=gh issue list --repo bong000/Oryn --state all --search 'in:title "Benchmark"' --limit 500 --json number,title,body
-    if ($LASTEXITCODE) {throw 'Check GitHub CLI access to bong000/Oryn.'}
+    $json=gh issue list --repo bong000/Kitski --state all --search 'in:title "Benchmark"' --limit 500 --json number,title,body
+    if ($LASTEXITCODE) {throw 'Check GitHub CLI access to bong000/Kitski.'}
 }
 function Read-BenchmarkValue([string]$Body,[string]$Key,[string]$Unit) {
     $pattern='(?m)^'+[regex]::Escape($Key)+': ([0-9]{1,8}(?:\.[0-9]{1,4})?) '+$Unit+'\r?$'

@@ -70,6 +70,17 @@ struct Report {
     Size skipped=0;
     bool indexed=false;
     Str error;
+    size_t retainedBytes()const{
+        size_t bytes=sizeof(*this);
+        auto count=[&](const List& list){
+            bytes+=list.items.capacity()*sizeof(Item);
+            for(const auto& item:list.items)
+                bytes+=(item.name.capacity()+item.path.capacity()+2)*sizeof(wchar_t);
+        };
+        for(auto& list:lists)count(list);
+        for(auto& list:byType)count(list);
+        return bytes;
+    }
 };
 struct Progress {
     atomic<unsigned> epoch{1},visited{0};

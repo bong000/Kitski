@@ -44,7 +44,7 @@ static HICON orbitIcon(){
 #include <fstream>
 #include <psapi.h>
 static bool settingsCapture(int);
-static void settingsWindow(int section=0);
+static void settingsWindow(int section=0,int feature=-1);
 static void musicPlayer(bool tucked=false);
 static UINT monitorDpi(HMONITOR);
 #include "Flow.hpp"
@@ -56,6 +56,9 @@ static UINT monitorDpi(HMONITOR);
 #include "ComponentOffer.hpp"
 #include "Peek.hpp"
 #include "QuickPanel.hpp"
+namespace Companion { static void stop(); static void notify(); static void ringChanged(); }
+namespace Companion { static bool delivery(const COPYDATASTRUCT&); }
+namespace Companion { static void compression(bool); }
 #include "Countdown.hpp"
 #include "Notes.hpp"
 static void action(int);
@@ -143,7 +146,9 @@ static void scheduleDrag(){
     }
     if(next==dragInterval)return;
     if(!next){KillTimer(host,1);held=latch=FALSE;dragSource=nullptr;}
-    else if(!SetTimer(host,1,next,nullptr))return;
+    // Let Windows align idle fallback polls with other wakeups. Active drags
+    // and text selection keep their original deadlines.
+    else if(!(next==180&&SetCoalescableTimer(host,1,next,nullptr,30))&&!SetTimer(host,1,next,nullptr))return;
     dragInterval=next;
 }
 static bool shellDrag=false,blockDrag=false;
@@ -215,7 +220,15 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
     if(msg==restart && restart){addIcon();return 0;}
     switch(msg){
     case Updates::done:Updates::finish(h,DWORD(w));return 0;
-    case WM_COPYDATA:return Notes::receive((HWND)w,(COPYDATASTRUCT*)l);
+    case WM_COPYDATA:{
+        auto packet=reinterpret_cast<COPYDATASTRUCT*>(l);
+        if(packet&&packet->dwData==0x4B464F58){
+            DWORD pid=0;GetWindowThreadProcessId((HWND)w,&pid);
+            return ui&&ui==(HWND)w&&child.hProcess&&pid==child.dwProcessId&&
+                WaitForSingleObject(child.hProcess,0)==WAIT_TIMEOUT&&Companion::delivery(*packet);
+        }
+        return Notes::receive((HWND)w,packet);
+    }
     case Protocol::ImportNote:Notes::importNote();return 0;
     case WM_CLIPBOARDUPDATE:History::notify();return 0;
     case History::changed:if(w)History::store.trimIfEmpty();if(ui)PostMessageW(ui,History::changed,0,0);return 0;
@@ -268,6 +281,8 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
                 }
             }
         }return 0;
+    case Protocol::DownloadFinished:Companion::notify();return 0;
+    case Protocol::CompressionState:if(ui&&ui==(HWND)w)Companion::compression(l!=0);return 0;
     case TRAY:
         if(l==NIN_BALLOONUSERCLICK){dismiss();settingsWindow(6);return 0;}
         if(l==WM_LBUTTONUP)openFromShell(GetForegroundWindow());
@@ -286,6 +301,7 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
     case WM_DESTROY:
         if(dragEvents){UnhookWinEvent(dragEvents);dragEvents=nullptr;}
         Peek::reset();if(QuickPanel::active)DestroyWindow(QuickPanel::active);
+        Companion::stop();
         Notes::shutdown();
         if(Countdown::window)DestroyWindow(Countdown::window);
         if(Countdown::pill)DestroyWindow(Countdown::pill->h);
@@ -301,6 +317,7 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
 }
 #include "Ring.hpp"
 #include "Music.hpp"
+#include "Companion.hpp"
 #include "Appearance.hpp"
 #ifdef ORYN_ENABLE_TESTS
 #include "MaterialBench.hpp"
@@ -380,6 +397,7 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE prev,LPSTR cmd,int show){
     if(!RegGetValueW(HKEY_CURRENT_USER,Appearance::key,L"DragEnabled",RRF_RT_REG_DWORD,nullptr,&dragEnabled,&dragBytes))paused=!dragEnabled;
     Keys::start();
     Countdown::restore();
+    Companion::restore();
     dragEvents=SetWinEventHook(EVENT_SYSTEM_DRAGDROPSTART,EVENT_SYSTEM_DRAGDROPEND,nullptr,
                               dragEvent,0,0,WINEVENT_OUTOFCONTEXT|WINEVENT_SKIPOWNPROCESS);
     scheduleDrag();
@@ -392,7 +410,9 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE prev,LPSTR cmd,int show){
     else if(!strstr(cmd,"--quiet"))openRing(TOOLS);
     for(;;){
         MSG msg;
-        while(PeekMessageW(&msg,NULL,0,0,PM_REMOVE)){
+        // Bound each input batch. dispatchWait returns immediately if more
+        // messages are queued, but gives a due animation a turn first.
+        for(int i=0;i<32&&PeekMessageW(&msg,NULL,0,0,PM_REMOVE);++i){
             if(msg.message==WM_QUIT)return 0;
             TranslateMessage(&msg);DispatchMessageW(&msg);
         }
