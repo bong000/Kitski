@@ -20,7 +20,7 @@ struct FakeVolume final: ISimpleAudioVolume{
 int main(int argc,char** argv){
     if(ActionCatalog::parse(L"shrink my last recording to 10 MB").op!=L"RecentLimit:10"||
        ActionCatalog::parse(L"make my last recording 15 mb each").op!=L"RecentLimit:15"||
-       ActionCatalog::parse(L"compress these to 10 MB each").op!=L"Limit:10")return 252;
+       ActionCatalog::parse(L"compress these to 10 MB each").op!=L"Limit:10")return 304;
     OleInitialize(nullptr);
     if(argc==1){
         {
@@ -70,7 +70,13 @@ int main(int argc,char** argv){
             // On first show span is zero. Check the forehead, above the torso.
             f.draw(1);GdiFlush();
             if(!std::isfinite(f.pose.awake)||(static_cast<DWORD*>(f.p.bits)[34*92+58]>>24)<240)return 226;
-            f.halt();f.mood=Companion::Walk;f.span=3800;f.draw(.5f);GdiFlush();
+            // Exercise both modes regardless of the host's animation preference.
+            f.halt();f.mood=Companion::Walk;f.span=3800;
+            f.p.motion=false;f.draw(.5f);GdiFlush();
+            if(f.pose.stand||f.pose.awake||(static_cast<DWORD*>(f.p.bits)[34*92+58]>>24)<240)return 305;
+            std::cout<<"Reduced motion: resting pose; walk sample alpha "
+                     <<(static_cast<DWORD*>(f.p.bits)[43*92+71]>>24)<<std::endl;
+            f.p.motion=true;f.draw(.5f);GdiFlush();
             if(!std::isfinite(f.pose.awake)||(static_cast<DWORD*>(f.p.bits)[43*92+71]>>24)<240)return 227;
             f.mood=Companion::Carry;f.span=260;f.draw(250.f/260);
             if(f.p.motion&&(f.pose.hang<.999f||f.pose.stand<.999f))return 228;
